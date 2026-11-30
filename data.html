@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="bp-data" content="1.0.56">
+<meta name="bp-data" content="1.0.57">
 <title>SetSod Data Studio</title>
 <link rel="icon" href="icon-192.png">
 <style>
@@ -294,7 +294,7 @@ label.chk{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-s
     <button type="button" class="btn pri" id="btnRefPreset" title="ตั้งทุกอย่างเหมือนไฟล์ตัวอย่าง: บี๊บทุก 2 จังหวะ · นับเข้าตอนต้นเพลง · 48k · −11 LUFS">📄 แบบไฟล์ตัวอย่าง</button>
     <span class="cnt"><button type="button" class="btn" id="btnCount" aria-pressed="false" title="เปิดแล้วคลิกบนไทม์ไลน์ตรงไหน = นับตรงนั้น (ตามนอมของเพลง) · คลิกที่ช่องนับ = ลบ · ลาก = ย้าย">🗣 นับ 1-2-3-4</button><select id="rCountN" title="แบบการนับ"><option value="8" title="one · two · one two three four">8 ครั้ง</option><option value="4" title="one two three four">4 ครั้ง</option></select><select id="rCountPace" title="จังหวะนับเทียบกับจังหวะนอม — ทุกจังหวะ / เร็ว / ช้า / ช้ามาก"><option value="1" selected>ทุกจังหวะ (ตามนอม)</option><option value="0.5">เร็ว (2×)</option><option value="2">ช้า (½)</option><option value="4">ช้ามาก (¼)</option></select></span>
     <label class="chk">นับเข้า <select id="rIntro"><option value="0">ไม่นับ</option><option value="over1" selected>ต้นเพลง 1 รอบ</option><option value="over2">ต้นเพลง 2 รอบ</option><option value="pre1">ก่อนเพลง 1 ห้อง</option><option value="pre2">ก่อนเพลง 2 ห้อง</option></select></label>
-    <div class="rlead" id="rLead" title="Data 1.0.56 — ⭐ เสียงเด่นของเพลงนี้ (จำแยกต่อเพลง)">
+    <div class="rlead" id="rLead" title="Data 1.0.57 — ⭐ เสียงเด่นของเพลงนี้ (จำแยกต่อเพลง)">
       <span title="⭐ เสียงเด่น: เลนที่เลือกดังขึ้น +3 dB · กดซ้ำ = ยกเลิก">⭐</span>
       <button type="button" class="btn lb" data-lead="vocals" title="⭐ ร้องเด่น">🎤</button>
       <button type="button" class="btn lb" data-lead="guitar" title="⭐ กีตาร์เด่น">🎸</button>
@@ -305,7 +305,7 @@ label.chk{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-s
         <option value="">🎼 แนว</option><option value="pop">🎤 ป๊อป</option><option value="rock">🎸 ร็อค</option><option value="luktung">🪕 ลูกทุ่ง</option><option value="molam">🎋 หมอลำ</option><option value="samcha">💃 สามช่า</option><option value="pcl">🌾 เพื่อชีวิต</option><option value="slow">🌙 ช้า</option>
       </select>
       <button type="button" class="btn lb" id="btnCutSolo" title="✂ ตัดโซโล่กีตาร์ (ปิดเต็ม) — แยกโซโล่ด้วย AI (ครั้งแรกโหลด 51 MB) แล้วปิดเลนโซโล่ · กดซ้ำ = เปิดโซโล่คืน">✂🎸</button>
-      <button type="button" class="btn lb keep" id="btnKeep" title="🎹 เก็บคีย์ ประดับ ริธึม — ปิด กลอง เบส ร้องนำ กีตาร์โซโล่ · เก็บ คอรัส คีย์/เปียโน ดนตรีอื่นๆ กีตาร์ริธึม · แยกโซโล่ด้วย AI ถ้ายังไม่แยก (ครั้งแรกโหลด 51 MB) · กดซ้ำ = คืนค่าเดิม · แนะนำ 💎 HQ บนพีซี">🎹 เก็บคีย์</button>
+      <button type="button" class="btn lb keep" id="btnKeep" title="🎹 เก็บคีย์ ประดับ ริธึม — ปิด กลอง เบส ร้องนำ กีตาร์โซโล่ · เก็บ คอรัส คีย์/เปียโน ดนตรีอื่นๆ กีตาร์ริธึม · คอรัสชัดขึ้น (ดันกลางแหลมนิด + หลบคีย์/อื่นๆตอนคอรัสร้อง) · แยกโซโล่ด้วย AI ถ้ายังไม่แยก (ครั้งแรกโหลด 51 MB) · กดซ้ำ = คืนค่าเดิม · แนะนำ 💎 HQ บนพีซี">🎹 เก็บคีย์</button>
       <button type="button" class="btn lb push" id="btnPush" title="📢 ดันสู้วง — ปิด กลอง เบส กีตาร์ ร้องนำ (วงเล่นสดเอง) · ดัน คีย์ คอรัส ดนตรีอื่นๆ +3 dB · บีบเสียงเบาๆ 2:1 ตอนทำไฟล์ · เพลง −11 LUFS ไม่แตก · กดซ้ำ = คืนค่าเดิม">📢</button>
       <button type="button" class="btn lb house on" id="btnHouse" aria-pressed="true" title="🏠 ซาวด์ SetSod (เปิดอยู่) — มาสเตอร์ฝั่งเพลงตอนทำดาต้า: ตัดต่ำ 40 Hz + ลดเบสนิดหน่อยให้เบสสดมีที่ · ดันกลางแหลมเล็กน้อย (คีย์/ริธึม/คอรัส) · บีบเบาๆ · −12 LUFS ไม่เกิน −11 · TP ≤ −1 dB ไม่แตก · ไม่แตะฝั่งนอม · กดเพื่อปิด">🏠</button>
     </div>
@@ -575,7 +575,7 @@ function applyLeadPush(){
   const gl=T.find(t=>t.stem==='glead');if(gl&&LP.cutSolo)gl.mute=true;
   const ld=T.find(t=>t.stem==='lead');if(ld&&(LP.push||LP.keep))ld.mute=true;
   if(gl&&LP.keep)gl.mute=true;
-  studio.setPush(LP.push);
+  studio.setKeep(!!LP.keep);studio.setPush(LP.push);
   try{studio.refreshLanes()}catch(e){}
   syncMutesFromTracks();
 }
@@ -930,7 +930,7 @@ async function makeDataNow(){
     if(out.length<2){toast('เรนเดอร์ไม่ครบ');return}
     const nCue=(studio.state.markers||[]).filter(m=>m.kind==='count'||m.kind==='section').length;
     // ci:0/cia:0 → นับอยู่ในไฟล์แล้ว (ก่อนเพลงหรือทับอินโทร) แอปอย่านับซ้ำ
-    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.56',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
+    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.57',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
       ciOver:r.ciMode==='over'?ci:0,rate:r.rate,cues:nCue,endT:endT!=null?Math.round(endT*1000)/1000:null};
     window.__lastExport={files:out,meta,report,endT,dual:dualFile};
     await sendStemsToSetsod(out,meta);
