@@ -21,7 +21,7 @@ function sqHit(hay,q){const h=sq(hay),k=sq(q);if(!k)return true;if(h.includes(k)
 const SIDE={R:'นอมขวา',L:'นอมซ้าย',X:'ไฟล์ในเครื่อง'};
 function badge(s,p){if(!s)return'';const sw=p&&p.swap;
  if(s.s=='X')return `<span class="sb sx">🎧 ไม่ทราบข้าง${sw?' (สลับ L/R อยู่)':''}</span>`;
- const r=s.s=='R';const eff=sw?!r:r;return `<span class="sb ${r?'sr':'sl'}">🎧 ${r?'นอมขวา':'นอมซ้าย'}${sw?` → สลับเป็น${eff?'ขวา':'ซ้าย'}แล้ว`:''}</span>`}
+ const r=s.s=='R';const eff=sw?!r:r;return `<span class="sb ${r?'sr':'sl'}"${sw?` title="${r?'นอมขวา':'นอมซ้าย'} → สลับเป็น${eff?'ขวา':'ซ้าย'}แล้ว"`:''}>🎧 ${r?'นอมขวา':'นอมซ้าย'}${sw?`→${eff?'ขวา':'ซ้าย'}`:''}</span>`}
 const fmt=s=>{s=Math.max(0,s||0);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')};
 // ---------- IndexedDB ----------
 const dbp=new Promise((ok,no)=>{const r=indexedDB.open('beerplayer',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('files',{keyPath:'name'});d.createObjectStore('prefs',{keyPath:'id'});d.createObjectStore('kv',{keyPath:'k'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -188,7 +188,7 @@ async function acStore(s,blob){try{if(localStorage.getItem('bp-autocache')==='0'
  }catch(e){blog('warn','autocache skip '+(s&&s.id)+': '+(e&&e.message))}}
 // v1.46: only one full-length decode at a time (raw bytes + decoded PCM of two songs at once spiked memory on iPhone)
 let DECQ=Promise.resolve(),LOADT=0;
-async function decode(id){if(cache.has(id))return cache.get(id);const p=DECQ.then(async()=>{const s=SONG.get(id)||(typeof libEnsureSong149==='function'?libEnsureSong149(id):null);if(!s)throw new Error('ไม่พบเพลงในคลัง — ลองกู้คืนอีกครั้งหรือรีเฟรช');const fn=fileOf(s);let rec=fn&&await get('files',fn);if(rec&&rec.src=='stems')return await ST.decode(rec);let blob=rec?rec.blob:await fetchAudio(s);if(rec)acTouch(rec.name);else acStore(s,blob);rec=null;let ab=await blob.arrayBuffer();blob=null;return await new Promise((ok,no)=>ctx.decodeAudioData(ab,ok,no))});DECQ=p.catch(()=>{});cache.set(id,p);cacheCap(id);
+async function decode(id){if(cache.has(id))return cache.get(id);const p=DECQ.then(async()=>{const s=SONG.get(id)||(typeof libEnsureSong149==='function'?libEnsureSong149(id):null);if(!s)throw new Error('ไม่พบเพลงในคลัง — ลองกู้คืนอีกครั้งหรือรีเฟรช');const fn=fileOf(s);let rec=fn&&await get('files',fn);if(rec&&rec.src=='stems')return await ST.decode(rec);let blob=rec?rec.blob:await fetchAudio(s);if(rec)acTouch(rec.name);else acStore(s,blob);rec=null;let ab=await blob.arrayBuffer();blob=null;try{if(ctx.state==='suspended')ctx.resume().catch(()=>{})}catch(e){}return await new Promise((ok,no)=>ctx.decodeAudioData(ab,ok,no))});DECQ=p.catch(()=>{});cache.set(id,p);cacheCap(id);
  p.catch(()=>cache.delete(id));return p}
 // v1.43: decoded AudioBuffers are ~10MB/min stereo; tapping (cue) many songs used to keep every one alive until the next load() -> iOS killed the tab (white flash + reload). Keep only cur/next/cue/just-requested.
 function cacheCap(also){if(window.__nocap)return;const i=cur?SET.indexOf(cur.id):-1;const extra=(window.__dual&&typeof __dual.keepIds==='function')?__dual.keepIds():[];const keep=new Set([cur&&cur.id,i>=0?SET[i+1]:null,cue,also,...extra].filter(Boolean));for(const k of [...cache.keys()])if(!keep.has(k))cache.delete(k)}
@@ -1889,7 +1889,7 @@ new MutationObserver(()=>{clearTimeout(chipNx.t);chipNx.t=setTimeout(chipNx,50)}
 
 // ---- b34: clear lock-screen Now Playing when idle + one-tap search clear ----
 const IDLE={t:null,cleared:false,n:0};
-function msIdleClear(why){if(playing)return;if(PV.el&&!PV.el.paused)return;try{if(window.__chain&&__chain.active())return}catch(e){}try{if(window.__dual&&__dual.on&&__dual.state&&__dual.state.playing)return}catch(e){}
+function msIdleClear(why){if(playing)return;if(PV.el&&!PV.el.paused)return;if(loadingId||CNT)return;/*MUS-21: never suspend the AudioContext while a tapped song is still downloading/decoding or counting in (Android left decodeAudioData pending → stuck ⏳)*/try{if(window.__chain&&__chain.active())return}catch(e){}try{if(window.__dual&&__dual.on&&__dual.state&&__dual.state.playing)return}catch(e){}
  try{if('mediaSession' in navigator){navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState='none';try{navigator.mediaSession.setPositionState()}catch(e){}}}catch(e){}
  try{if(ctx&&ctx.state==='running'&&!(window.__metro&&__metro.state.running)&&!PAD.on)ctx.suspend()}catch(e){}IDLE.cleared=true;IDLE.n++;IDLE.why=why}
 function msIdleArm(ms){clearTimeout(IDLE.t);IDLE.t=setTimeout(()=>msIdleClear('timer'),ms)}
