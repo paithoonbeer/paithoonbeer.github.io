@@ -16,7 +16,7 @@ document.body.appendChild(d);function cp(t){var ok=function(){document.getElemen
 function fb(t){var i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy')}catch(e){}i.remove()}
 document.getElementById('lbcl').onclick=function(){cp(link)};var c=document.getElementById('lbcc');if(c)c.onclick=function(){cp(code)};if(auto){auto=false;setTimeout(function(){L.href=IT},400)}}
 if(document.body)show();else document.addEventListener('DOMContentLoaded',show);setInterval(show,1000)}catch(e){}})();</script><script>try{var q=(location.search.match(/[?&]theme=(\w+)/)||[])[1];if(q)localStorage.setItem("bp-theme",q);var t=localStorage.getItem("bp-theme")||"stage";if(t&&t!="studio")document.documentElement.classList.add("th-"+t)}catch(e){}</script>
-<meta name="bp-ver" content="1.0.143"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
+<meta name="bp-ver" content="1.0.144"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0b0b0f"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-512.png">
 <title>SetSod</title><meta name="apple-mobile-web-app-title" content="SetSod"><meta name="application-name" content="SetSod">
@@ -222,7 +222,7 @@ li.dragging{position:relative;z-index:5;opacity:.9;box-shadow:0 8px 24px rgba(0,
 #help{display:none;position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.6);padding:calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
 #help.on{display:block}.hpw{max-width:680px;margin:0 auto;max-height:100%;overflow-y:auto;background:#15161b;border:1px solid #333;border-radius:16px;padding:12px 14px;box-sizing:border-box}
 .hph{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;position:sticky;top:-12px;background:#15161b;padding:6px 0}
-#help details{border-top:1px solid #2a2a36;padding:8px 0}#help summary{font-weight:700;font-size:18px;cursor:pointer}#help li{margin:4px 0}
+#help details{border-top:1px solid #2a2a36;padding:8px 0}#help summary{font-weight:700;font-size:18px;cursor:pointer}#help li{margin:4px 0}#help #hp-setlist{scroll-margin-top:80px}#help #hp-setlist>b{display:block;margin:10px 0 4px}
 .msig{grid-template-columns:repeat(5,minmax(0,1fr))!important}.msnd button.on{background:linear-gradient(180deg,#6d5cff,#4234c9);color:#fff}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* v21 robust grid: never let cards grow past their column */
