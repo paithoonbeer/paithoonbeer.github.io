@@ -1,6 +1,6 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
-const APPV='1.0.145';
+const APPV='1.0.146';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -208,10 +208,10 @@ function msSetup(){if(!('mediaSession' in navigator))return;const H=(a,f)=>{try{
  H('seekto',d=>{if(cur){const at=(typeof mkWin=='function'?mkWin().ts:0)+(d.seekTime||0);if(playing)start(at);else offset=at;sync()}})}
 function saveState(){try{localStorage.setItem('bp-state',JSON.stringify({id:cur&&cur.id,pos:cur?pos():0,ended,t:Date.now()}))}catch(e){}}
 setInterval(()=>{if(playing)saveState()},2000);window.addEventListener('pagehide',saveState);
-function finish(){halt();playing=false;offset=0;ended=true;$('ps').textContent='✅ จบเพลง';$('sk').value=0;$('tm').textContent='0:00';relWake();render();autoNext()}
+function finish(){halt();playing=false;offset=0;ended=true;$('ps').textContent='✅ จบเพลง';$('sk').value=0;$('tm').textContent='0:00';try{if(AUTO&&AUTO.on&&window.__chain&&__chain.active()){__chain.keepStart();getWake()}else relWake()}catch(e){relWake()}render();autoNext()}
 async function getWake(){try{if('wakeLock' in navigator&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch(e){}}
-function relWake(){if(wake){wake.release().catch(()=>{});wake=null}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){if(ctx&&ctx.state!=='running'&&playing)ctx.resume().catch(()=>{});if(playing)getWake()}else saveState()});
+function relWake(){try{if(window.__chain&&__chain.active()){getWake();return}}catch(e){}if(wake){wake.release().catch(()=>{});wake=null}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState=='visible'){if(ctx&&ctx.state!=='running'&&(playing||(window.__chain&&__chain.active())))ctx.resume().catch(()=>{});if(playing||(window.__chain&&__chain.active())){try{getWake()}catch(e){};try{if(window.__chain&&__chain.active())__chain.keepStart()}catch(e){}}}else saveState()});
 // v1.59: ONE shared AudioContext for player+metronome; resume on every tap; iOS silent-switch unlock
 window.__bpCtx=()=>{initAudio();return ctx};
 const SIL='data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAAAA';let silEl=null;
@@ -227,7 +227,7 @@ async function load(id,autoplay=true){cancelCd();initAudio();ctx.resume();try{ci
   if(autoplay)startCI(trS(id));else if(load.resumeAt){offset=load.resumeAt;load.resumeAt=0;$('ps').textContent='⏯ กู้คืนตำแหน่ง '+fmt(offset)+' — แตะ ▶ เพื่อเล่นต่อ'}preloadNext();render()}catch(e){blog('error','play fail '+id,e.message);if(load.tok===my){loadingId=null;$('ps').textContent='❌ เล่นไม่ได้: '+e.message;try{toast('❌ เล่นไม่ได้: '+e.message,6000)}catch(x){}sync()}}}
 // v1.83: the next song is decoded only when it is about to be needed (last 45 s, cued, pad-hold, or current ended) — 1 extra buffer max
 function nxOk(nx){try{if(window.__nocap)return true;if(!cur||!cur.buf)return true;if(nx&&(nx===cue||(typeof PAD!=='undefined'&&PAD.hold===nx)))return true;if(ended||!playing)return !!ended;const p=pref(cur.id),r=(p.tempo||100)/100;const e=typeof effEnd=='function'?effEnd():cur.buf.duration;return (e-pos())/r<45+(AUTO&&AUTO.xf||0)}catch(e){return true}}
-function preloadNext(){const i=SET.indexOf(cur?.id);setIdx=i;const keep=[cur.id];if(i>=0&&SET[i+1]&&SONG.get(SET[i+1])&&fileOf(SONG.get(SET[i+1]))){keep.push(SET[i+1]);const nx=SET[i+1],me=cur.id;setTimeout(()=>{if(!cur||cur.id!==me||loadingId||SET[SET.indexOf(me)+1]!==nx||!nxOk(nx))return;decode(nx).then(()=>{if(cur&&SET[SET.indexOf(cur.id)+1]==keep[1]){try{updateNx()}catch(e){}$('ps').textContent=(playing||ended?$('ps').textContent:'')||''}}).catch(()=>{})},8000)}trim(keep);try{updateNx()}catch(e){}/*v1.0.85: load() already redraws — do not remount lists here (Studio menu flicker)*/}
+function preloadNext(){const i=SET.indexOf(cur?.id);setIdx=i;const keep=[cur&&cur.id].filter(Boolean);const nx=i>=0?SET[i+1]:null;if(nx&&SONG.get(nx)){keep.push(nx);const me=cur&&cur.id;setTimeout(()=>{if(me&&cur&&cur.id!==me)return;if(loadingId)return;if(SET[SET.indexOf(me)+1]!==nx)return;const s=SONG.get(nx);if(!s)return;try{chainDecode(nx).then(()=>{if(cur&&SET[SET.indexOf(cur.id)+1]==nx){try{updateNx()}catch(e){}}try{playLog('preload-ok',{cur:me,nx})}catch(e){}}).catch(e=>{try{playLog('preload-fail',{cur:me,nx,err:e&&e.message})}catch(x){}})}catch(e){}},120)}trim(keep);try{updateNx()}catch(e){}/*v1.0.85: load() already redraws — do not remount lists here (Studio menu flicker)*/}
 function showKey(){showVol();try{tempoUI()}catch(e){}try{mixUI();applyMix()}catch(e){}const p=cur?pref(cur.id):{key:0,swap:false};$('psd').innerHTML=cur?badge(SONG.get(cur.id),p):'';$('kv').textContent=cur?kl65(cur.id):'—';tg16($('sw'),'swap','สลับ L/R',!!p.swap);$('sw').classList.toggle('on',p.swap)}
 async function setPrefFor(id,ch){if(ch&&!stuHold(id,ch))try{lvEdit(id,ch);if(ch.key!=null||ch.tempo!=null||'swap' in ch||'te' in ch||'ts' in ch||'trim' in ch||'ci' in ch||'cia' in ch||ch.mix||ch.bal!=null||ch.mk||ch.sgn!=null)lvUser('field')}catch(e){}if(cur&&cur.id==id)return setPref(ch);const p={...pref(id),...ch};PREF.set(id,p);await put('prefs',p);try{teamEdit103(id,ch)}catch(e){}render()}
 async function setPref(ch){if(!cur)return;if(ch&&!stuHold(cur.id,ch))try{lvEdit(cur.id,ch);if(ch.key!=null||ch.tempo!=null||'swap' in ch||'te' in ch||'ts' in ch||'trim' in ch||'ci' in ch||'cia' in ch||ch.mix||ch.bal!=null||ch.mk||ch.sgn!=null)lvUser('field')}catch(e){}const p={...pref(cur.id),...ch};PREF.set(cur.id,p);await put('prefs',p);showKey();
@@ -334,16 +334,17 @@ function render(){setTimeout(sync);{const mm=$('main');if(mm){if(view!=='P')mm._
   <h2>ไฟล์ที่ไม่อยู่ในรายชื่อ (เล่นได้)</h2></div><ul>${X.map(s=>item(s,`<button class="add" data-add="${esc(idOf(s))}">${SET.includes(idOf(s))?'✓':'＋'}</button><button class="add" data-delf="${esc(s.fn)}">🗑</button>`)).join('')}</ul>
   <div class="sec"><button id="delall" style="color:#ff453a">ลบไฟล์เพลงทั้งหมดในเครื่อง</button></div>
   <div class="sec"><button data-help="1" class="hw" style="width:100%;font-size:18px">❓ วิธีใช้ / แจ้งปัญหา</button></div><div class="sec"><h2>🛠 ระบบ / บันทึกข้อผิดพลาด</h2><div class="upd77s"><button type="button" class="hw" data-upd77="go" ${window.__swWaiting?'':'hidden'}>อัปเดตเวอร์ชัน</button><button type="button" class="hw" data-upd77="ck">ตรวจหาอัปเดต</button></div><label class="small" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="cat100" ${cat100()?'checked':''}> 📚 แสดงคลังเพลงตัวอย่าง (ออนไลน์)</label><button type="button" class="hw" data-unhide149="1" style="width:100%;margin:8px 0;min-height:48px">👁 เพลงที่ซ่อนจากคลัง…</button><div class="small">เวอร์ชัน ${APPV} • บันทึก ${JSON.parse(localStorage.getItem(LOGK)||'[]').length} รายการ</div>
-  <div class="row" style="margin-top:8px"><button id="lgv">ดูบันทึก</button><button id="lgx">ส่งออก</button><button id="lgc">ล้างบันทึก</button><button id="integ">ตรวจไฟล์ทั้งหมด</button></div><pre id="lgo" style="white-space:pre-wrap;font-size:12px;color:#aaa;max-height:300px;overflow:auto"></pre></div>`;
+  <div class="row" style="margin-top:8px"><button id="lgv">ดูบันทึก</button><button id="lgp">ดูบันทึกการเล่น</button><button id="lgx">ส่งออก</button><button id="lgc">ล้างบันทึก</button><button id="integ">ตรวจไฟล์ทั้งหมด</button></div><pre id="lgo" style="white-space:pre-wrap;font-size:12px;color:#aaa;max-height:300px;overflow:auto"></pre></div>`;
   $('imp').onchange=e=>importFiles([...e.target.files]);try{ST.bind()}catch(e){}
   $('lgv').onclick=()=>{$('lgo').textContent=JSON.parse(localStorage.getItem(LOGK)||'[]').slice(-80).reverse().map(l=>`${l.t.slice(5,19)} ${l.lv} ${l.msg}${l.x?' | '+l.x.slice(0,160):''}`).join('\n')||'(ว่าง)'};
-  $('lgx').onclick=async()=>{if(await shareLog())return;const b=new Blob([JSON.stringify({v:APPV,ua:navigator.userAgent,log:JSON.parse(localStorage.getItem(LOGK)||'[]')},null,1)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='beer-player-log.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
-  $('lgc').onclick=()=>{if(confirm('ล้างบันทึก?')){localStorage.removeItem(LOGK);render()}};
+  $('lgp').onclick=()=>{try{$('lgo').textContent=(window.__chain&&__chain.fmt&&__chain.fmt())||'(ยังไม่มีบันทึกการเล่นต่อเนื่อง)'}catch(e){$('lgo').textContent='(อ่านบันทึกการเล่นไม่ได้)'}};
+  $('lgx').onclick=async()=>{if(await shareLog())return;const b=new Blob([JSON.stringify({v:APPV,ua:navigator.userAgent,log:JSON.parse(localStorage.getItem(LOGK)||'[]'),playlog:(window.__chain&&__chain.list&&__chain.list())||[]},null,1)],{type:'application/json'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='beer-player-log.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+  $('lgc').onclick=()=>{if(confirm('ล้างบันทึก?')){localStorage.removeItem(LOGK);try{localStorage.removeItem('bp-playlog')}catch(e){}render()}};
   $('integ').onclick=async()=>{const o=$('lgo');const all=await getAll('files');let ok=0,bad=[];for(let i=0;i<all.length;i++){const f=all[i];if(f.src=='stems'){ok++;continue}o.textContent=`⏳ ตรวจ ${i+1}/${all.length}: ${f.name}`;try{const b=await new OfflineAudioContext(2,1,44100).decodeAudioData(await f.blob.arrayBuffer());if(!b.duration)throw 0;ok++}catch(e){bad.push(f.name);blog('error','integrity fail '+f.name)}}o.textContent=`✅ ปกติ ${ok} ไฟล์`+(bad.length?`\n❌ เสีย ${bad.length}: `+bad.join(', '):'')};$('delall').onclick=async()=>{if(confirm('ลบไฟล์เพลงทั้งหมดในเครื่อง?')){await tx('files','readwrite',s=>s.clear());FILES.clear();rebuildIndex();render()}};storage()}}
 document.addEventListener('click',async e=>{const t=e.target.closest('[data-tcat],[data-side],[data-vol],[data-au],[data-cancel],[data-cq],[data-cue],[data-dl],[data-play],[data-add],[data-chip],[data-up],[data-dn],[data-rm],[data-delf]');if(!t)return;const d=t.dataset;
  if(d.tcat!=null){tcatSet(tcat===d.tcat?'':d.tcat);render();scrollTo(0,0)}
  else if(d.vol){if(d.vol=='n'){NORM=!NORM;await put('kv',{k:'norm',v:NORM});applyGain();showVol();tg16($('nm'),'norm','ปรับเสียงให้เท่ากัน',NORM)}else if(cur){const p=pref(cur.id);await setPrefFor(cur.id,{trim:Math.max(-12,Math.min(12,(p.trim||0)+(+d.vol)))});applyGain()}}
- else if(d.au){AUTO.on=!AUTO.on;if(!AUTO.on)cancelCd();saveAuto()}
+ else if(d.au){AUTO.on=!AUTO.on;if(!AUTO.on){cancelCd();try{chainCancel('off')}catch(e){}}saveAuto()}
  else if(d.cancel){cancelCd('⏹ ยกเลิกเล่นต่อแล้ว')}
  else if(d.dl){enqueue([d.dl])}
  else if(d.chip){if(!t.closest('#chips')||!FCHIPS.includes(d.chip))return;chipSet(d.chip);render()}
@@ -380,14 +381,272 @@ let AUTO={on:false,gap:3},cd=null;
 function autoCtl(){return `<span class="row" style="gap:6px"><button data-au="1" class="${AUTO.on?'on':''}">เล่นต่ออัตโนมัติ: ${AUTO.on?'เปิด':'ปิด'}</button><select class="gapsel" style="font-size:18px;min-height:44px;border-radius:10px;background:#222;color:#fff">${[0,3,5,10].map(g=>`<option value="${g}" ${g==AUTO.gap?'selected':''}>${g}s</option>`).join('')}</select><select class="xfsel" style="font-size:18px;min-height:44px;border-radius:10px;background:#222;color:#fff">${[0,2,4,6,8].map(g=>`<option value="${g}" ${g==(AUTO.xf||0)?'selected':''}>${g?'XF '+g+'s':'XF off'}</option>`).join('')}</select></span>`}
 function syncOpAuto(){const b=$('op-auto');if(!b)return;const on=!!AUTO.on;b.classList.toggle('on',on);if(b.getAttribute('aria-pressed')!==(on?'true':'false'))b.setAttribute('aria-pressed',on?'true':'false')}
 function drawAuto(){const h=autoCtl(),a1=$('auto'),a2=$('auto2');if(a1&&a1.dataset.h!==h){a1.dataset.h=h;a1.innerHTML=h}if(a2&&a2.dataset.h!==h){a2.dataset.h=h;a2.innerHTML=h}try{syncOpAuto()}catch(e){}}/*v1.0.85: skip auto-ctl rewrite when unchanged*/
-async function saveAuto(){await put('kv',{k:'auto',v:AUTO});drawAuto()}
+async function saveAuto(){if(!AUTO.on)try{chainCancel('off')}catch(e){}await put('kv',{k:'auto',v:AUTO});drawAuto()}
 function cancelCd(msg){if(cd){clearInterval(cd);cd=null}if(msg!==undefined)$('ps').innerHTML=msg}
-function autoNext(){if(!AUTO.on||!cur)return;const i=SET.indexOf(cur.id),nx=i>=0?SET[i+1]:null;
+function autoNext(){if(!AUTO.on||!cur)return;try{if(window.__chain){__chain.advance();return}}catch(e){}
+ const i=SET.indexOf(cur.id),nx=i>=0?SET[i+1]:null;
  if(!nx){$('ps').textContent='✅ จบเพลง (ไม่มีเพลงถัดไปในลิสต์)';return}const s=SONG.get(nx);
- if(!s||!(cache.has(nx)||fileOf(s))){$('ps').textContent='⚠️ เพลงถัดไป "'+(s?s.t:nx)+'" ยังไม่ได้โหลดเก็บ — ไม่เล่นต่อ';return}
+ if(!s||!(cache.has(nx)||fileOf(s)||s.id||s.bc)){$('ps').textContent='⚠️ เพลงถัดไป "'+(s?s.t:nx)+'" ยังไม่ได้โหลดเก็บ — ไม่เล่นต่อ';try{playLog('stop',{cur:cur.id,nx,why:'no-source'})}catch(e){}return}
  let left=AUTO.gap;const show=()=>{$('ps').innerHTML=`⏭ เล่นต่อ "${esc(s.t)}" ใน <b style="font-size:22px">${left}</b> วิ <button data-cancel="1" style="background:#ff453a;border:0">ยกเลิก</button>`};
  cancelCd();if(left<=0){load(nx);return}show();cd=setInterval(()=>{left--;if(left<=0){cancelCd('');load(nx)}else show()},1000)}
 document.addEventListener('change',e=>{if(e.target.classList.contains('gapsel')){AUTO.gap=+e.target.value;saveAuto()}if(e.target.classList.contains('xfsel')){AUTO.xf=+e.target.value;saveAuto()}});
+// ===================== v1.0.146 (MUS-18): ∞ chain keeps the audio session =====================
+// Keep AudioContext, Media Session and the screen wake lock alive across the gap; preload the
+// next song on the Dual (Live) path; schedule the next BufferSource on the audio clock (so a
+// locked iPhone / background Android WebView / background PC tab can still advance); fetch if
+// the next file is not local; retry then skip with a warning; log the chain.
+const PLAYLOGK='bp-playlog';
+function playLogList(){try{return JSON.parse(localStorage.getItem(PLAYLOGK)||'[]')}catch(e){return []}}
+function playLog(ev,ex){
+  try{
+    const rec={t:new Date().toISOString(),ev:String(ev||''),v:APPV};
+    if(ex&&typeof ex==='object'){if(ex.cur)rec.cur=String(ex.cur).slice(0,80);if(ex.nx)rec.nx=String(ex.nx).slice(0,80);if(ex.why)rec.why=String(ex.why).slice(0,160);if(ex.err)rec.err=String(ex.err).slice(0,200);if(ex.try!=null)rec.try=ex.try}
+    const L=playLogList();L.push(rec);while(L.length>40)L.shift();localStorage.setItem(PLAYLOGK,JSON.stringify(L));
+    const title=(SONG.get(rec.nx)||SONG.get(rec.cur)||{}).t||'';
+    blog('info','play '+rec.ev+(rec.nx?' -> '+(title||rec.nx):'')+(rec.why?' '+rec.why:''),rec.err);
+    if(rec.ev==='skip'||rec.ev==='fetch-fail'||rec.ev==='stop'){try{lg66('play',(rec.ev+' '+(title||rec.nx||rec.cur||'')+' '+(rec.why||rec.err||'')).slice(0,300))}catch(e){}}
+  }catch(e){}
+}
+function playLogFmt(){return playLogList().slice().reverse().map(l=>{
+  const tm=(l.t||'').slice(5,19).replace('T',' ');
+  const s=SONG.get(l.nx||'')||SONG.get(l.cur||'');
+  return tm+' '+l.ev+(s&&s.t?(' '+(s.t)):(' '+(l.nx||l.cur||'')))+(l.why?(' · '+l.why):'')+(l.err?(' · '+l.err):'')+(l.try?(' #'+l.try):'');
+}).join('\n')||'(ยังไม่มีบันทึกการเล่นต่อเนื่อง)'}
+
+const KEEP146={src:null,g:null,on:false};
+const CHAIN={armed:null,busy:false,when:null,warn:'',gen:0,skips:0,lastCur:null};
+function chainHasNext(id){
+  if(!(AUTO&&AUTO.on))return false;
+  try{
+    if(CHAIN.armed||CHAIN.busy||CHAIN.when!=null||cd)return true;
+    const curId=id||(window.__dual&&__dual.on&&__dual.state&&(__dual.state.cur||__dual.state.a||__dual.state.b))||(cur&&cur.id);
+    if(!curId)return false;
+    const i=SET.indexOf(curId);
+    if(i>=0&&i<SET.length-1)return true;
+    if(window.__dual&&__dual.on){try{if(__dual.state.playingA||__dual.state.playingB){const a=__dual.state.a,b=__dual.state.b;if((a&&SET.indexOf(a)>=0&&SET.indexOf(a)<SET.length-1)||(b&&SET.indexOf(b)>=0&&SET.indexOf(b)<SET.length-1))return true}}catch(e){}}
+  }catch(e){}
+  return false;
+}
+function keepStart146(){
+  try{
+    initAudio();
+    if(ctx&&ctx.resume)ctx.resume().catch(()=>{});
+    try{getWake()}catch(e){}
+    if(KEEP146.on)return;
+    if(!ctx)return;
+    const g=ctx.createGain();g.gain.value=0.0003;
+    const o=ctx.createOscillator();o.frequency.value=22;o.type='sine';
+    o.connect(g);g.connect(ctx.destination);o.start();
+    KEEP146.src=o;KEEP146.g=g;KEEP146.on=true;
+    try{if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing'}catch(e){}
+  }catch(e){}
+}
+function keepStop146(){
+  if(!KEEP146.on)return;
+  try{KEEP146.src.stop()}catch(e){}
+  try{KEEP146.src.disconnect();KEEP146.g.disconnect()}catch(e){}
+  KEEP146.src=null;KEEP146.g=null;KEEP146.on=false;
+}
+function chainCancel(why){
+  CHAIN.armed=null;CHAIN.when=null;CHAIN.busy=false;
+  try{cancelCd()}catch(e){}
+  if(!AUTO.on||why==='off'||why==='stop')keepStop146();
+  if(why)playLog('cancel',{why:String(why)});
+}
+function chainWarn(msg){
+  CHAIN.warn=String(msg||'');
+  try{toast('⚠️ '+CHAIN.warn,7000,true)}catch(e){}
+  try{if($('ps'))$('ps').textContent='⚠️ '+CHAIN.warn}catch(e){}
+  try{
+    let b=$('chainw');
+    if(!b){b=document.createElement('div');b.id='chainw';b.setAttribute('role','status');b.style.cssText='position:sticky;top:0;z-index:40;margin:6px 8px;padding:8px 12px;border-radius:12px;background:#3a2a12;color:#ffd60a;font-size:14px;line-height:1.35;display:none';b.onclick=()=>{b.style.display='none'};const host=$('livelist')||$('dd')||document.body;host.insertBefore(b,host.firstChild)}
+    b.textContent='⚠️ '+CHAIN.warn+'  (แตะเพื่อปิด)';b.style.display='block';
+  }catch(e){}
+}
+function chainWarnClear(){CHAIN.warn='';try{const b=$('chainw');if(b)b.style.display='none'}catch(e){}}
+function chainNextIds(fromId){
+  const i=SET.indexOf(fromId);if(i<0)return [];
+  return SET.slice(i+1);
+}
+async function chainDecode(id){
+  if(!id)throw new Error('ไม่มีเพลง');
+  const orig=async function(x){
+    const k=x==null?id:x;
+    if(cache.has(k)){
+      try{const b=await cache.get(k);if(b)return b}catch(e){try{cache.delete(k)}catch(_){}}
+    }
+    return await decode(k);
+  };
+  if(window.__chain&&typeof __chain.decodeHook==='function')return __chain.decodeHook(id,orig);
+  return orig(id);
+}
+async function chainResolve(fromId){
+  const ids=chainNextIds(fromId);
+  if(!ids.length)return {nx:null,why:'end'};
+  for(const id of ids){
+    const s=SONG.get(id);
+    if(!s){playLog('skip',{cur:fromId,nx:id,why:'missing'});chainWarn('ข้ามเพลงถัดไป — ไม่พบในคลัง');CHAIN.skips++;continue}
+    const can=!!(fileOf(s)||s.id||s.bc||cache.has(id));
+    if(!can){playLog('skip',{cur:fromId,nx:id,why:'no-source'});chainWarn('ข้าม “'+(s.t||id)+'” — ไม่มีไฟล์ให้โหลด');CHAIN.skips++;continue}
+    for(let t=1;t<=3;t++){
+      try{
+        playLog('fetch',{cur:fromId,nx:id,try:t});
+        const b=await chainDecode(id);
+        if(b){playLog('preload-ok',{cur:fromId,nx:id,try:t});return {nx:id,buf:b,song:s}}
+      }catch(e){
+        playLog('fetch-fail',{cur:fromId,nx:id,try:t,err:e&&e.message});
+        await new Promise(r=>setTimeout(r,350*t));
+        try{if(cache.has(id))cache.delete(id)}catch(_){}
+      }
+    }
+    playLog('skip',{cur:fromId,nx:id,why:'unplayable'});
+    chainWarn('ข้าม “'+(s.t||id)+'” — โหลดไม่ได้ แล้วไปเพลงถัดไป');
+    CHAIN.skips++;
+  }
+  return {nx:null,why:'none-playable'};
+}
+function chainScheduleWhen(left,gap){
+  const g=Math.max(0,+(gap!=null?gap:(AUTO&&AUTO.gap)||0));
+  const overlap=g<=0?0.08:0;
+  const wait=Math.max(0,left)+g-overlap;
+  return (ctx?ctx.currentTime:0)+wait;
+}
+function chainPrepare(fromId){
+  if(!(AUTO&&AUTO.on)||!fromId)return;
+  const nx=chainNextIds(fromId)[0];
+  if(!nx||!SONG.get(nx))return;
+  const me=fromId;
+  setTimeout(()=>{
+    try{
+      if(!(AUTO&&AUTO.on))return;
+      if(SET[SET.indexOf(me)+1]!==nx)return;
+      chainDecode(nx).then(()=>playLog('preload-ok',{cur:me,nx})).catch(e=>playLog('preload-fail',{cur:me,nx,err:e&&e.message}));
+    }catch(e){}
+  },120);
+}
+function chainTick(){
+  try{
+    if(!(AUTO&&AUTO.on)){if(!playing&&!(window.__dual&&__dual.on&&(__dual.state.playingA||__dual.state.playingB)))keepStop146();return}
+    const dual=window.__dual&&__dual.on;
+    let fromId=null,left=null,w='A';
+    if(dual){
+      const st=__dual.state||{};
+      if(st.playingA){fromId=st.a;w='A';left=(typeof __dual.leftOf==='function'?__dual.leftOf('A'):null)}
+      else if(st.playingB){fromId=st.b;w='B';left=(typeof __dual.leftOf==='function'?__dual.leftOf('B'):null)}
+      else if(CHAIN.armed||CHAIN.busy){keepStart146();return}
+      else return;
+    }else{
+      if(!cur||!playing){if(CHAIN.armed||CHAIN.busy||cd)keepStart146();return}
+      fromId=cur.id;
+      try{const p=pref(fromId);const r=(p.tempo||100)/100;const e=(typeof effEnd==='function'?effEnd():cur.buf.duration);left=Math.max(0,(e-pos())/r)}catch(e){left=null}
+    }
+    if(!fromId)return;
+    if(CHAIN.lastCur!==fromId){CHAIN.lastCur=fromId;CHAIN.armed=null;chainPrepare(fromId)}
+    if(left==null)return;
+    // Arm on the audio clock well before the end (and before a hidden-tab throttle)
+    const gap=+(AUTO.gap||0);
+    const horizon=Math.max(1.2,gap+0.9);
+    if(left>horizon)return;
+    if(CHAIN.armed&&CHAIN.armed.from===fromId)return;
+    if(CHAIN.busy)return;
+    CHAIN.busy=true;
+    keepStart146();
+    chainResolve(fromId).then(r=>{
+      CHAIN.busy=false;
+      if(!(AUTO&&AUTO.on))return;
+      if(!r||!r.nx){
+        if(r&&r.why==='end'){try{$('ps').textContent='✅ จบเพลง (ไม่มีเพลงถัดไปในลิสต์)'}catch(e){}playLog('stop',{cur:fromId,why:'end'});keepStop146()}
+        else {try{$('ps').textContent='⚠️ ไม่มีเพลงถัดไปที่เล่นได้ — หยุดต่อเนื่อง'}catch(e){}playLog('stop',{cur:fromId,why:r&&r.why});keepStop146()}
+        return;
+      }
+      try{
+        if(dual&&typeof __dual.leftOf==='function'){const L=__dual.leftOf(w);if(L!=null)left=L}
+        else if(cur&&cur.id===fromId){const p=pref(fromId),r0=(p.tempo||100)/100,e=(typeof effEnd==='function'?effEnd():cur.buf.duration);left=Math.max(0,(e-pos())/r0)}
+      }catch(e){}
+      let when=chainScheduleWhen(left,gap);
+      if(when<((ctx&&ctx.currentTime)||0)+0.02)when=((ctx&&ctx.currentTime)||0)+0.02;
+      CHAIN.armed={from:fromId,nx:r.nx,when,w,gen:++CHAIN.gen};
+      CHAIN.when=when;
+      playLog('arm',{cur:fromId,nx:r.nx,why:('t+'+Math.max(0,when-(ctx&&ctx.currentTime||0)).toFixed(2)+'s')});
+      try{const g=Math.max(0,+(AUTO.gap||0));const sec=Math.max(0,when-(ctx&&ctx.currentTime||0));if(g>0||sec>0.3)$('ps').innerHTML='⏭ เล่นต่อ "'+esc((r.song&&r.song.t)||'')+'" ใน <b style="font-size:22px">'+Math.max(1,Math.ceil(sec))+'</b> วิ'}catch(e){}
+      try{
+        if(dual){
+          const idle=w==='A'?'B':'A';
+          const p=__dual.loadA?(idle==='A'?__dual.loadA(r.nx):__dual.loadB(r.nx)):null;
+          Promise.resolve(p).then(function(){
+            if(!CHAIN.armed||CHAIN.armed.nx!==r.nx)return;
+            const at=(typeof trS==='function'?trS(r.nx):0)||0;
+            try{if(__dual.playAt)__dual.playAt(idle,at,CHAIN.armed.when);else{CHAIN.when=CHAIN.armed.when;__dual.play(idle)}}catch(e){}
+          });
+        }else{
+          CHAIN.when=when;
+          load(r.nx,true);
+        }
+      }catch(e){playLog('arm-fail',{cur:fromId,nx:r.nx,err:e&&e.message})}
+    }).catch(e=>{CHAIN.busy=false;playLog('advance-fail',{cur:fromId,err:e&&e.message})});
+  }catch(e){}
+}
+function chainAdvance(fromW){
+  // Fallback when a song already ended and tick did not arm (next not ready yet)
+  if(!(AUTO&&AUTO.on))return;
+  if(CHAIN.armed||CHAIN.busy){keepStart146();return}
+  keepStart146();
+  let fromId=cur&&cur.id;
+  try{if(window.__dual&&__dual.on){const st=__dual.state||{};fromId=(fromW==='B'?st.b:fromW==='A'?st.a:null)||st.cur||st.a||st.b||fromId}}catch(e){}
+  if(!fromId)return;
+  CHAIN.busy=true;
+  chainResolve(fromId).then(r=>{
+    CHAIN.busy=false;
+    if(!(AUTO&&AUTO.on))return;
+    if(!r||!r.nx){
+      if(r&&r.why==='end'){try{$('ps').textContent='✅ จบเพลง (ไม่มีเพลงถัดไปในลิสต์)'}catch(e){}playLog('stop',{cur:fromId,why:'end'})}
+      else {try{$('ps').textContent='⚠️ ไม่มีเพลงถัดไปที่เล่นได้ — หยุดต่อเนื่อง'}catch(e){}playLog('stop',{cur:fromId,why:r&&r.why})}
+      keepStop146();return;
+    }
+    playLog('advance',{cur:fromId,nx:r.nx});
+    const when=((ctx&&ctx.currentTime)||0)+Math.max(0,+(AUTO.gap||0));
+    CHAIN.when=when;CHAIN.armed={from:fromId,nx:r.nx,when,gen:++CHAIN.gen};
+    try{
+      if(window.__dual&&__dual.on){
+        const w=fromW||(__dual.state&&__dual.state.last)||'A';
+        const p=w==='B'?__dual.loadB(r.nx):__dual.loadA(r.nx);
+        Promise.resolve(p).then(()=>{
+          if(!CHAIN.armed||CHAIN.armed.nx!==r.nx)return;
+          try{if(__dual.playAt)__dual.playAt(w,(typeof trS==='function'?trS(r.nx):0)||0,CHAIN.when);else __dual.play(w)}catch(e){}
+        });
+      }else load(r.nx,true);
+    }catch(e){playLog('advance-fail',{cur:fromId,nx:r.nx,err:e&&e.message})}
+  }).catch(e=>{CHAIN.busy=false;playLog('advance-fail',{cur:fromId,err:e&&e.message})});
+}
+function chainTakeWhen(){const w=CHAIN.when;CHAIN.when=null;return w}
+window.__chain={
+  get keep(){return !!KEEP146.on},
+  get armed(){return CHAIN.armed},
+  get busy(){return !!CHAIN.busy},
+  get skips(){return CHAIN.skips},
+  get warn(){return CHAIN.warn},
+  list:playLogList,
+  fmt:playLogFmt,
+  log:playLog,
+  active:()=>chainHasNext(),
+  prepare:chainPrepare,
+  tick:chainTick,
+  advance:chainAdvance,
+  cancel:chainCancel,
+  takeWhen:chainTakeWhen,
+  resolve:chainResolve,
+  keepStart:keepStart146,
+  keepStop:keepStop146,
+  decodeHook:null,
+  reset:function(){
+    try{chainCancel('stop')}catch(e){}
+    CHAIN.skips=0;CHAIN.warn='';CHAIN.gen=0;CHAIN.lastCur=null;CHAIN.armed=null;CHAIN.when=null;CHAIN.busy=false;
+    try{chainWarnClear()}catch(e){}
+    try{localStorage.removeItem(PLAYLOGK)}catch(e){}
+  }
+};
+setInterval(()=>{try{chainTick()}catch(e){}},200);
+
 // ---------- cue panel ----------
 let cue=null;
 function openCue(id){cue=id;cacheCap();const s=SONG.get(id);if(s&&(fileOf(s)||s.id)&&ctx)decode(id).then(()=>drawCue()).catch(()=>{});drawCue()}
@@ -407,7 +666,7 @@ async function cueAct(a){const id=cue;if(!id)return;const p=pref(id);
 const DLQ=new Set();let dlRun=false;
 function enqueue(ids){for(const id of ids){const s=SONG.get(id);if(s&&(s.id||s.bc)&&!fileOf(s))DLQ.add(id)}render();runQ()}
 async function runQ(){if(dlRun)return;dlRun=true;try{if(navigator.storage?.persist)await navigator.storage.persist()}catch(e){}
- while(DLQ.size){const id=[...DLQ][0];const s=SONG.get(id);try{if(s.bc)await bcGet(s);else{const b=await fetchAudio(s);await storeBlob(s,b)}}catch(e){$('ps').textContent='❌ โหลดเก็บไม่ได้: '+s.t+' ('+e.message+')';DLQ.clear();break}DLQ.delete(id);render()}
+ while(DLQ.size){const id=[...DLQ][0];const s=SONG.get(id);try{if(s.bc)await bcGet(s);else{const b=await fetchAudio(s);await storeBlob(s,b)}}catch(e){$('ps').textContent='❌ โหลดเก็บไม่ได้: '+s.t+' ('+e.message+')';try{playLog('dl-fail',{nx:id,err:e.message})}catch(x){}DLQ.delete(id);continue}DLQ.delete(id);render()}
  dlRun=false;render()}
 function autoSet(){if(navigator.onLine)enqueue(SET)}
 window.addEventListener('online',autoSet);
@@ -809,7 +1068,7 @@ window.__rm839={s:RM839,rm:lvRm839};
 function openHelp(goto){let h=$('help');if(!h){h=document.createElement('div');h.id='help';document.body.appendChild(h);
  h.innerHTML=`<div class="hpw"><div class="hph"><b>❓ วิธีใช้ SetSod</b><button id="hpx" class="hw">✕ ปิด</button></div>
  <details><summary>1. เริ่มต้น</summary><ol><li>เปิดเว็บใน Safari → แชร์ → <b>เพิ่มไปยังหน้าจอโฮม</b></li><li>เปิดแอปจากไอคอนบนหน้าจอทุกครั้ง</li><li>แท็บ 🎵 เลือก ช้า/กลาง/เร็ว/สากล ได้ แล้วแตะ ▶ เพื่อเล่น · แตะแท็บเดิมอีกครั้งเพื่อดูทุกจังหวะ · กรวยตัวกรองเปิดชิปทั้งหมด/ของเก่า/ต้องฟังเช็ก/ในเครื่อง</li></ol></details>
- <details id="hp-setlist"><summary>2. ทำลิสต์คืนนี้</summary><p>ลิสต์ที่ใช้อยู่เรียกว่า <b>คืนนี้</b> — ไม่ต้องสร้างลิสต์เปล่าก่อน ค่อยตั้งชื่อตอนกดบันทึก หน้าไลฟ์หัวข้อ <b>ลิสต์วันนี้</b> กับแท็บ <b>คืนนี้</b> ในโหมดสตูดิโอเป็นลิสต์ชุดเดียวกัน</p><b>เพิ่มเพลง</b><ol><li>หน้าไลฟ์: แตะไอคอนคลังสีเขียวในช่อง <b>ค้นเพลงแทรก… ชื่อ / ศิลปิน</b> (ปุ่ม <b>เปิดคลังเพลง</b>) แล้วแตะ <b>＋</b> ที่เพลง — อยู่ในลิสต์แล้วปุ่มจะเป็น <b>✓</b></li><li>หรือพิมพ์ในช่องค้นแล้วแตะปุ่มแทรก (หรือ <b>A</b> / <b>B</b> เพื่อใส่เด็ค)</li><li>ในโหมดสตูดิโอ แท็บ <b>คืนนี้</b>: พิมพ์ในช่อง <b>ค้นเพลงในลิสต์ / เพิ่มเพลงเข้าลิสต์</b> แล้วกด <b>แทรกถัดไป</b>, <b>＋ ท้ายลิสต์</b> หรือ <b>แทรกตรง…</b></li><li>จากแท็บ <b>คลัง</b> ก็แตะ <b>＋</b> / <b>✓</b> ได้เช่นกัน</li></ol><b>เรียง ลบ เมนูเพลง</b><ol><li>หน้าไลฟ์: ลากจุดจับด้านซ้ายของแถวเพื่อเรียงลำดับ</li><li>แท็บคืนนี้: ลากที่ <b>☰</b> (ปุ่ม <b>ลากเพื่อย้าย</b>)</li><li>ลบในหน้าไลฟ์: แตะ <b>⋯</b> ของแถวหรือกดค้าง แล้วเลือก <b>🗑 ลบออกจากลิสต์</b> — ในแท็บคืนนี้แตะ <b>✕</b></li><li>ล้างทั้งลิสต์: แตะ <b>⋯</b> ที่หัวลิสต์วันนี้ แล้วเลือก <b>ล้างลิสต์</b> (มีการยืนยัน)</li></ol><b>บันทึก แชร์ และขึ้นเวที</b><ol><li>แตะไอคอนรายการที่หัวลิสต์วันนี้ เพื่อเปิด <b>ลิสต์ที่บันทึกไว้</b> แล้วกด <b>บันทึกลิสต์คืนนี้</b> ตั้งชื่อได้ เช่น ร้าน A วันศุกร์</li><li>แตะไอคอนแชร์ที่หัวลิสต์ (หรือ <b>แชร์</b> ใน <b>⋯ เพิ่มเติม</b> ของแท็บคืนนี้) เพื่อส่งให้วง หรือได้ QR / ลิงก์ — ใส่ <b>📝 ชื่องาน / โน้ตต่อเพลง</b> ได้</li><li>วางลิงก์หรือรหัสที่แท็บคืนนี้ → <b>⋯ เพิ่มเติม</b> → ช่องวางลิงก์หรือรหัสลิสต์ / วง</li><li>ก่อนขึ้นงาน กด <b>⬇️ โหลดทั้งลิสต์</b> แล้ว <b>✔️ เช็กเพลงคืนนี้</b> เปิด <b>🛡 ก่อนขึ้นโชว์</b> ในแผ่นเพิ่มเติม แล้วติ๊กให้ครบ</li><li>คีย์และความเร็วปรับที่เด็ค A/B (หรือหน้าเล่นในสตูดิโอ) ค่าจำแยกแต่ละเพลง</li><li>เปิด <b>∞</b> ถ้าต้องการเล่นต่อเนื่องอัตโนมัติ</li></ol></details>
+ <details id="hp-setlist"><summary>2. ทำลิสต์คืนนี้</summary><p>ลิสต์ที่ใช้อยู่เรียกว่า <b>คืนนี้</b> — ไม่ต้องสร้างลิสต์เปล่าก่อน ค่อยตั้งชื่อตอนกดบันทึก หน้าไลฟ์หัวข้อ <b>ลิสต์วันนี้</b> กับแท็บ <b>คืนนี้</b> ในโหมดสตูดิโอเป็นลิสต์ชุดเดียวกัน</p><b>เพิ่มเพลง</b><ol><li>หน้าไลฟ์: แตะไอคอนคลังสีเขียวในช่อง <b>ค้นเพลงแทรก… ชื่อ / ศิลปิน</b> (ปุ่ม <b>เปิดคลังเพลง</b>) แล้วแตะ <b>＋</b> ที่เพลง — อยู่ในลิสต์แล้วปุ่มจะเป็น <b>✓</b></li><li>หรือพิมพ์ในช่องค้นแล้วแตะปุ่มแทรก (หรือ <b>A</b> / <b>B</b> เพื่อใส่เด็ค)</li><li>ในโหมดสตูดิโอ แท็บ <b>คืนนี้</b>: พิมพ์ในช่อง <b>ค้นเพลงในลิสต์ / เพิ่มเพลงเข้าลิสต์</b> แล้วกด <b>แทรกถัดไป</b>, <b>＋ ท้ายลิสต์</b> หรือ <b>แทรกตรง…</b></li><li>จากแท็บ <b>คลัง</b> ก็แตะ <b>＋</b> / <b>✓</b> ได้เช่นกัน</li></ol><b>เรียง ลบ เมนูเพลง</b><ol><li>หน้าไลฟ์: ลากจุดจับด้านซ้ายของแถวเพื่อเรียงลำดับ</li><li>แท็บคืนนี้: ลากที่ <b>☰</b> (ปุ่ม <b>ลากเพื่อย้าย</b>)</li><li>ลบในหน้าไลฟ์: แตะ <b>⋯</b> ของแถวหรือกดค้าง แล้วเลือก <b>🗑 ลบออกจากลิสต์</b> — ในแท็บคืนนี้แตะ <b>✕</b></li><li>ล้างทั้งลิสต์: แตะ <b>⋯</b> ที่หัวลิสต์วันนี้ แล้วเลือก <b>ล้างลิสต์</b> (มีการยืนยัน)</li></ol><b>บันทึก แชร์ และขึ้นเวที</b><ol><li>แตะไอคอนรายการที่หัวลิสต์วันนี้ เพื่อเปิด <b>ลิสต์ที่บันทึกไว้</b> แล้วกด <b>บันทึกลิสต์คืนนี้</b> ตั้งชื่อได้ เช่น ร้าน A วันศุกร์</li><li>แตะไอคอนแชร์ที่หัวลิสต์ (หรือ <b>แชร์</b> ใน <b>⋯ เพิ่มเติม</b> ของแท็บคืนนี้) เพื่อส่งให้วง หรือได้ QR / ลิงก์ — ใส่ <b>📝 ชื่องาน / โน้ตต่อเพลง</b> ได้</li><li>วางลิงก์หรือรหัสที่แท็บคืนนี้ → <b>⋯ เพิ่มเติม</b> → ช่องวางลิงก์หรือรหัสลิสต์ / วง</li><li>ก่อนขึ้นงาน กด <b>⬇️ โหลดทั้งลิสต์</b> แล้ว <b>✔️ เช็กเพลงคืนนี้</b> เปิด <b>🛡 ก่อนขึ้นโชว์</b> ในแผ่นเพิ่มเติม แล้วติ๊กให้ครบ</li><li>คีย์และความเร็วปรับที่เด็ค A/B (หรือหน้าเล่นในสตูดิโอ) ค่าจำแยกแต่ละเพลง</li><li>เปิด <b>∞</b> ถ้าต้องการเล่นต่อเนื่องอัตโนมัติ — แอปโหลดเพลงถัดไปล่วงหน้าและเล่นต่อแม้จอล็อกหรือพับแท็บ ถ้าโหลดไม่ได้จะข้ามไปเพลงถัดไป (ดูบันทึกการเล่นที่ตั้งค่า → ดูบันทึกการเล่น)</li></ol></details>
  <details><summary>3. คีย์ / ความเร็ว</summary><ol><li>เปิดหน้าเล่น (⌃) → คีย์ − / + เปลี่ยนได้ขณะเล่น</li><li>ความเร็ว − / + ทีละ 1 BPM (หรือ 1%) แตะตัวเลขเพื่อคืนค่าเดิม</li><li>ค่าจำแยกแต่ละเพลง</li></ol></details>
  <details><summary>4. มิกเซอร์</summary><ol><li>เฟดเดอร์ 🥁 นอม = เสียงคลิก, 🎵 เพลง = ดนตรี</li><li>M = ปิดเสียง, S = ฟังช่องเดียว, L/C/R = ออกหูไหน</li><li>↺ รีเซ็ต คืนค่าเดิม (จำแยกแต่ละเพลง)</li></ol></details>
  <details><summary>5. มาร์กท่อนเพลง</summary><ol><li>เล่นถึงจุดเริ่มท่อน → เลือกชื่อ (Intro/Verse/Chorus…) → <b>＋ มาร์ก</b></li><li>แตะชื่อท่อนเพื่อกระโดดไป</li><li>แตะแล้วเลือก 🔁 วนท่อนนี้ (ซ้อม) หรือ ⏭ ข้ามท่อนนี้</li></ol></details>
@@ -821,7 +1080,7 @@ function openHelp(goto){let h=$('help');if(!h){h=document.createElement('div');h
  <button id="hps" class="hw" style="width:100%;margin-top:8px;font-size:18px">📤 ส่งรายงานปัญหา</button><div id="hpo" class="small"></div></details></div>`;
  $('hpx').onclick=()=>h.classList.remove('on');h.onclick=e=>{if(e.target===h)h.classList.remove('on')};$('hps').onclick=()=>sendReport($('hpn').value)}h.classList.add('on');if(goto==='setlist'){const d=$('hp-setlist');if(d){d.open=true;const go=()=>{try{const box=h.querySelector('.hpw')||h,head=h.querySelector('.hph');const pad=(head?head.getBoundingClientRect().height:52)+8;const top=(d.getBoundingClientRect().top-box.getBoundingClientRect().top)+box.scrollTop-pad;box.scrollTop=Math.max(0,top)}catch(e){try{d.scrollIntoView({block:'start',behavior:'auto'})}catch(e2){}}};requestAnimationFrame(go)}}}
 async function sendReport(note){let est={};try{est=await navigator.storage.estimate()}catch(e){}
- const rep={v:APPV,at:new Date().toISOString(),note:note||'',ua:navigator.userAgent,scr:innerWidth+'x'+innerHeight,usage:est.usage,quota:est.quota,set:SET.length,cur:cur&&cur.id,log:JSON.parse(localStorage.getItem(LOGK)||'[]')};
+ const rep={v:APPV,at:new Date().toISOString(),note:note||'',ua:navigator.userAgent,scr:innerWidth+'x'+innerHeight,usage:est.usage,quota:est.quota,set:SET.length,cur:cur&&cur.id,log:JSON.parse(localStorage.getItem(LOGK)||'[]'),playlog:(window.__chain&&__chain.list&&__chain.list())||[]};
  const name='beer-player-report-'+Date.now()+'.json',blob=new Blob([JSON.stringify(rep,null,1)],{type:'application/json'});window.__lastReport=rep;
  try{const f=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'SetSod report'});$('hpo').textContent='✅ ส่งแล้ว';return}}catch(e){if(e&&e.name=='AbortError')return}
  const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000);$('hpo').textContent='✅ บันทึกไฟล์ '+name+' แล้ว — ส่งไฟล์นี้ให้ทีมงานทาง LINE/อีเมล'}
@@ -1406,7 +1665,7 @@ let mnQ=0;new MutationObserver(()=>{if(mnQ)return;mnQ=requestAnimationFrame(()=>
 window.__next=()=>nextId();
 setInterval(()=>{try{markNext()}catch(e){}},700);
 // v28: export log via share sheet (iPhone -> LINE/Files) when available
-async function shareLog(){try{const rep={v:APPV,at:new Date().toISOString(),ua:navigator.userAgent,scr:innerWidth+'x'+innerHeight,set:SET.length,cur:cur&&cur.id,log:JSON.parse(localStorage.getItem(LOGK)||'[]')};const f=new File([JSON.stringify(rep,null,1)],'beer-player-log-'+Date.now()+'.json',{type:'application/json'});
+async function shareLog(){try{const rep={v:APPV,at:new Date().toISOString(),ua:navigator.userAgent,scr:innerWidth+'x'+innerHeight,set:SET.length,cur:cur&&cur.id,log:JSON.parse(localStorage.getItem(LOGK)||'[]'),playlog:(window.__chain&&__chain.list&&__chain.list())||[]};const f=new File([JSON.stringify(rep,null,1)],'beer-player-log-'+Date.now()+'.json',{type:'application/json'});
  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'SetSod log'});toast('✅ ส่งแล้ว',2000,true);return true}}catch(e){if(e&&e.name=='AbortError')return true}return false}
 // ===== v29 theme picker =====
 const THEMES=[['stage','🎤 เวที'],['studio','🎛 สตูดิโอ'],['easy','👓 ใช้งานง่าย'],['analog','📻 อนาล็อกยุคเก่า']];
@@ -1630,7 +1889,7 @@ new MutationObserver(()=>{clearTimeout(chipNx.t);chipNx.t=setTimeout(chipNx,50)}
 
 // ---- b34: clear lock-screen Now Playing when idle + one-tap search clear ----
 const IDLE={t:null,cleared:false,n:0};
-function msIdleClear(why){if(playing)return;if(PV.el&&!PV.el.paused)return;
+function msIdleClear(why){if(playing)return;if(PV.el&&!PV.el.paused)return;try{if(window.__chain&&__chain.active())return}catch(e){}try{if(window.__dual&&__dual.on&&__dual.state&&__dual.state.playing)return}catch(e){}
  try{if('mediaSession' in navigator){navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState='none';try{navigator.mediaSession.setPositionState()}catch(e){}}}catch(e){}
  try{if(ctx&&ctx.state==='running'&&!(window.__metro&&__metro.state.running)&&!PAD.on)ctx.suspend()}catch(e){}IDLE.cleared=true;IDLE.n++;IDLE.why=why}
 function msIdleArm(ms){clearTimeout(IDLE.t);IDLE.t=setTimeout(()=>msIdleClear('timer'),ms)}
@@ -3393,7 +3652,7 @@ window.__ui66={tidy:tidy66,more:more66Open};
 
 // ===== v1.70: notification bell (band activity + system notices) · one-tap “+ เพิ่มเพลงให้วง” · per-song upload/cached status =====
 const NT={a:{},un:{},sys:null,sun:null,have:{},hun:{},hw:{}};
-const NTCHG={'1.0.144':'❓ คู่มือจัดลิสต์ในแอป — กด ❓ ที่หัวลิสต์วันนี้ เปิดวิธีใช้ตรงหัวข้อทำลิสต์','1.0.143':'📱 ป้ายนอมไม่เบียดชื่อเพลงบนเด็คในมือถือแล้ว — ชื่อยาวขึ้นบรรทัดเต็ม ป้ายนอมย้ายไปอยู่แถวศิลปิน','1.0.142':'🙈 ซ่อนรายการระบบ “ไม่ส่งเพลงซ้ำ” จากลิสต์ที่บันทึก · เพลงนำเข้าชื่ออังกฤษ/โรมันจัดหมวดตามจังหวะที่ประมาณ (ไม่บังคับเข้าสากล)','1.0.141':'☁ เพลงที่ทำดาต้าบนพีซีขึ้นวงให้มือถือแล้ว — ถ้าเคยลบชื่อเดิมจะส่งขึ้นวงได้อีก · ค้นหาไม่ติดแท็บช้า/กลาง/เร็ว และพิมพ์ไม่เลวเจอไม่ได้เลวขนาดนั้น','1.0.140':'🔊 ปุ่ม SFX ย้ายไปมุมล่างขวาบนมือถือ (ช่องมิกซ์ร้าน) · มิกซ์ร้านยังเปิดได้จากไอคอนปลั๊กมุมการ์ด','1.0.139':'🔊 SFX ป็อปอัปในโซนเด็ค/กำลังเล่น — ไม่บังลิสต์เพลง · กดปุ่ม SFX ที่แถบครอสเฟด (หรือชิป SFX)','1.0.138':'⏱ เวลารวมลิสต์คืนนี้แม่นขึ้น — ประมาณจากเพลงที่รู้ความยาวแล้ว + เติมเวลาจากไฟล์ในเครื่อง (ไม่โชว์ ~23 นาทีทั้งลิสต์ทั้งที่ยังไม่รู้ครบ)','1.0.137':'🥁 นับเข้าครบจังหวะนอมแล้ว — ทุกจังหวะ · เร็ว (2×) · ช้า (½) · ช้ามาก (¼) ตาม BPM เพลง (เครื่องมือ → นับเข้า → จังหวะนับ)','1.0.136':'🎧 แก้เด้งกลับนอมซ้าย (งานเต้นรำ) จริง — อ่านป้าย {แทร็ก R} · นอมที่ตั้งเองไม่ถูกคลาวด์/คลังทับแม้ stamp เก่า · ไม่ยก sa ให้ฝั่งแคตตาล็อกเอง','1.0.135':'🎧 แก้เด้งกลับนอม (เช่น งานเต้นรำ) — คีย์เพลงไม่เลื่อนตามฝั่งที่แก้ · LIVE/คลาวด์/คลังอ่าน META ทั้ง id และชื่อไฟล์ · ไม่ทับนอมที่ตั้งเอง','1.0.134':'🎧 นอมซ้าย/ขวาที่ตั้งเองไม่ถูกซิงก์ทับกลับแล้ว — ตั้งนอมขวาแล้วค้างนอมขวา (LIVE/คลาวด์เก่าทับไม่ได้)','1.0.133':'🌗 เฟดเข้า/ออกอัตโนมัติชัดขึ้น — เฟดออกตอนใกล้จบจริง (ไม่ใช่กดแล้วเบาทันที) · ใช้ได้ทั้งสตูดิโอและ Dual · อยากเฟดทันทีกดปุ่ม 🔉 เฟด','1.0.132':'🥁 นับเข้าก่อนเพลงตั้งจังหวะได้ — ตามจังหวะห้อง/BPM หรือช้า (½) กินเวลา 2 เท่า เหมาะเพลงช้า (เครื่องมือ → นับเข้า → จังหวะนับ)','1.0.131':'จัดหมวดได้อิสระทุกเพลง — หมวดที่ตั้ง (ช้า/กลาง/เร็ว/สากล) ไม่ถูก BPM ทับอีกแล้ว (เช่น กรุณาฟังให้จบ ตั้งกลางแล้วขึ้นแท็บกลางจริง)','1.0.130':'แก้ทำดาต้าแล้วส่งเข้า SetSod แต่ไม่เห็นเพลง — เก็บคิวไว้ถ้าแท็บคลังยังไม่เปิด · ยกเลิกซ่อนถ้าเคยลบชื่อเดิม · เปิดคลังโชว์เพลงใหม่ทันที','1.0.129':'แก้จัดหมวดแล้วเด้งกลับสากลเอง — จำหมวดที่ตั้งไว้ ไม่ให้แคตตาล็อก/ซิงก์ทับ','1.0.128':'🗑 ในคลัง = ซ่อนไปที่กู้คืนก่อน (ไฟล์ยังอยู่) · ลบถาวรทำที่ 👁 เท่านั้น · จัดหมวดสากลแล้วเห็นในแท็บสากลจริง · ซ่อนแถวเทายังไม่โหลดถ้ามีไฟล์คู่','1.0.127':'แก้ลบเพลงแล้วถูกส่งเข้าวงใหม่เอง — จำเพลงที่ลบแล้วไม่ auto-upload จากไฟล์คู่ในเครื่อง · 24K Magic อยู่หมวดสากล','1.0.126':'คลัง: ประมาณ BPM จากเสียงให้เพลงที่ยังไม่มี (ช้า/กลาง/เร็ว) · ค้นหาข้ามแท็บและชิป · สมาชิกวงเดียวกันเห็นคลังชุดเดียวกัน (ซ่อนเฉพาะเครื่องจะบอกชัด) · ไม่ทับ BPM จริง','1.0.125':'คลัง: ค่าเริ่มต้นแสดงทุกเพลง (ชิปทั้งหมดไม่ซ่อนของเก่า/ต้องฟังเช็ก) · ชิปของเก่า/ต้องฟังเช็ก/ในเครื่องยังกรองได้','1.0.124':'คลัง: คืนชิปทั้งหมด/ของเก่า/ต้องฟังเช็ก/ในเครื่อง ใช้ร่วมกับแท็บช้า/กลาง/เร็ว/สากล · กรวยเปิด-ปิดแถวชิปได้','1.0.123':'สมาชิกในวงทุกคน (รวมดูอย่างเดียว) ลบ/แก้เพลงและคอนเทนต์วงได้เท่ากัน · ลบวง/เตะสมาชิก/เปลี่ยนสิทธิ์/โอนเจ้าของยังเป็นของเจ้าของวงอย่างเดียว · ใส่หมายเหตุตอนลบหรือซ่อนเพลง','1.0.122':'คลัง: แท็บช้า/กลาง/เร็ว/สากลตาม BPM (ไม่มี BPM ใช้หมวดเดิม) · สากลตามหมวด · แตะแท็บเดิมอีกครั้งเพื่อดูทุกจังหวะ · กรวยตัวกรองเปิดชิปทั้งหมด/ของเก่า/ต้องฟังเช็ก/ในเครื่อง · เอาแท็บนอมและชิปหมวดออก','1.0.121':'เพลงที่ซ่อนจากคลัง: ปุ่ม 🗑 ลบออกจากรายการถาวร (ไม่ลบจากเซิร์ฟเวอร์) และลบไฟล์ในเครื่อง · กู้คืนจากหน้านี้ไม่ได้','1.0.120':'แก้ดาวน์โหลดอัปเดต APK พัง (ลิงก์ 404) + เปิดเบราว์เซอร์สำรอง · Data มิกเซอร์/คุณภาพเสียง','1.0.119':'คุณภาพดาต้า: WAV เต็มเรทบนพีซี (ไม่ลด 22kHz) + เรนเดอร์ normalize/dither','1.0.118':'รับดาต้าจาก SetSod Data พร้อมนอม/นับเข้า (สูตรเอาเครื่องออก)','1.0.117':'แก้ทีมไม่ตามนอมเก่า (ซ้าย→ขวา): ไม่ล็อกค่าเก่า + ซีดค่าที่เคยแก้เข้าวง','1.0.116':'แก้เว็บค้าง/ช้าหลังอัปเดตสลับนอมทีม — ไม่สแกนคลังทั้งก้อนทุก 5 วิ','1.0.115':'แก้สมาชิกยังไม่เห็นสลับนอมในคลัง — จับคู่เพลงออนไลน์/ชื่อเดียวกันกับ band.sw แล้วโชว์ badge สลับ','1.0.114':'แก้ สลับนอมให้สมาชิกในวงเห็นในคลัง (ไอโฟน/แอนดรอย/พีซี) — ไม่ใช่แค่บัญชีเดียวกัน','1.0.113':'ซิงก์ตั้งค่าเพลงทั้งหมดพีซี↔มือถือ realtime (คีย์± เทมโป ตัด นับเข้า มิกซ์ สลับ L/R ฯลฯ)','1.0.112':'แก้จริง: สลับ L/R (สลับนอม) จากพีซีขึ้นมือถือทันที — ซิงก์ prefs.swap ผ่าน c19','1.0.111':'แก้ 17นาที: สลับนอมพีซี→มือถือทันที (c19 realtime + กันวงเขียนนอมกลับ)','1.0.110':'แก้ด่วน: สลับนอมพีซี→มือถือตามจริง (กันเคสชื่อตามแต่นอมค้างฝั่งเก่า)','1.0.109':'แก้สลับนอมพีซี→มือถือแบบเรียลไทม์ — ชื่อตามแล้วแต่นอมถูกวงเขียนทับกลับ','1.0.108':'แก้ นอมเพลงเดียว (เช่น 17นาที) พีซี→มือถือ: ซิงก์ META เบา + ไม่ให้ล็อกอินมือถือทับค่าจากพีซี','1.0.107':'มือถือดึงนอม/ข้อมูลจากบัญชีทุก 3 วิ + กันคลังเด้งกลับค่าเดิม — ทดสอบพีซี↔มือถือผ่านแล้ว','1.0.106':'แก้ นอม/ข้อมูลในคลังบนพีซีแล้วขึ้นมือถือจริง (แอป+เว็บ) — ไม่ใช่แค่ toast ลิสต์วง','1.0.105':'บัญชี Google เดียวกัน: แก้ นอม/ข้อมูลเพลงบนพีซีแล้วขึ้นแอปและเว็บมือถือทันที (ไม่ต้องรีเฟรช)','1.0.104':'แก้ นอม/ชื่อ บนพีซีแล้วขึ้นมือถือทีมแบบเรียลไทม์ (เหมือนสลับเพลงในลิสต์)','1.0.103':'กฎใหม่: มีวงแล้วทุกการแก้ส่งเข้าทีมทันที · ไม่มีวงแก้เฉพาะบัญชีตัวเอง','1.0.102':'เซฟข้อมูลเพลง/นอม/คีย์บนพีซีแล้วส่งเข้าวงให้อัตโนมัติ — มือถือทุกคนในทีมเห็น','1.0.101':'บังคับอัปเดตแคชอัตโนมัติ — แก้กรณีรีเฟรชแล้วค้างเวอร์ชันพัง (คลังว่าง · กดไม่ติด)','1.0.100':'แก้กดปุ่มไม่ติดตอนออกจากไลฟ์→สตูดิโอ + กันซิงก์คลาวด์ค้างจอหลังล็อกอิน','1.0.99':'แก้แอปค้างหลังอัปเดต 1.0.98 (คลังว่าง · กดปุ่มไม่ติด) — พีซีและมือถือ','1.0.98':'แก้ข้างนอมบนพีซีแล้วซิงก์ไปมือถืออัตโนมัติ (บัญชี Google เดียวกัน) — ไม่ต้องส่งเข้าวงทีละเพลง','1.0.97':'แก้ชื่อ/ศิลปินแล้วอัปเดตในลิสต์ทันที (ไม่ค้างชื่อเก่า เช่น Silly Fools)','1.0.96':'SetSod Data Studio: แต่งเพลงได้ — ตัด/ย้ายคลิป · อัดเสียง · MIDI เปียโนโรล · EQ/Reverb · เมโทรนอม/ลูป · บันทึกโปรเจกต์ · มิกซ์ดาวน์','1.0.95':'SetSod Data: สตูดิโอจัดเต็ม — ไทม์ไลน์เวฟฟอร์ม · มิกเซอร์เฟเดอร์/มิเตอร์ · Mute/Solo · ซูม/เลื่อนหาจังหวะ','1.0.94':'SetSod Data: ลากไฟล์แล้วเริ่มแยกทันที · แก้กรณีลากวางแล้วไม่ตอบสนอง','1.0.93':'SetSod Data (พีซี): หน้าแยกทำดาต้า · แยก stems ด้วย AI · นำเข้า stems · ส่งออก WAV/MP3/ZIP · ส่งเข้า SetSod','1.0.92':'กระดิ่ง: เปิดแล้วเห็นหลายข้อความพร้อมกัน (ไม่ต้องเปิดทีละ 1)','1.0.91':'คืนนี้/สตูดิโอ/เด็ค: แก้คีย์·เทมโป·ตัดหัว·นับเข้า แล้วเซฟอัตโนมัติ (ไม่ต้องกด 💾)','1.0.90':'SFX: กดปุ่มติดทันที · เลื่อนดูในแนวนอนได้ · เลิกลากเรียงปุ่ม','1.0.89':'ย้อนกลับไปแบบ 1.0.86 (แก้สตูดิโอมือถือแนวนอน) — เพลง/ลิสต์/การตั้งค่าในเครื่องยังอยู่ครบ','1.0.88':'ย้อนกลับไปแบบ 1.0.85 (ก่อนแก้แนวนอน/ลิสต์ล่าสุด) — เพลง/ลิสต์/การตั้งค่าในเครื่องยังอยู่ครบ','1.0.87':'ลิสต์คืนนี้ใช้ลำดับที่จัดล่าสุด — ไม่โหลดลิสต์เก่าจากเครื่อง/วงทับของใหม่','1.0.86':'มือถือแนวนอน · สตูดิโอ: แก้เลย์เอาต์ใช้ไม่ได้ (จอดำครึ่งจอ / เครื่องมือหลุดจอ) ทั้ง iOS และ Android — คืนกริด 3 คอลัมน์และแถบเครื่องมือ','1.0.85':'สตูดิโอ: ลดกระพริบเมนูเครื่องมือตอนเลือก/ทำเพลง — ไม่รีเมานต์ทั้งหน้าตอนดึงรูปปก และไม่ยุบกริดคีย์ตอนเปิดตัดหัว/นับเข้า','1.0.84':'แก้ตัดหัว/ท้ายเด้งหลังซิงก์ลิสวง (เช่น วันนั้นฝนก็ตกแบบนี้) — ไม่ให้ auto-join วงทับค่าที่กำลังลาก/เพิ่งเซฟ','1.0.83':'คลัง: กลับจากจัดลำดับลิสวงแล้วยังอยู่จุดเดิมที่เลื่อนไว้ (ไม่เด้งไปบนสุด/จุดมั่ว)','1.0.82':'แก้ตัดหัว/ท้ายเด้งเฉพาะบางเพลง — กัน push นับเข้า/ciAuto ล้างค่าที่กำลังลาก และไม่เขียน prefs เก่าทับ','1.0.81':'แก้ตัดหัว/ท้ายเด้งตอนปล่อยนิ้วหลังตั้งนับเข้า — กันลิสต์สดทับจุดเริ่ม/จบที่กำลังลาก','1.0.80':'แก้ตัดหัว/ท้ายเด้งกลับค่าเริ่มต้น — ไม่รีเซ็ตช่องเวลาตอนลากเวฟ และกันลิสต์สดทับค่าที่กำลังแก้','1.0.79':'ตัดหัว/ท้าย: พิมพ์เวลาเริ่ม–จบได้ (เช่น 0:12.5)','1.0.78':'แก้กระพริบลิสต์ตอนเปลี่ยน/เล่นเพลงถัดไป — ไม่รีเมานต์ทั้งลิสต์ (คืนนี้ · Dual · คลัง)','1.0.77':'สตูดิโอ/คลัง: ซิงก์ลิสต์วงเบื้องหลังแล้ว — ไม่เด้งไปแท็บคืนนี้เองตอนไล่เช็คเพลง','1.0.76':'นับเข้า: จับหัวไฟล์อัตโนมัติ — นอมนำก่อนดนตรี = ไม่นับซ้ำ · ไม่มีนับในไฟล์ = นับ 1 ห้อง · แก้มือได้ · Dual กดเล่นจากหัวเพลงนับด้วย','1.0.75':'SFX: กด ⋯ แล้วแผงไม่กระโดด/เลื่อนจอ — เมนูทับในชีตนิ่ง · Dual ด้านหลังไม่ขยับ','1.0.74':'มือถือ iOS/Android: แก้สตูดิโอถูกเลย์เอาต์พีซีทับ (แนวตั้ง+แนวนอน) · ปุ่มพับใช้ได้ · ปล่อย APK อัตโนมัติทุกครั้งที่เว็บขึ้นเวอร์ชัน','1.0.73':'SFX: ลากปุ่มเสียงเรียงตำแหน่งได้อิสระ (จำลำดับในเครื่อง)','1.0.72':'SFX: เพิ่มเสียงได้สูงสุด 30 ช่อง (8 เริ่มต้น + 22 กำหนดเอง)','1.0.71':'SFX: ไฟล์ยาวเกิน 10 วินาทีตัดเหลือ 10 วิแรกให้อัตโนมัติตอนนำเข้า','1.0.70':'SFX: กดปุ่มเสียงเดิมอีกครั้งเพื่อหยุดทันที (ไม่ต้องรอเสียงยาวจบ)','1.0.69':'SFX: เมนู ⋯ ไม่ทับลิสต์แล้ว · เสียงที่เพิ่ม/แก้แชร์ให้ทั้งวงอัตโนมัติ (เหมือนเพลง)','1.0.68':'นับเข้า: ค่าเริ่มต้นไม่นับ — เปิด “นับ 1 ห้อง” ทีละเพลง (เพลงที่มีนับในไฟล์แล้วไม่ต้องเปิด) · ใช้ BPM จากข้อมูลเพลงให้ตรงจังหวะขึ้น','1.0.67':'นับเข้าตรงจังหวะเพลง + ไม่ซ้อนดนตรี — นับตาม BPM ของเพลงนั้น แล้วค่อยเริ่มเพลงในจังหวะถัดไป','1.0.66':'นับเข้าตอนขึ้นเพลง: พูด one–two–three–four ตามจังหวะ (ค่าเริ่มต้น 1 ห้อง) — เพลงที่ไฟล์มีนับอยู่แล้วตั้ง “ไม่นับ” ได้ที่เครื่องมือ › นับเข้า','1.0.65':'สตูดิโอบนพีซี: เลื่อนดูเครื่องมือครบแล้ว (ไม่ทับแถบเวลา) · ลดจอกระพริบตอนกดเล่น','1.0.64':'พีซี/จอ ≥900px: ตรึงเครื่องมือ/กราฟตอนเลื่อนหาเพลงแล้ว — ไม่ต้องเปิดโหมด DAW และไม่ต้องจอ ≥1200','1.0.63':'โหมดพีซีสตูดิโอ: ตรึงเครื่องมือ/กราฟแน่นขึ้น — ล็อกทั้งหน้า (ไม่เลื่อนตามคลัง) และยกเว้นกฎเลื่อนทั้งหน้าของสตูดิโอบนมือถือ','1.0.62':'โหมดพีซีสตูดิโอ: ตรึงฝั่งเครื่องมือ/กราฟไว้ตอนเลื่อนหาเพลงในคลัง (เลื่อนเฉพาะคอลัมน์ซ้าย)','1.0.61':'แก้หน้าจอกระพริบบนพีซี โดยเฉพาะบัญชีและวง — ไม่รีสร้างการ์ดบัญชี/วงซ้ำ · คง QR · ไม่ถอด EQ บนลิสต์สดทุก 0.4 วิ','1.0.60':'แก้คลังโชว์เพลงซ้ำหลังกู้คืน/รีเฟรชแคตตาล็อก (นอมซ้าย·ขวาคนละฝั่งยังมี 2 แถวตามปกติ)','1.0.59':'แก้กู้คืนเพลงแล้วกดเล่นแล้วเด้ง error (reading X) — ผูกเพลงกลับเข้าคลังก่อนเล่น','1.0.58':'ปุ่มกู้คืนเพลงที่ซ่อนอยู่ชัดแล้ว — เมนูบัญชีด้านบน + หัวการตั้งค่า (ไม่ต้องไล่หาในระบบขั้นสูง)','1.0.57':'ปุ่มกู้คืนเพลงที่ซ่อนจากคลัง (เช่น ขอบคุณที่รักกัน นอมซ้าย/ขวา) — การตั้งค่า › ระบบ หรือเมนูลิสต์','1.0.56':'แอป Android เด้งอัปเดตชัดขึ้นเมื่อมี APK ใหม่ · เว็บเช็คอัปเดตถี่ขึ้นและมีปุ่มอัปเดตใหญ่','1.0.55':'เอาแท็บเขียว “▶ เล่นต่อ …” ออก — รกจอตอนขึ้นงาน','1.0.54':'แก้ลบเพลงจากลิสต์แล้วทีมยังเห็น — กัน snapshot ของวงทับการลบท้องถิ่นก่อนส่งขึ้นคลาวด์ และลบจากหน้า Dual ส่งขึ้นวงทันที','1.0.53':'เมนูบัญชีเหลือแค่ การแจ้งเตือน · นำเข้าเพลง · การตั้งค่า — ส่งความเห็น/แชท/บัญชี ย้ายเข้าหมวดตั้งค่าแล้ว · ลิสต์วันนี้/คืนนี้โชว์เวลารวม · แก้กระพริบลิสต์ตอนอัปเดตความยาว · ปิดตั้งค่าบนไลฟ์ไม่ค้างแท็บนำเข้า · มิกซ์ร้าน→แยกช่องเปิดการตั้งค่า','1.0.52':'ย้อนกลับไปเลย์เอาต์แบบ 1.0.49 (ก่อนจัดสตูดิโอใหม่) — เพลง/ลิสต์/การตั้งค่าในเครื่องยังอยู่ครบ','1.0.51':'หยุดกระพริบสตูดิโอ · แก้ค้างนำเข้า · ลบออนไลน์','1.0.50':'สตูดิโอจัดใหม่ A+B','1.0.49':'ลบจากคลัง: กด 🗑 แล้วยืนยันครั้งเดียว — ทั้งวงไม่เห็นเพลงนั้นแล้ว (เพลงตัวอย่างออนไลน์ซ่อนให้ทั้งทีม ไม่โชว์ข้อความยุ่งยาก)','1.0.48':'ลิสต์คืนนี้: ปุ่ม ☰ ลากย้ายไปไว้ซ้าย (ห่าง ✕) และต้องเลื่อนประมาณ 16px ก่อนถึงจะขยับเพลง — แตะเบา ๆ ไม่เลื่อนแล้ว','1.0.47':'ปุ่ม 🗑 ลบจากคลังโชว์ทุกแถวในคลังแล้ว รวมเพลงออนไลน์ที่ยังไม่โหลดเก็บ (กดแล้วระบบบอกได้ถ้าเป็นเพลงตัวอย่างส่วนกลาง)','1.0.46':'สตูดิโอ/คลัง: ปุ่ม 🗑 ลบจากคลังโผล่ข้าง ＋ ทุกรายการ (ไม่ต้องเข้าเมนู ⋯) — ลบเพลงของวงแล้วทุกคนในทีมไม่เห็น','1.0.45':'ลบเพลงจากคลังได้แล้ว (เมนู ⋯ / ค้นคลัง / ชีตคลัง) — ถ้าเป็นเพลงของวง จะลบออกจากวงด้วย ทุกคนในทีมไม่เห็น · แก้หน้าจอกระพริบตอนจัดลิสต์ในสตูดิโอ','1.0.44':'แก้หน้าจอกระพริบตอนจัดลิสต์ในสตูดิโอ — แถบ SETLIST ด้านบนไม่ถูกสร้างใหม่ทั้งก้อนทุกครั้งที่เล่น/หยุด หรือตอนวิเคราะห์คีย์-BPM','1.0.43':'กดคีย์ − / + ที่เด็ค (หน้าไลฟ์) และการ์ดคีย์ในสตูดิโอ = บันทึกกับเพลงทันที ซิงก์เข้าลิสต์ของวงให้ทุกคนเห็นแบบเรียลไทม์ (ขึ้น "บันทึกคีย์แล้ว ทุกคนในวงเห็น") · ความเร็ว ± ยังเป็นชั่วคราวเหมือนเดิม (กด 💾 เพื่อบันทึก) · สมาชิกสิทธิ์ดูอย่างเดียวบันทึกได้เฉพาะในเครื่อง','1.0.42':'สตูดิโอ: แถบ "ยังไม่บันทึก" (💾/↺) ย้ายมาอยู่ใต้การ์ดคีย์/ความเร็ว ไม่ลอยทับปุ่ม M/S ของมิกซ์แล้ว · หัวสตูดิโอแสดงชื่อเพลงที่โหลดอยู่จริง (ไม่ขึ้น "ยังไม่ได้เลือกเพลง" อีก) · หน้าแอดมินย้ายมาอยู่ที่ paithoonbeer.github.io/admin/ (ปุ่ม 🛠 หน้าแอดมิน ในบัญชี สำหรับเจ้าของ/พนักงาน)','1.0.41':'เก็บกวาดเมนูซ้ำ: เอาปุ่ม/เมนูที่ซ้ำกับหน้าไลฟ์ออก (สตูดิโอในเมนูบัญชี, เมนู ⋯ การ์ดเก่า, ▶ ในเมนูเด็ค, แชร์/ลิสต์ที่บันทึกในเมนูลิสต์, 🎤 Live และ 🔗 BPM ในสตูดิโอ, คีย์ในแผง Pad) · แท็บ Live ในสตูดิโอเปลี่ยนชื่อเป็น “คืนนี้” · ปรับคีย์/เทมโปในสตูดิโอเป็นแบบชั่วคราวเหมือนเด็ค ต้องกด 💾 บันทึก (↺ คืนค่า) · คีย์จากแผง Pad เดิมย้ายเข้าข้อมูลเพลงให้ถ้ายังไม่มีคีย์','1.0.40':'เอาหน้า 2 เด็คแบบจานใหญ่ออก (ซ้ำกับหน้าไลฟ์) · ปุ่มสตูดิโอมาอยู่ตรงนั้นแทน แตะอีกครั้งกลับหน้าไลฟ์ · มาร์คเพลง: เด็คเริ่มที่มาร์คเริ่มตั้งแต่กดเล่นครั้งแรก ไม่เล่นส่วนที่ตัดออก และแถบเวลาในสตูดิโอ/หน้าจอล็อกนับเฉพาะช่วงที่มาร์ค · คีย์แสดงตรงตามที่บันทึก (D# ไม่กลายเป็น Eb) · เลือกคีย์ไมเนอร์ได้ (โน้ต + เมเจอร์/ไมเนอร์) พิมพ์ตัวเล็กก็อ่านถูก','1.0.39':'เพลงในคลังโหลดจากเซิร์ฟเวอร์ใหม่ (สำรองอัตโนมัติถ้าเซิร์ฟเวอร์ไหนล่ม) · เด็คบอกชัดเมื่อโหลดเพลงไม่ได้ · เพลงที่เคยเล่นเก็บในเครื่อง ไม่ต้องโหลดซ้ำ','1.0.38':'แทรกเพลงแล้วเล่นเพลงที่แทรกจริง · มาร์คจบ/เริ่ม: เวลา ความยาว และแถบเดินตรงกับมาร์ค · เปลี่ยนหน้าระหว่างเล่นไม่สะดุด · ชื่อเพลงบอกฝั่งนอม (L→R / L / R) · SYNC กดเองเท่านั้น · ย้ายปุ่มคลังไปไว้ในช่องค้นหา','1.0.37':'เสียงดังเท่าเดิม + กันเสียงแตก (ลิมิตเตอร์แยกซ้าย/ขวา + เพดานเสียง) · ครอสเฟดเดอร์เปลี่ยนนุ่มขึ้น · ปุ่มบาลานซ์ใช้ได้ในหน้า 2 เด็ค','1.0.36':'หน้าแรกใหม่ = หน้าแสดงสด 2 เด็ค (แผ่นหมุนโชว์คลื่นเสียง) + ลิสต์วันนี้ + ค้นเพลงแทรก + นอมสด (ปุ่ม TAP ใหญ่) + มิกซ์ร้าน (แยก L/R · MO · MIDI) ในหน้าเดียว · ปุ่มคลังกดครั้งเดียวใส่เด็ค A/B ได้ทันที','1.0.35':'แก้เข้าสู่ระบบด้วย Google บน iPhone/Safari (paithoonbeer.github.io) — ใช้หน้าต่างป๊อปอัปแทนการเด้งหน้า','1.0.34':'ย้ายเว็บไป paithoonbeer.github.io ชั่วคราว (setsod.web.app เต็มโควต้า) · อัปเดตเว็บโหลดเฉพาะไฟล์ที่เปลี่ยน · เสียง SFX/QR โหลดเมื่อใช้','1.0.33':'โหมด 2 เด็คแนวตั้ง: เด็คกะทัดรัด ลิสต์เพลงเห็นชัด (>=5 แถว) · ปุ่ม ✕ ออก 2 เด็ค · เรียงลิสต์สดไม่ทับคีย์/เทมโปที่วงเซฟไว้','1.0.32':'ในโหมด 2 เด็ค การปรับคีย์/เทมโปและปุ่ม SYNC เป็นชั่วคราวที่เด็ค ไม่เขียนทับค่าที่เซฟไว้ในลิสต์','1.0.31':'การ์ดที่พับแล้วโชว์ชื่อเพลง (ตัดด้วย …) คีย์ เทมโป และปุ่มเล่นครบในกรอบ · ปุ่มเล่นยังกดง่าย · ลิสต์ Dual โชว์ใต้ครอสเฟดเดอร์ทุกจอ (พับ/เดสก์ท็อป/แนวนอน)','1.0.30':'แก้ Dual บน iPhone: เสียงไม่แฟบ · เด็ค B โชว์ปุ่มครบ · แบนเนอร์ไม่ดันจอ · ชื่อเพลงตรงเด็ค · แตะลิสต์ไม่เด้งออก · แนวนอนถูกต้อง · ปุ่มเล่นกดง่ายขึ้น · SFX เสียงบันทึกจริง · อัปโหลด SFX ในเครื่อง','1.0.29':'การ์ดกำลังเล่นพอดีจอแคบ (ชิปเป็นไอคอน) · ระดับ SFX เริ่มที่ 80%','1.0.28':'ปุ่ม SFX เสียงประกอบ 8 แบบ (เล่นทับเพลงได้) · ครอสเฟดเดอร์ Dual เริ่มที่กลางและแตะสองครั้งเพื่อกลับกลาง · ไอคอน Dual เป็นจานเสียงสองใบ','1.0.27':'Dual เล่นสองเด็คพร้อมกัน · ปรับระดับเสียงและ EQ รายเด็ค · ครอสเฟดเดอร์แบบ equal-power · ซิงก์เทมโป · เตือนเมื่อสองเด็คเปลี่ยนคีย์/สปีด','1.0.26':'คลังเพลง/แท็บสตูดิโอเลื่อนได้ · ประกาศปรับปรุงระบบ · แก้ครอสเฟดเดอร์จอสูง/พับไม่หดหาย','1.0.25':'ปุ่ม CUE เป็นไอคอนย้อนกลับ ↺ · แถบเครื่องมือบนเด็ค (Pad, เมโทร, เฟด, เลื่อน ±5 วิ, เมนู)','1.0.24':'Dual แนวนอน: การ์ดลิสต์กับปุ่ม A/B ไม่ทับชื่อ · CUE ไม่ทับปุ่มเล่น · เทมโปเป็น BPM หรือ —','1.0.23':'โหมด 2 เด็ค (Dual) · Pad คิวเพลงแล้วกดอีกครั้งเพื่อเริ่ม · ครอสเฟดระหว่างเด็ค','1.0.22':'ปุ่มย้อนเพลง · การ์ดแนวนอนไม่ถูกตัด · ปุ่มกลับหน้าเดียวไม่ทับแท็บ · ชีตเพิ่มเพลงเลื่อนได้','1.0.21':'ปุ่มเล่นต่อเนื่องในการ์ด · แจ้งอัปเดตแอปบนหน้าหลัก','1.0.20':'แถบบนและการ์ดตรึงหน้าจอ เลื่อนได้แค่ลิสต์ · ส่งความเห็นจากเมนูบัญชี','1.0.19':'การ์ดกำลังเล่นพับได้ ลิสต์แน่นขึ้นเห็นหลายแถว ปุ่มไม่ทับกัน','1.0.18':'หน้าเดียว: กำลังเล่นอยู่บนสุด ลิสต์สดเป็นหน้าหลัก ค้นคลังจากแถบล่าง','1.0.17':'ฟอนต์ใหม่ Inter + Noto Sans Thai · คลังเพลงไม่ให้โหลดโดยไม่ล็อกอิน · เว็บเก่าย้ายมา setsod.web.app','1.0.16':'แก้ลิสต์สดไม่ซิงก์เองเมื่อไม่ได้แก้ · ปุ่ม ✓ อ่านทั้งหมดในกระดิ่ง','1.81':'แชทกับทีมงาน 💬 · ช่องทางติดต่อ · โอนขาด/เกินเห็นยอดชัด แนบสลิปโอนเพิ่มได้','1.77':'ปุ่ม “อัปเดตเวอร์ชัน” ในกระดิ่งและตั้งค่า · แตะการแจ้งเตือนเพื่อไปยังเพลง/ลิสต์/สมาชิกนั้น · โควตาพื้นที่ต่อวง','1.70':'คืนนี้เหลือ 4 ปุ่ม (ที่เหลืออยู่ใน “เพิ่มเติม”) · ปุ่ม + เพิ่มเพลงให้วง · สถานะส่งเพลง/มีแล้วกี่คน · กระดิ่งแจ้งเตือน'};
+const NTCHG={'1.0.146':'∞ เล่นต่อเนื่องไม่หลุดตอนจบเพลง — โหลดเพลงถัดไปล่วงหน้า ข้ามเพลงที่โหลดไม่ได้ และดูบันทึกการเล่นได้ที่ตั้งค่า','1.0.145':'☁ คลังเพลงวงเหมือนกันทุกเครื่อง · 🔄 ดึงเพลงวงใหม่ · หน้านำเข้าเลื่อนได้','1.0.144':'❓ คู่มือจัดลิสต์ในแอป — กด ❓ ที่หัวลิสต์วันนี้ เปิดวิธีใช้ตรงหัวข้อทำลิสต์','1.0.143':'📱 ป้ายนอมไม่เบียดชื่อเพลงบนเด็คในมือถือแล้ว — ชื่อยาวขึ้นบรรทัดเต็ม ป้ายนอมย้ายไปอยู่แถวศิลปิน','1.0.142':'🙈 ซ่อนรายการระบบ “ไม่ส่งเพลงซ้ำ” จากลิสต์ที่บันทึก · เพลงนำเข้าชื่ออังกฤษ/โรมันจัดหมวดตามจังหวะที่ประมาณ (ไม่บังคับเข้าสากล)','1.0.141':'☁ เพลงที่ทำดาต้าบนพีซีขึ้นวงให้มือถือแล้ว — ถ้าเคยลบชื่อเดิมจะส่งขึ้นวงได้อีก · ค้นหาไม่ติดแท็บช้า/กลาง/เร็ว และพิมพ์ไม่เลวเจอไม่ได้เลวขนาดนั้น','1.0.140':'🔊 ปุ่ม SFX ย้ายไปมุมล่างขวาบนมือถือ (ช่องมิกซ์ร้าน) · มิกซ์ร้านยังเปิดได้จากไอคอนปลั๊กมุมการ์ด','1.0.139':'🔊 SFX ป็อปอัปในโซนเด็ค/กำลังเล่น — ไม่บังลิสต์เพลง · กดปุ่ม SFX ที่แถบครอสเฟด (หรือชิป SFX)','1.0.138':'⏱ เวลารวมลิสต์คืนนี้แม่นขึ้น — ประมาณจากเพลงที่รู้ความยาวแล้ว + เติมเวลาจากไฟล์ในเครื่อง (ไม่โชว์ ~23 นาทีทั้งลิสต์ทั้งที่ยังไม่รู้ครบ)','1.0.137':'🥁 นับเข้าครบจังหวะนอมแล้ว — ทุกจังหวะ · เร็ว (2×) · ช้า (½) · ช้ามาก (¼) ตาม BPM เพลง (เครื่องมือ → นับเข้า → จังหวะนับ)','1.0.136':'🎧 แก้เด้งกลับนอมซ้าย (งานเต้นรำ) จริง — อ่านป้าย {แทร็ก R} · นอมที่ตั้งเองไม่ถูกคลาวด์/คลังทับแม้ stamp เก่า · ไม่ยก sa ให้ฝั่งแคตตาล็อกเอง','1.0.135':'🎧 แก้เด้งกลับนอม (เช่น งานเต้นรำ) — คีย์เพลงไม่เลื่อนตามฝั่งที่แก้ · LIVE/คลาวด์/คลังอ่าน META ทั้ง id และชื่อไฟล์ · ไม่ทับนอมที่ตั้งเอง','1.0.134':'🎧 นอมซ้าย/ขวาที่ตั้งเองไม่ถูกซิงก์ทับกลับแล้ว — ตั้งนอมขวาแล้วค้างนอมขวา (LIVE/คลาวด์เก่าทับไม่ได้)','1.0.133':'🌗 เฟดเข้า/ออกอัตโนมัติชัดขึ้น — เฟดออกตอนใกล้จบจริง (ไม่ใช่กดแล้วเบาทันที) · ใช้ได้ทั้งสตูดิโอและ Dual · อยากเฟดทันทีกดปุ่ม 🔉 เฟด','1.0.132':'🥁 นับเข้าก่อนเพลงตั้งจังหวะได้ — ตามจังหวะห้อง/BPM หรือช้า (½) กินเวลา 2 เท่า เหมาะเพลงช้า (เครื่องมือ → นับเข้า → จังหวะนับ)','1.0.131':'จัดหมวดได้อิสระทุกเพลง — หมวดที่ตั้ง (ช้า/กลาง/เร็ว/สากล) ไม่ถูก BPM ทับอีกแล้ว (เช่น กรุณาฟังให้จบ ตั้งกลางแล้วขึ้นแท็บกลางจริง)','1.0.130':'แก้ทำดาต้าแล้วส่งเข้า SetSod แต่ไม่เห็นเพลง — เก็บคิวไว้ถ้าแท็บคลังยังไม่เปิด · ยกเลิกซ่อนถ้าเคยลบชื่อเดิม · เปิดคลังโชว์เพลงใหม่ทันที','1.0.129':'แก้จัดหมวดแล้วเด้งกลับสากลเอง — จำหมวดที่ตั้งไว้ ไม่ให้แคตตาล็อก/ซิงก์ทับ','1.0.128':'🗑 ในคลัง = ซ่อนไปที่กู้คืนก่อน (ไฟล์ยังอยู่) · ลบถาวรทำที่ 👁 เท่านั้น · จัดหมวดสากลแล้วเห็นในแท็บสากลจริง · ซ่อนแถวเทายังไม่โหลดถ้ามีไฟล์คู่','1.0.127':'แก้ลบเพลงแล้วถูกส่งเข้าวงใหม่เอง — จำเพลงที่ลบแล้วไม่ auto-upload จากไฟล์คู่ในเครื่อง · 24K Magic อยู่หมวดสากล','1.0.126':'คลัง: ประมาณ BPM จากเสียงให้เพลงที่ยังไม่มี (ช้า/กลาง/เร็ว) · ค้นหาข้ามแท็บและชิป · สมาชิกวงเดียวกันเห็นคลังชุดเดียวกัน (ซ่อนเฉพาะเครื่องจะบอกชัด) · ไม่ทับ BPM จริง','1.0.125':'คลัง: ค่าเริ่มต้นแสดงทุกเพลง (ชิปทั้งหมดไม่ซ่อนของเก่า/ต้องฟังเช็ก) · ชิปของเก่า/ต้องฟังเช็ก/ในเครื่องยังกรองได้','1.0.124':'คลัง: คืนชิปทั้งหมด/ของเก่า/ต้องฟังเช็ก/ในเครื่อง ใช้ร่วมกับแท็บช้า/กลาง/เร็ว/สากล · กรวยเปิด-ปิดแถวชิปได้','1.0.123':'สมาชิกในวงทุกคน (รวมดูอย่างเดียว) ลบ/แก้เพลงและคอนเทนต์วงได้เท่ากัน · ลบวง/เตะสมาชิก/เปลี่ยนสิทธิ์/โอนเจ้าของยังเป็นของเจ้าของวงอย่างเดียว · ใส่หมายเหตุตอนลบหรือซ่อนเพลง','1.0.122':'คลัง: แท็บช้า/กลาง/เร็ว/สากลตาม BPM (ไม่มี BPM ใช้หมวดเดิม) · สากลตามหมวด · แตะแท็บเดิมอีกครั้งเพื่อดูทุกจังหวะ · กรวยตัวกรองเปิดชิปทั้งหมด/ของเก่า/ต้องฟังเช็ก/ในเครื่อง · เอาแท็บนอมและชิปหมวดออก','1.0.121':'เพลงที่ซ่อนจากคลัง: ปุ่ม 🗑 ลบออกจากรายการถาวร (ไม่ลบจากเซิร์ฟเวอร์) และลบไฟล์ในเครื่อง · กู้คืนจากหน้านี้ไม่ได้','1.0.120':'แก้ดาวน์โหลดอัปเดต APK พัง (ลิงก์ 404) + เปิดเบราว์เซอร์สำรอง · Data มิกเซอร์/คุณภาพเสียง','1.0.119':'คุณภาพดาต้า: WAV เต็มเรทบนพีซี (ไม่ลด 22kHz) + เรนเดอร์ normalize/dither','1.0.118':'รับดาต้าจาก SetSod Data พร้อมนอม/นับเข้า (สูตรเอาเครื่องออก)','1.0.117':'แก้ทีมไม่ตามนอมเก่า (ซ้าย→ขวา): ไม่ล็อกค่าเก่า + ซีดค่าที่เคยแก้เข้าวง','1.0.116':'แก้เว็บค้าง/ช้าหลังอัปเดตสลับนอมทีม — ไม่สแกนคลังทั้งก้อนทุก 5 วิ','1.0.115':'แก้สมาชิกยังไม่เห็นสลับนอมในคลัง — จับคู่เพลงออนไลน์/ชื่อเดียวกันกับ band.sw แล้วโชว์ badge สลับ','1.0.114':'แก้ สลับนอมให้สมาชิกในวงเห็นในคลัง (ไอโฟน/แอนดรอย/พีซี) — ไม่ใช่แค่บัญชีเดียวกัน','1.0.113':'ซิงก์ตั้งค่าเพลงทั้งหมดพีซี↔มือถือ realtime (คีย์± เทมโป ตัด นับเข้า มิกซ์ สลับ L/R ฯลฯ)','1.0.112':'แก้จริง: สลับ L/R (สลับนอม) จากพีซีขึ้นมือถือทันที — ซิงก์ prefs.swap ผ่าน c19','1.0.111':'แก้ 17นาที: สลับนอมพีซี→มือถือทันที (c19 realtime + กันวงเขียนนอมกลับ)','1.0.110':'แก้ด่วน: สลับนอมพีซี→มือถือตามจริง (กันเคสชื่อตามแต่นอมค้างฝั่งเก่า)','1.0.109':'แก้สลับนอมพีซี→มือถือแบบเรียลไทม์ — ชื่อตามแล้วแต่นอมถูกวงเขียนทับกลับ','1.0.108':'แก้ นอมเพลงเดียว (เช่น 17นาที) พีซี→มือถือ: ซิงก์ META เบา + ไม่ให้ล็อกอินมือถือทับค่าจากพีซี','1.0.107':'มือถือดึงนอม/ข้อมูลจากบัญชีทุก 3 วิ + กันคลังเด้งกลับค่าเดิม — ทดสอบพีซี↔มือถือผ่านแล้ว','1.0.106':'แก้ นอม/ข้อมูลในคลังบนพีซีแล้วขึ้นมือถือจริง (แอป+เว็บ) — ไม่ใช่แค่ toast ลิสต์วง','1.0.105':'บัญชี Google เดียวกัน: แก้ นอม/ข้อมูลเพลงบนพีซีแล้วขึ้นแอปและเว็บมือถือทันที (ไม่ต้องรีเฟรช)','1.0.104':'แก้ นอม/ชื่อ บนพีซีแล้วขึ้นมือถือทีมแบบเรียลไทม์ (เหมือนสลับเพลงในลิสต์)','1.0.103':'กฎใหม่: มีวงแล้วทุกการแก้ส่งเข้าทีมทันที · ไม่มีวงแก้เฉพาะบัญชีตัวเอง','1.0.102':'เซฟข้อมูลเพลง/นอม/คีย์บนพีซีแล้วส่งเข้าวงให้อัตโนมัติ — มือถือทุกคนในทีมเห็น','1.0.101':'บังคับอัปเดตแคชอัตโนมัติ — แก้กรณีรีเฟรชแล้วค้างเวอร์ชันพัง (คลังว่าง · กดไม่ติด)','1.0.100':'แก้กดปุ่มไม่ติดตอนออกจากไลฟ์→สตูดิโอ + กันซิงก์คลาวด์ค้างจอหลังล็อกอิน','1.0.99':'แก้แอปค้างหลังอัปเดต 1.0.98 (คลังว่าง · กดปุ่มไม่ติด) — พีซีและมือถือ','1.0.98':'แก้ข้างนอมบนพีซีแล้วซิงก์ไปมือถืออัตโนมัติ (บัญชี Google เดียวกัน) — ไม่ต้องส่งเข้าวงทีละเพลง','1.0.97':'แก้ชื่อ/ศิลปินแล้วอัปเดตในลิสต์ทันที (ไม่ค้างชื่อเก่า เช่น Silly Fools)','1.0.96':'SetSod Data Studio: แต่งเพลงได้ — ตัด/ย้ายคลิป · อัดเสียง · MIDI เปียโนโรล · EQ/Reverb · เมโทรนอม/ลูป · บันทึกโปรเจกต์ · มิกซ์ดาวน์','1.0.95':'SetSod Data: สตูดิโอจัดเต็ม — ไทม์ไลน์เวฟฟอร์ม · มิกเซอร์เฟเดอร์/มิเตอร์ · Mute/Solo · ซูม/เลื่อนหาจังหวะ','1.0.94':'SetSod Data: ลากไฟล์แล้วเริ่มแยกทันที · แก้กรณีลากวางแล้วไม่ตอบสนอง','1.0.93':'SetSod Data (พีซี): หน้าแยกทำดาต้า · แยก stems ด้วย AI · นำเข้า stems · ส่งออก WAV/MP3/ZIP · ส่งเข้า SetSod','1.0.92':'กระดิ่ง: เปิดแล้วเห็นหลายข้อความพร้อมกัน (ไม่ต้องเปิดทีละ 1)','1.0.91':'คืนนี้/สตูดิโอ/เด็ค: แก้คีย์·เทมโป·ตัดหัว·นับเข้า แล้วเซฟอัตโนมัติ (ไม่ต้องกด 💾)','1.0.90':'SFX: กดปุ่มติดทันที · เลื่อนดูในแนวนอนได้ · เลิกลากเรียงปุ่ม','1.0.89':'ย้อนกลับไปแบบ 1.0.86 (แก้สตูดิโอมือถือแนวนอน) — เพลง/ลิสต์/การตั้งค่าในเครื่องยังอยู่ครบ','1.0.88':'ย้อนกลับไปแบบ 1.0.85 (ก่อนแก้แนวนอน/ลิสต์ล่าสุด) — เพลง/ลิสต์/การตั้งค่าในเครื่องยังอยู่ครบ','1.0.87':'ลิสต์คืนนี้ใช้ลำดับที่จัดล่าสุด — ไม่โหลดลิสต์เก่าจากเครื่อง/วงทับของใหม่','1.0.86':'มือถือแนวนอน · สตูดิโอ: แก้เลย์เอาต์ใช้ไม่ได้ (จอดำครึ่งจอ / เครื่องมือหลุดจอ) ทั้ง iOS และ Android — คืนกริด 3 คอลัมน์และแถบเครื่องมือ','1.0.85':'สตูดิโอ: ลดกระพริบเมนูเครื่องมือตอนเลือก/ทำเพลง — ไม่รีเมานต์ทั้งหน้าตอนดึงรูปปก และไม่ยุบกริดคีย์ตอนเปิดตัดหัว/นับเข้า','1.0.84':'แก้ตัดหัว/ท้ายเด้งหลังซิงก์ลิสวง (เช่น วันนั้นฝนก็ตกแบบนี้) — ไม่ให้ auto-join วงทับค่าที่กำลังลาก/เพิ่งเซฟ','1.0.83':'คลัง: กลับจากจัดลำดับลิสวงแล้วยังอยู่จุดเดิมที่เลื่อนไว้ (ไม่เด้งไปบนสุด/จุดมั่ว)','1.0.82':'แก้ตัดหัว/ท้ายเด้งเฉพาะบางเพลง — กัน push นับเข้า/ciAuto ล้างค่าที่กำลังลาก และไม่เขียน prefs เก่าทับ','1.0.81':'แก้ตัดหัว/ท้ายเด้งตอนปล่อยนิ้วหลังตั้งนับเข้า — กันลิสต์สดทับจุดเริ่ม/จบที่กำลังลาก','1.0.80':'แก้ตัดหัว/ท้ายเด้งกลับค่าเริ่มต้น — ไม่รีเซ็ตช่องเวลาตอนลากเวฟ และกันลิสต์สดทับค่าที่กำลังแก้','1.0.79':'ตัดหัว/ท้าย: พิมพ์เวลาเริ่ม–จบได้ (เช่น 0:12.5)','1.0.78':'แก้กระพริบลิสต์ตอนเปลี่ยน/เล่นเพลงถัดไป — ไม่รีเมานต์ทั้งลิสต์ (คืนนี้ · Dual · คลัง)','1.0.77':'สตูดิโอ/คลัง: ซิงก์ลิสต์วงเบื้องหลังแล้ว — ไม่เด้งไปแท็บคืนนี้เองตอนไล่เช็คเพลง','1.0.76':'นับเข้า: จับหัวไฟล์อัตโนมัติ — นอมนำก่อนดนตรี = ไม่นับซ้ำ · ไม่มีนับในไฟล์ = นับ 1 ห้อง · แก้มือได้ · Dual กดเล่นจากหัวเพลงนับด้วย','1.0.75':'SFX: กด ⋯ แล้วแผงไม่กระโดด/เลื่อนจอ — เมนูทับในชีตนิ่ง · Dual ด้านหลังไม่ขยับ','1.0.74':'มือถือ iOS/Android: แก้สตูดิโอถูกเลย์เอาต์พีซีทับ (แนวตั้ง+แนวนอน) · ปุ่มพับใช้ได้ · ปล่อย APK อัตโนมัติทุกครั้งที่เว็บขึ้นเวอร์ชัน','1.0.73':'SFX: ลากปุ่มเสียงเรียงตำแหน่งได้อิสระ (จำลำดับในเครื่อง)','1.0.72':'SFX: เพิ่มเสียงได้สูงสุด 30 ช่อง (8 เริ่มต้น + 22 กำหนดเอง)','1.0.71':'SFX: ไฟล์ยาวเกิน 10 วินาทีตัดเหลือ 10 วิแรกให้อัตโนมัติตอนนำเข้า','1.0.70':'SFX: กดปุ่มเสียงเดิมอีกครั้งเพื่อหยุดทันที (ไม่ต้องรอเสียงยาวจบ)','1.0.69':'SFX: เมนู ⋯ ไม่ทับลิสต์แล้ว · เสียงที่เพิ่ม/แก้แชร์ให้ทั้งวงอัตโนมัติ (เหมือนเพลง)','1.0.68':'นับเข้า: ค่าเริ่มต้นไม่นับ — เปิด “นับ 1 ห้อง” ทีละเพลง (เพลงที่มีนับในไฟล์แล้วไม่ต้องเปิด) · ใช้ BPM จากข้อมูลเพลงให้ตรงจังหวะขึ้น','1.0.67':'นับเข้าตรงจังหวะเพลง + ไม่ซ้อนดนตรี — นับตาม BPM ของเพลงนั้น แล้วค่อยเริ่มเพลงในจังหวะถัดไป','1.0.66':'นับเข้าตอนขึ้นเพลง: พูด one–two–three–four ตามจังหวะ (ค่าเริ่มต้น 1 ห้อง) — เพลงที่ไฟล์มีนับอยู่แล้วตั้ง “ไม่นับ” ได้ที่เครื่องมือ › นับเข้า','1.0.65':'สตูดิโอบนพีซี: เลื่อนดูเครื่องมือครบแล้ว (ไม่ทับแถบเวลา) · ลดจอกระพริบตอนกดเล่น','1.0.64':'พีซี/จอ ≥900px: ตรึงเครื่องมือ/กราฟตอนเลื่อนหาเพลงแล้ว — ไม่ต้องเปิดโหมด DAW และไม่ต้องจอ ≥1200','1.0.63':'โหมดพีซีสตูดิโอ: ตรึงเครื่องมือ/กราฟแน่นขึ้น — ล็อกทั้งหน้า (ไม่เลื่อนตามคลัง) และยกเว้นกฎเลื่อนทั้งหน้าของสตูดิโอบนมือถือ','1.0.62':'โหมดพีซีสตูดิโอ: ตรึงฝั่งเครื่องมือ/กราฟไว้ตอนเลื่อนหาเพลงในคลัง (เลื่อนเฉพาะคอลัมน์ซ้าย)','1.0.61':'แก้หน้าจอกระพริบบนพีซี โดยเฉพาะบัญชีและวง — ไม่รีสร้างการ์ดบัญชี/วงซ้ำ · คง QR · ไม่ถอด EQ บนลิสต์สดทุก 0.4 วิ','1.0.60':'แก้คลังโชว์เพลงซ้ำหลังกู้คืน/รีเฟรชแคตตาล็อก (นอมซ้าย·ขวาคนละฝั่งยังมี 2 แถวตามปกติ)','1.0.59':'แก้กู้คืนเพลงแล้วกดเล่นแล้วเด้ง error (reading X) — ผูกเพลงกลับเข้าคลังก่อนเล่น','1.0.58':'ปุ่มกู้คืนเพลงที่ซ่อนอยู่ชัดแล้ว — เมนูบัญชีด้านบน + หัวการตั้งค่า (ไม่ต้องไล่หาในระบบขั้นสูง)','1.0.57':'ปุ่มกู้คืนเพลงที่ซ่อนจากคลัง (เช่น ขอบคุณที่รักกัน นอมซ้าย/ขวา) — การตั้งค่า › ระบบ หรือเมนูลิสต์','1.0.56':'แอป Android เด้งอัปเดตชัดขึ้นเมื่อมี APK ใหม่ · เว็บเช็คอัปเดตถี่ขึ้นและมีปุ่มอัปเดตใหญ่','1.0.55':'เอาแท็บเขียว “▶ เล่นต่อ …” ออก — รกจอตอนขึ้นงาน','1.0.54':'แก้ลบเพลงจากลิสต์แล้วทีมยังเห็น — กัน snapshot ของวงทับการลบท้องถิ่นก่อนส่งขึ้นคลาวด์ และลบจากหน้า Dual ส่งขึ้นวงทันที','1.0.53':'เมนูบัญชีเหลือแค่ การแจ้งเตือน · นำเข้าเพลง · การตั้งค่า — ส่งความเห็น/แชท/บัญชี ย้ายเข้าหมวดตั้งค่าแล้ว · ลิสต์วันนี้/คืนนี้โชว์เวลารวม · แก้กระพริบลิสต์ตอนอัปเดตความยาว · ปิดตั้งค่าบนไลฟ์ไม่ค้างแท็บนำเข้า · มิกซ์ร้าน→แยกช่องเปิดการตั้งค่า','1.0.52':'ย้อนกลับไปเลย์เอาต์แบบ 1.0.49 (ก่อนจัดสตูดิโอใหม่) — เพลง/ลิสต์/การตั้งค่าในเครื่องยังอยู่ครบ','1.0.51':'หยุดกระพริบสตูดิโอ · แก้ค้างนำเข้า · ลบออนไลน์','1.0.50':'สตูดิโอจัดใหม่ A+B','1.0.49':'ลบจากคลัง: กด 🗑 แล้วยืนยันครั้งเดียว — ทั้งวงไม่เห็นเพลงนั้นแล้ว (เพลงตัวอย่างออนไลน์ซ่อนให้ทั้งทีม ไม่โชว์ข้อความยุ่งยาก)','1.0.48':'ลิสต์คืนนี้: ปุ่ม ☰ ลากย้ายไปไว้ซ้าย (ห่าง ✕) และต้องเลื่อนประมาณ 16px ก่อนถึงจะขยับเพลง — แตะเบา ๆ ไม่เลื่อนแล้ว','1.0.47':'ปุ่ม 🗑 ลบจากคลังโชว์ทุกแถวในคลังแล้ว รวมเพลงออนไลน์ที่ยังไม่โหลดเก็บ (กดแล้วระบบบอกได้ถ้าเป็นเพลงตัวอย่างส่วนกลาง)','1.0.46':'สตูดิโอ/คลัง: ปุ่ม 🗑 ลบจากคลังโผล่ข้าง ＋ ทุกรายการ (ไม่ต้องเข้าเมนู ⋯) — ลบเพลงของวงแล้วทุกคนในทีมไม่เห็น','1.0.45':'ลบเพลงจากคลังได้แล้ว (เมนู ⋯ / ค้นคลัง / ชีตคลัง) — ถ้าเป็นเพลงของวง จะลบออกจากวงด้วย ทุกคนในทีมไม่เห็น · แก้หน้าจอกระพริบตอนจัดลิสต์ในสตูดิโอ','1.0.44':'แก้หน้าจอกระพริบตอนจัดลิสต์ในสตูดิโอ — แถบ SETLIST ด้านบนไม่ถูกสร้างใหม่ทั้งก้อนทุกครั้งที่เล่น/หยุด หรือตอนวิเคราะห์คีย์-BPM','1.0.43':'กดคีย์ − / + ที่เด็ค (หน้าไลฟ์) และการ์ดคีย์ในสตูดิโอ = บันทึกกับเพลงทันที ซิงก์เข้าลิสต์ของวงให้ทุกคนเห็นแบบเรียลไทม์ (ขึ้น "บันทึกคีย์แล้ว ทุกคนในวงเห็น") · ความเร็ว ± ยังเป็นชั่วคราวเหมือนเดิม (กด 💾 เพื่อบันทึก) · สมาชิกสิทธิ์ดูอย่างเดียวบันทึกได้เฉพาะในเครื่อง','1.0.42':'สตูดิโอ: แถบ "ยังไม่บันทึก" (💾/↺) ย้ายมาอยู่ใต้การ์ดคีย์/ความเร็ว ไม่ลอยทับปุ่ม M/S ของมิกซ์แล้ว · หัวสตูดิโอแสดงชื่อเพลงที่โหลดอยู่จริง (ไม่ขึ้น "ยังไม่ได้เลือกเพลง" อีก) · หน้าแอดมินย้ายมาอยู่ที่ paithoonbeer.github.io/admin/ (ปุ่ม 🛠 หน้าแอดมิน ในบัญชี สำหรับเจ้าของ/พนักงาน)','1.0.41':'เก็บกวาดเมนูซ้ำ: เอาปุ่ม/เมนูที่ซ้ำกับหน้าไลฟ์ออก (สตูดิโอในเมนูบัญชี, เมนู ⋯ การ์ดเก่า, ▶ ในเมนูเด็ค, แชร์/ลิสต์ที่บันทึกในเมนูลิสต์, 🎤 Live และ 🔗 BPM ในสตูดิโอ, คีย์ในแผง Pad) · แท็บ Live ในสตูดิโอเปลี่ยนชื่อเป็น “คืนนี้” · ปรับคีย์/เทมโปในสตูดิโอเป็นแบบชั่วคราวเหมือนเด็ค ต้องกด 💾 บันทึก (↺ คืนค่า) · คีย์จากแผง Pad เดิมย้ายเข้าข้อมูลเพลงให้ถ้ายังไม่มีคีย์','1.0.40':'เอาหน้า 2 เด็คแบบจานใหญ่ออก (ซ้ำกับหน้าไลฟ์) · ปุ่มสตูดิโอมาอยู่ตรงนั้นแทน แตะอีกครั้งกลับหน้าไลฟ์ · มาร์คเพลง: เด็คเริ่มที่มาร์คเริ่มตั้งแต่กดเล่นครั้งแรก ไม่เล่นส่วนที่ตัดออก และแถบเวลาในสตูดิโอ/หน้าจอล็อกนับเฉพาะช่วงที่มาร์ค · คีย์แสดงตรงตามที่บันทึก (D# ไม่กลายเป็น Eb) · เลือกคีย์ไมเนอร์ได้ (โน้ต + เมเจอร์/ไมเนอร์) พิมพ์ตัวเล็กก็อ่านถูก','1.0.39':'เพลงในคลังโหลดจากเซิร์ฟเวอร์ใหม่ (สำรองอัตโนมัติถ้าเซิร์ฟเวอร์ไหนล่ม) · เด็คบอกชัดเมื่อโหลดเพลงไม่ได้ · เพลงที่เคยเล่นเก็บในเครื่อง ไม่ต้องโหลดซ้ำ','1.0.38':'แทรกเพลงแล้วเล่นเพลงที่แทรกจริง · มาร์คจบ/เริ่ม: เวลา ความยาว และแถบเดินตรงกับมาร์ค · เปลี่ยนหน้าระหว่างเล่นไม่สะดุด · ชื่อเพลงบอกฝั่งนอม (L→R / L / R) · SYNC กดเองเท่านั้น · ย้ายปุ่มคลังไปไว้ในช่องค้นหา','1.0.37':'เสียงดังเท่าเดิม + กันเสียงแตก (ลิมิตเตอร์แยกซ้าย/ขวา + เพดานเสียง) · ครอสเฟดเดอร์เปลี่ยนนุ่มขึ้น · ปุ่มบาลานซ์ใช้ได้ในหน้า 2 เด็ค','1.0.36':'หน้าแรกใหม่ = หน้าแสดงสด 2 เด็ค (แผ่นหมุนโชว์คลื่นเสียง) + ลิสต์วันนี้ + ค้นเพลงแทรก + นอมสด (ปุ่ม TAP ใหญ่) + มิกซ์ร้าน (แยก L/R · MO · MIDI) ในหน้าเดียว · ปุ่มคลังกดครั้งเดียวใส่เด็ค A/B ได้ทันที','1.0.35':'แก้เข้าสู่ระบบด้วย Google บน iPhone/Safari (paithoonbeer.github.io) — ใช้หน้าต่างป๊อปอัปแทนการเด้งหน้า','1.0.34':'ย้ายเว็บไป paithoonbeer.github.io ชั่วคราว (setsod.web.app เต็มโควต้า) · อัปเดตเว็บโหลดเฉพาะไฟล์ที่เปลี่ยน · เสียง SFX/QR โหลดเมื่อใช้','1.0.33':'โหมด 2 เด็คแนวตั้ง: เด็คกะทัดรัด ลิสต์เพลงเห็นชัด (>=5 แถว) · ปุ่ม ✕ ออก 2 เด็ค · เรียงลิสต์สดไม่ทับคีย์/เทมโปที่วงเซฟไว้','1.0.32':'ในโหมด 2 เด็ค การปรับคีย์/เทมโปและปุ่ม SYNC เป็นชั่วคราวที่เด็ค ไม่เขียนทับค่าที่เซฟไว้ในลิสต์','1.0.31':'การ์ดที่พับแล้วโชว์ชื่อเพลง (ตัดด้วย …) คีย์ เทมโป และปุ่มเล่นครบในกรอบ · ปุ่มเล่นยังกดง่าย · ลิสต์ Dual โชว์ใต้ครอสเฟดเดอร์ทุกจอ (พับ/เดสก์ท็อป/แนวนอน)','1.0.30':'แก้ Dual บน iPhone: เสียงไม่แฟบ · เด็ค B โชว์ปุ่มครบ · แบนเนอร์ไม่ดันจอ · ชื่อเพลงตรงเด็ค · แตะลิสต์ไม่เด้งออก · แนวนอนถูกต้อง · ปุ่มเล่นกดง่ายขึ้น · SFX เสียงบันทึกจริง · อัปโหลด SFX ในเครื่อง','1.0.29':'การ์ดกำลังเล่นพอดีจอแคบ (ชิปเป็นไอคอน) · ระดับ SFX เริ่มที่ 80%','1.0.28':'ปุ่ม SFX เสียงประกอบ 8 แบบ (เล่นทับเพลงได้) · ครอสเฟดเดอร์ Dual เริ่มที่กลางและแตะสองครั้งเพื่อกลับกลาง · ไอคอน Dual เป็นจานเสียงสองใบ','1.0.27':'Dual เล่นสองเด็คพร้อมกัน · ปรับระดับเสียงและ EQ รายเด็ค · ครอสเฟดเดอร์แบบ equal-power · ซิงก์เทมโป · เตือนเมื่อสองเด็คเปลี่ยนคีย์/สปีด','1.0.26':'คลังเพลง/แท็บสตูดิโอเลื่อนได้ · ประกาศปรับปรุงระบบ · แก้ครอสเฟดเดอร์จอสูง/พับไม่หดหาย','1.0.25':'ปุ่ม CUE เป็นไอคอนย้อนกลับ ↺ · แถบเครื่องมือบนเด็ค (Pad, เมโทร, เฟด, เลื่อน ±5 วิ, เมนู)','1.0.24':'Dual แนวนอน: การ์ดลิสต์กับปุ่ม A/B ไม่ทับชื่อ · CUE ไม่ทับปุ่มเล่น · เทมโปเป็น BPM หรือ —','1.0.23':'โหมด 2 เด็ค (Dual) · Pad คิวเพลงแล้วกดอีกครั้งเพื่อเริ่ม · ครอสเฟดระหว่างเด็ค','1.0.22':'ปุ่มย้อนเพลง · การ์ดแนวนอนไม่ถูกตัด · ปุ่มกลับหน้าเดียวไม่ทับแท็บ · ชีตเพิ่มเพลงเลื่อนได้','1.0.21':'ปุ่มเล่นต่อเนื่องในการ์ด · แจ้งอัปเดตแอปบนหน้าหลัก','1.0.20':'แถบบนและการ์ดตรึงหน้าจอ เลื่อนได้แค่ลิสต์ · ส่งความเห็นจากเมนูบัญชี','1.0.19':'การ์ดกำลังเล่นพับได้ ลิสต์แน่นขึ้นเห็นหลายแถว ปุ่มไม่ทับกัน','1.0.18':'หน้าเดียว: กำลังเล่นอยู่บนสุด ลิสต์สดเป็นหน้าหลัก ค้นคลังจากแถบล่าง','1.0.17':'ฟอนต์ใหม่ Inter + Noto Sans Thai · คลังเพลงไม่ให้โหลดโดยไม่ล็อกอิน · เว็บเก่าย้ายมา setsod.web.app','1.0.16':'แก้ลิสต์สดไม่ซิงก์เองเมื่อไม่ได้แก้ · ปุ่ม ✓ อ่านทั้งหมดในกระดิ่ง','1.81':'แชทกับทีมงาน 💬 · ช่องทางติดต่อ · โอนขาด/เกินเห็นยอดชัด แนบสลิปโอนเพิ่มได้','1.77':'ปุ่ม “อัปเดตเวอร์ชัน” ในกระดิ่งและตั้งค่า · แตะการแจ้งเตือนเพื่อไปยังเพลง/ลิสต์/สมาชิกนั้น · โควตาพื้นที่ต่อวง','1.70':'คืนนี้เหลือ 4 ปุ่ม (ที่เหลืออยู่ใน “เพิ่มเติม”) · ปุ่ม + เพิ่มเพลงให้วง · สถานะส่งเพลง/มีแล้วกี่คน · กระดิ่งแจ้งเตือน'};
 SET65.push(['nt','#ntb','กระดิ่งแจ้งเตือน','เรื่องในวง (เพลงใหม่ ลิสต์ สมาชิก) และอัปเดตระบบ','ทั่วไป']);
 function ntOn(){return !hid65().has('nt')}
 function ntSeen(){return +localStorage.getItem('bp-nts')||0}
@@ -5768,13 +6027,14 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
     fadeResetSlot(sl);
     try{applyXf()}catch(e){}
     if(DUAL.last===w)syncFocus();
-    try{if(!anyPlaying())relWake()}catch(e){}
+    try{if(!anyPlaying()){if(!(AUTO&&AUTO.on&&window.__chain&&__chain.armed))relWake()}}catch(e){}
+    try{if(window.__chain&&__chain.armed&&__chain.armed.from===sl.id&&!sl.ended)__chain.cancel('stop')}catch(e){}
   }
   function finishSlot(w){
     w=whichOf(w);const sl=slot(w);
     haltSlot(sl);sl.playing=false;sl.offset=(sl.id&&typeof trS==='function'?trS(sl.id):0)||0;sl.ended=true;
     try{applyXf()}catch(e){}
-    try{if(!anyPlaying())relWake()}catch(e){}
+    try{if(AUTO&&AUTO.on){if(window.__chain)__chain.keepStart();getWake()}else if(!anyPlaying())relWake()}catch(e){try{if(!anyPlaying())relWake()}catch(_){}}
     if(DUAL.last===w)syncFocus();
     paint();
     try{if(AUTO&&AUTO.on)dualAutoNext(w)}catch(e){}
@@ -5801,7 +6061,7 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
     if(!id)return null;
     try{initAudio();const b=await decode(id);return b||null}catch(e){DUAL.lastErr={id:id,msg:(e&&e.message)||String(e)};return null}
   }
-  function startSlot(w,at){
+  function startSlot(w,at,opt){
     w=whichOf(w);const sl=slot(w);
     if(!sl.id)return;
     if(!sl.buf)return;
@@ -5828,22 +6088,40 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
         sl.src.buffer=sl.buf;
         sl.src.connect(dest);
         sl.src.onended=function(){if(sl.src&&sl.playing)finishSlot(w)};
-        sl.src.start(0,sl.offset);
-        sl.startAt=ctx.currentTime-sl.offset;
+        const _when=(opt&&opt.when!=null)?opt.when:((window.__chain&&__chain.takeWhen)?__chain.takeWhen():null);
+        const when=(_when!=null)?Math.max(ctx.currentTime,_when):ctx.currentTime;
+        sl.src.start(when,sl.offset);
+        sl.startAt=when-sl.offset;
       }else{
-        sl.sh=mkSh(sl.buf,function(){if(sl.playing)finishSlot(w)});
-        sl.sh.pitchSemitones=p.key||0;
-        sl.sh.tempo=(p.tempo||100)/100;
-        sl.sh.percentagePlayed=dur?sl.offset/dur:0;
-        sl.sh.timePlayed=sl.offset;
-        sl.sh.connect(dest);
-        sl.startAt=ctx.currentTime-sl.offset;
+        const _when2=(opt&&opt.when!=null)?opt.when:((window.__chain&&__chain.takeWhen)?__chain.takeWhen():null);
+        const when2=(_when2!=null)?Math.max(ctx.currentTime,_when2):ctx.currentTime;
+        const delay=Math.max(0,when2-ctx.currentTime);
+        const goSh=function(){
+          sl.sh=mkSh(sl.buf,function(){if(sl.playing)finishSlot(w)});
+          sl.sh.pitchSemitones=p.key||0;
+          sl.sh.tempo=(p.tempo||100)/100;
+          sl.sh.percentagePlayed=dur?sl.offset/dur:0;
+          sl.sh.timePlayed=sl.offset;
+          sl.sh.connect(dest);
+          sl.startAt=ctx.currentTime-sl.offset;
+        };
+        if(delay<=0.02)goSh();
+        else{
+          const n=Math.max(1,Math.floor(ctx.sampleRate*delay));
+          const pad=ctx.createBuffer(1,n,ctx.sampleRate);
+          const ps=ctx.createBufferSource();
+          sl.src=ps;ps.buffer=pad;
+          ps.onended=function(){if(sl.src!==ps)return;sl.src=null;try{goSh()}catch(e){}};
+          ps.start();
+          sl.startAt=when2-sl.offset;
+        }
       }
     }catch(e){try{blog('error','dual start '+w,e&&e.message)}catch(_){}return}
     // 1.0.133: Dual honors per-song auto fade-in (afi) — whole deck bus (Studio fades music-only via SC.af)
     try{const afi=+p.afi||0;if(afi>0&&sl.offset<=cueAt+0.3&&sl.bus&&sl.bus.fade){const t=ctx.currentTime;sl.bus.fade.gain.cancelScheduledValues(t);sl.bus.fade.gain.setValueAtTime(0.0001,t);sl.bus.fade.gain.linearRampToValueAtTime(1,t+afi)}}catch(e){}
     sl.playing=true;sl.gen=(sl.gen||0)+1;
     DUAL.last=w;DUAL.audible=w;
+    try{if(AUTO&&AUTO.on&&window.__chain)__chain.prepare(sl.id)}catch(e){}
     try{applyXf()}catch(e){}
     syncFocus();
     try{if(typeof padSongStart==='function')padSongStart()}catch(e){}
@@ -6410,8 +6688,9 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
     try{if(sl.buf)await ciAuto(id,sl.buf)}catch(e){}
     // v1.0.76: play-from-start on Dual goes through startCI (same as Studio)
     if(play){const cue=(typeof trS==='function'?trS(id):0)||0,at=sl.offset||cue;DUAL.last=w;DUAL.audible=w;syncFocus();
-      if(Math.abs(at-cue)<=0.05&&typeof startCI==='function'&&ciBars(id)>0){try{startCI(cue)}catch(e){startSlot(w,at)}}
-      else startSlot(w,at)}
+      if(Math.abs(at-cue)<=0.05&&typeof startCI==='function'&&ciBars(id)>0&&!(window.__chain&&__chain.armed&&__chain.armed.nx===id)){try{startCI(cue)}catch(e){startSlot(w,at)}}
+      else startSlot(w,at,(window.__chain&&__chain.when!=null)?{when:window.__chain.takeWhen()}:undefined)}
+    try{if(AUTO&&AUTO.on&&window.__chain)__chain.prepare(id)}catch(e){}
     paint();
   }
 
@@ -7233,11 +7512,13 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
     const w=whichOf(fromW||DUAL.last||DUAL.audible);
     const sl=slot(w);
     if(slot(w==='A'?'B':'A').playing)return true; // v1.0.38: the other deck already carries on (crossfade hand-off) -> don't reload this deck
+    try{if(window.__chain){if(__chain.armed||__chain.busy){__chain.keepStart();return true}__chain.advance(w);return true}}catch(e){}
     const i=SET.indexOf(sl.id),nx=i>=0?SET[i+1]:null;
     if(!nx){try{$('ps').textContent='✅ จบเพลง (ไม่มีเพลงถัดไปในลิสต์)'}catch(e){}return true}
     const s=SONG.get(nx);
-    if(!s||!(cache.has(nx)||(typeof fileOf==='function'&&fileOf(s)))){
+    if(!s||!(cache.has(nx)||(typeof fileOf==='function'&&fileOf(s))||(s&&(s.id||s.bc)))){
       try{$('ps').textContent='⚠️ เพลงถัดไป "'+(s?s.t:nx)+'" ยังไม่ได้โหลดเก็บ — ไม่เล่นต่อ'}catch(e){}
+      try{playLog('stop',{cur:sl.id,nx,why:'no-source'})}catch(e){}
       return true;
     }
     let left=AUTO.gap;
@@ -7389,6 +7670,8 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
     loadA:function(id){return loadInto('A',id,false)},
     loadB:function(id){return loadInto('B',id,false)},
     play:playDeck,
+    playAt:function(w,at,when){try{if(when==null&&window.__chain&&__chain.takeWhen)when=__chain.takeWhen();else if(window.__chain&&__chain.takeWhen&&when!=null)__chain.takeWhen();startSlot(whichOf(w),at,when!=null?{when:when}:undefined)}catch(e){}try{paint()}catch(e){}},
+    leftOf:function(w){const sl=slot(whichOf(w||'A'));if(!sl||!sl.buf||!sl.id)return null;try{const m=markOf(sl),r=(deckPref(sl).tempo||100)/100;return Math.max(0,(m.te-posOf(sl))/r)}catch(e){return null}},
     cue:cueDeck,
     xfTo:xfTo,
     setXf:setKnob,
