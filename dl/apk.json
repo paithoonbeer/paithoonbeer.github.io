@@ -1,6 +1,6 @@
 {
-  "build": 138,
-  "ver": "1.0.145",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b138-1.0.145/SetSod.apk",
-  "notes": "SetSod 1.0.145 (auto APK sync)"
+  "build": 139,
+  "ver": "1.0.146",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b139-1.0.146/SetSod.apk",
+  "notes": "1.0.146: ∞ เล่นต่อเนื่องไม่หลุดตอนจบเพลง — โหลดเพลงถัดไปล่วงหน้า ข้ามเพลงที่โหลดไม่ได้ และดูบันทึกการเล่นได้ที่ตั้งค่า"
 }
