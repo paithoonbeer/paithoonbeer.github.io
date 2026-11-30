@@ -20,7 +20,9 @@ const MODELS={
     src:['lead','backing']
   },
   guitar:{
-    url:null,bytes:0,sha:null,
+    url:'https://cdn.jsdelivr.net/gh/aruiki/stemstudio-audiosep-onnx@main/audiosep-lead-mask.fp16w.onnx',
+    bytes:51434099,
+    sha:'c2970cd4c456288ba2c2ae01c205dda258e30fdbfc24a70586939cf4eefa71fd',
     src:['grhythm','glead']
   }
 };
@@ -337,6 +339,69 @@ async function runKara2(L,R,sess){
   return[[leadL,leadR],[primaryL,primaryR]];
 }
 
+/* ---------- Guitar lead / rhythm: AudioSep lead-mask (Apache-2.0 weights, MIT code) ----------
+   Fixed query "Lead electric guitar playing a melody", 32 kHz, 5 s windows.
+   Mid magnitude → mask, lead is mono center; rhythm = residual (L/R − lead). Falls back to DSP. */
+const ASEP_SR=32000,ASEP_SEG=160000,ASEP_HOP=80000,ASEP_NFFT=2048,ASEP_SH=320,ASEP_T=501,ASEP_F=1025;
+function resampleTo(x,from,to){
+  if(from===to)return Float32Array.from(x);
+  const n=Math.max(1,Math.round(x.length*to/from)),out=new Float32Array(n);
+  if(n===1){out[0]=x[0]||0;return out}
+  const s=(x.length-1)/(n-1);
+  for(let i=0;i<n;i++){
+    const t=i*s,j=t|0,f=t-j;
+    const x0=x[j>0?j-1:0],x1=x[j]||0,x2=x[Math.min(j+1,x.length-1)]||0,x3=x[Math.min(j+2,x.length-1)]||0;
+    const a=-0.5*x0+1.5*x1-1.5*x2+0.5*x3,b=x0-2.5*x1+2*x2-0.5*x3,c=-0.5*x0+0.5*x2;
+    out[i]=((a*f+b)*f+c)*f+x1;
+  }
+  return out;
+}
+async function runGuitarAsep(L,R,sr,sess){
+  const sr0=Math.max(8000,+sr||44100);
+  const l32=resampleTo(L,sr0,ASEP_SR),r32=resampleTo(R,sr0,ASEP_SR),n32=l32.length;
+  const mid=new Float32Array(n32);for(let i=0;i<n32;i++)mid[i]=0.5*(l32[i]+r32[i]);
+  const win=hannPeriodic(ASEP_NFFT);
+  const acc=new Float32Array(n32),wt=new Float32Array(n32);
+  const ola=new Float32Array(ASEP_SEG);for(let i=0;i<ASEP_SEG;i++)ola[i]=0.5-0.5*Math.cos(2*Math.PI*i/ASEP_SEG);
+  const starts=[];
+  if(n32<=ASEP_SEG)starts.push(0);
+  else{for(let s=0;s+ASEP_SEG<=n32;s+=ASEP_HOP)starts.push(s);if(starts[starts.length-1]+ASEP_SEG<n32)starts.push(n32-ASEP_SEG)}
+  const t0=performance.now();
+  for(let ci=0;ci<starts.length;ci++){
+    const st=starts[ci];
+    const chunk=new Float32Array(ASEP_SEG);chunk.set(mid.subarray(st,Math.min(st+ASEP_SEG,n32)));
+    const spec=stftOnesided(chunk,ASEP_NFFT,ASEP_SH,win,{center:true,normalized:false,padMode:'reflect'});
+    if(spec.nFrames!==ASEP_T||spec.nBins!==ASEP_F)throw Error('asep stft shape '+spec.nFrames+'x'+spec.nBins);
+    const mag=new Float32Array(ASEP_T*ASEP_F);
+    for(let k=0;k<ASEP_F;k++)for(let t=0;t<ASEP_T;t++){
+      const re=spec.Re[k*ASEP_T+t],im=spec.Im[k*ASEP_T+t];mag[t*ASEP_F+k]=Math.hypot(re,im);
+    }
+    const out=await sess.run({magnitude:new ort.Tensor('float32',mag,[1,1,ASEP_T,ASEP_F])});
+    const feat=out.features.data; // [1,3,501,1025]
+    const Re=new Float32Array(ASEP_F*ASEP_T),Im=new Float32Array(ASEP_F*ASEP_T);
+    for(let t=0;t<ASEP_T;t++)for(let k=0;k<ASEP_F;k++){
+      const i0=((0*ASEP_T+t)*ASEP_F)+k,i1=((1*ASEP_T+t)*ASEP_F)+k,i2=((2*ASEP_T+t)*ASEP_F)+k;
+      const mm=1/(1+Math.exp(-feat[i0]));
+      let pr=Math.tanh(feat[i1]),pi=Math.tanh(feat[i2]);const pn=Math.hypot(pr,pi)+1e-8;pr/=pn;pi/=pn;
+      const ii=k*ASEP_T+t,re=spec.Re[ii],im=spec.Im[ii],sp=Math.hypot(re,im),cs=re/(sp+1e-8),sn=im/(sp+1e-8);
+      const oc=cs*pr-sn*pi,os=sn*pr+cs*pi,om=sp*mm;
+      Re[ii]=om*oc;Im[ii]=om*os;
+    }
+    const y=istftOnesided(Re,Im,ASEP_NFFT,ASEP_SH,win,ASEP_T,ASEP_SEG,{center:true,normalized:false});
+    const ln=Math.min(ASEP_SEG,n32-st);
+    for(let i=0;i<ln;i++){acc[st+i]+=y[i]*ola[i];wt[st+i]+=ola[i]}
+    postMessage({t:'prog',p:(ci+1)/starts.length,ms:performance.now()-t0});
+    await new Promise(r=>setTimeout(r,0));
+  }
+  const lead32=new Float32Array(n32);
+  for(let i=0;i<n32;i++)lead32[i]=wt[i]>1e-8?acc[i]/wt[i]:acc[i];
+  const lead=resampleTo(lead32,ASEP_SR,sr0);
+  const n=L.length,leadL=new Float32Array(n),leadR=new Float32Array(n);
+  const m=Math.min(n,lead.length);
+  for(let i=0;i<m;i++){const x=lead[i];leadL[i]=x;leadR[i]=x;L[i]-=x;R[i]-=x}
+  return[[L,R],[leadL,leadR]];
+}
+
 /* ---------- Guitar lead / rhythm (DSP, no ONNX) ----------
    Lead ≈ center (mid) content gated by center-vs-side envelopes (typical rock: solo center, rhythm wide).
    Rhythm = residual (mutates L/R in place). Studio foldResidual restores exact parent sum when both unmuted.
@@ -388,10 +453,30 @@ onmessage=async({data:d})=>{
     const spec=MODELS[kind];
     const L=d.L,R=d.R,sr=d.sr||44100,n=L.length;
     if(kind==='guitar'){
-      postMessage({t:'ready',ep:'dsp',threads:1,loadMs:0,src:spec.src,kind});
-      postMessage({t:'sepStart',n,sec:n/sr,sr,src:spec.src,kind});
-      const out=await runGuitarSep(L,R,sr);
-      // One done payload (not N stem posts) — large multi-transfer drops caused “ไม่ครบสเต็ม” near the end
+      let out=null,ep='dsp',loadMs=0;
+      if(!(d.opt&&d.opt.dspOnly)&&spec.url){
+        try{
+          ort=await import(d.opt&&d.opt.ort||ORT+(d.opt&&d.opt.wasmOnly?'ort.wasm.min.mjs':'ort.webgpu.min.mjs'));
+          ort.env.wasm.wasmPaths=d.opt&&d.opt.ortBase||ORT;
+          ort.env.wasm.numThreads=self.crossOriginIsolated?Math.min(8,navigator.hardwareConcurrency||4):1;
+          const buf=await modelBytes(d.opt&&d.opt.model||spec.url,spec.bytes,spec.sha);
+          const tLoad=performance.now();
+          const s=await makeSess(buf,d.opt&&d.opt.eps||['webgpu','wasm']);
+          loadMs=performance.now()-tLoad;ep=s.ep;
+          postMessage({t:'ready',ep,threads:ort.env.wasm.numThreads,loadMs,src:spec.src,kind});
+          postMessage({t:'sepStart',n,sec:n/sr,sr,src:spec.src,kind});
+          out=await runGuitarAsep(L,R,sr,s.sess);
+          try{s.sess.release&&s.sess.release()}catch(e){}
+        }catch(e){
+          postMessage({t:'log',m:'asep guitar fallback: '+(e&&e.message||e)});
+          out=null;
+        }
+      }
+      if(!out){
+        postMessage({t:'ready',ep:'dsp',threads:1,loadMs:0,src:spec.src,kind});
+        postMessage({t:'sepStart',n,sec:n/sr,sr,src:spec.src,kind});
+        out=await runGuitarSep(L,R,sr);
+      }
       const stems=out.map(([a,b],k)=>({i:k,name:spec.src[k],L:a,R:b}));
       const xfer=[];
       for(const s of stems){if(s.L&&s.L.buffer)xfer.push(s.L.buffer);if(s.R&&s.R.buffer&&s.R.buffer!==s.L.buffer)xfer.push(s.R.buffer)}

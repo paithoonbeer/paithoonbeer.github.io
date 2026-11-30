@@ -257,15 +257,17 @@ export function createStudio(ui){
         {key:'backing',name:'คอรัส',color:'#9b8af0',tip:'คุณภาพขึ้นกับเพลง'}
       ]
     },
-    // 1.0.51: DSP center/side — no ONNX. Mute glead (M) = rhythm only; both unmuted = original guitar (fold).
+    // 1.0.56: AudioSep lead-guitar ONNX (Apache-2.0 weights, MIT code). DSP mid/side is the fallback only.
     guitar:{
-      kind:'guitar',bytes:0,url:null,dsp:true,
+      kind:'guitar',bytes:51434099,
+      url:'https://cdn.jsdelivr.net/gh/aruiki/stemstudio-audiosep-onnx@main/audiosep-lead-mask.fp16w.onnx',
+      sha:'c2970cd4c456288ba2c2ae01c205dda258e30fdbfc24a70586939cf4eefa71fd',
       title:'แยกกีตาร์เป็น ริธึม / โซโล่?',
-      note:'แยกเบาในเครื่อง · รวมเลนแล้วยังได้ซาวเดิม · ปิดเลนโซโล่ด้วยปุ่ม M',
+      note:'ใช้โมเดล AI แยกโซโล่ (คุณภาพขึ้นกับเพลง) · รวมเลนแล้วยังได้ซาวกีตาร์เดิม · ปิดเลนโซโล่ด้วยปุ่ม M',
       fold:'grhythm',
       parts:[
         {key:'grhythm',name:'กีตาร์ริธึม',color:'#c97b5a',tip:'ริธึม / คอร์ด — รวมกับโซโล่แล้วได้กีตาร์เดิม'},
-        {key:'glead',name:'กีตาร์โซโล่',color:'#e8a070',tip:'ลีด/โซโล่ (ประมาณ) — กด M เพื่อปิดโซโล่ เหลือริธึม'}
+        {key:'glead',name:'กีตาร์โซโล่',color:'#e8a070',tip:'ลีด/โซโล่ — กด M เพื่อปิดโซโล่ เหลือริธึม'}
       ]
     }
   };
@@ -323,7 +325,7 @@ export function createStudio(ui){
       cached?('โมเดลพร้อมแล้ว · แยกในเครื่องนี้ เพลง ~'+Math.round(sec)+' วินาที ประมาณ '+lo+'–'+hi+' นาที (ขึ้นกับเครื่อง)'):('ครั้งแรกจะโหลดโมเดล '+(spec.bytes/1e6|0)+' MB จาก Hugging Face แล้วแยกในเครื่อง · ประมาณ '+lo+'–'+hi+' นาที (ขึ้นกับเครื่อง)'),
       spec.note+(spec.kind==='vocals'?'':''),
       phone?'บนมือถืออาจช้าหรือหน่วยความจำไม่พอ — แนะนำใช้คอมพิวเตอร์':'โมเดล MIT ทำงานในเบราว์เซอร์ เสียงไม่ออกเครื่อง'];
-    if(!(opt&&opt.quiet)&&!confirm(lines.join('\n\n')))return false;
+    if(!(opt&&opt.quiet&&(spec.dsp||cached))&&!confirm(lines.join('\n\n')))return false;
     if(state.playing)stopPlay();
     const sr=buf.sampleRate||44100;
     const pL=Float32Array.from(buf.getChannelData(0));
@@ -352,7 +354,7 @@ export function createStudio(ui){
     if(!tr||!isFineParent(tr)){setFineStatus(job.stem,'err','❌ แยก'+lab+'ไม่สำเร็จ — ไม่มีเลนนี้','');return}
     const prog=(line,row)=>setFineStatus(job.stem,'run',line,row);
     prog('⏳ แยก'+lab+'…','กำลังแยก…');
-    const w=new Worker('stems-fine-worker.js?v=1.0.52');
+    const w=new Worker('stems-fine-worker.js?v=1.0.56');
     let stems;
     try{
       stems=await new Promise((ok,no)=>{
