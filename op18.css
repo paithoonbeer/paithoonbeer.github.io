@@ -1019,6 +1019,16 @@ body.op-ov #op-ovb #main{
   overscroll-behavior:contain;
   touch-action:pan-y;
 }
+/* v1.0.145 (MUS-17): Import/Settings overlay has ONE scroller (#op-ovb). #main inside it grew to its content but was still a
+   scroll container with overscroll-behavior:contain, so a swipe/wheel that started on the page content had nothing to scroll and was
+   not handed to #op-ovb → "หน้านำเพลงเข้าเครื่องเลื่อนไม่ได้" (iPhone). */
+body.op-ov #op-ovb #main{
+  flex:none !important;
+  height:auto !important;
+  max-height:none !important;
+  overflow:visible !important;
+  overscroll-behavior:auto;
+}
 #op-menu{
   max-height:calc(100dvh - var(--op-safe-t) - 64px);
   overflow-x:hidden;

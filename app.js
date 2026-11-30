@@ -1,6 +1,6 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
-const APPV='1.0.144';
+const APPV='1.0.145';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -2979,7 +2979,7 @@ svbSync=function(){const on=typeof BD!=='undefined'&&CLD.user&&CLD.mod&&CLD.mod.
  for(const k in BS.un)if(!ids.has(k)){try{BS.un[k]()}catch(e){}delete BS.un[k];delete BS.l[k]}
  if(!on)return;
  for(const b of BD.bands){if(!SVB.un[b.id])SVB.un[b.id]=CLD.mod.bandSavedSub(b.id,ls=>{const first=!(b.id in SVB.l);SVB.l[b.id]=ls.sort((a,b)=>b.t-a.t);try{libHideSyncBand149();bsGoneFromBand();if(!first)libHideRefresh149()}catch(e){}if(!first)ls.forEach(x=>bsNote('l',b.id,x));if(OPEN60=='saved')svOpen();sv63Badge()},e=>blog('warn','band saved',e.code||e.message));
-  if(!BS.un[b.id]&&CLD.mod.bandSongsSub)BS.un[b.id]=CLD.mod.bandSongsSub(b.id,ls=>{const first=!(b.id in BS.l);BS.l[b.id]=ls;try{all842()}catch(e){}if(!first)ls.forEach(x=>{if(isBandSfxId(x.id)){try{if(window.__sfx&&__sfx.bandNote)__sfx.bandNote(b.id,x)}catch(e){}}else bsNote('s',b.id,x)});try{bdSDraw()}catch(e){}bsPubSoon();try{if(window.__sfx&&__sfx.bandPull)__sfx.bandPull()}catch(e){}},e=>blog('warn','band songs',e.code||e.message))}};
+  if(!BS.un[b.id]&&CLD.mod.bandSongsSub)BS.un[b.id]=CLD.mod.bandSongsSub(b.id,ls=>{const first=!(b.id in BS.l);BS.l[b.id]=ls;try{all842()}catch(e){}if(!first)ls.forEach(x=>{if(isBandSfxId(x.id)){try{if(window.__sfx&&__sfx.bandNote)__sfx.bandNote(b.id,x)}catch(e){}}else bsNote('s',b.id,x)});try{bdSDraw()}catch(e){}bsPubSoon();try{bs145Seen(b.id)}catch(e){}try{if(window.__sfx&&__sfx.bandPull)__sfx.bandPull()}catch(e){}},e=>{blog('warn','band songs',e.code||e.message);try{bs145Err(b.id,e)}catch(_){}},m=>{try{bs145St(b.id,m)}catch(e){}})}};
 function sv63Seen(){try{return JSON.parse(localStorage.getItem('bp-sv63seen')||'[]')}catch(e){return[]}}
 function sv63New(){const s=sv63Seen();let n=0;for(const b in SVB.l)for(const x of SVB.l[b])if(x&&x.id!==CATHIDE_ID&&x.id!==CATGONE_ID&&x.id!==BSGONE_ID&&x.by!==bsMe()&&!s.includes(x.id+x.t))n++;return n}
 function sv63Badge(){const b=$('svlist');if(!b)return;const n=sv63New();let d=b.querySelector('.sv63n');if(!n){if(d)d.remove();return}if(!d){d=document.createElement('span');d.className='sv63n';b.appendChild(d)}d.textContent=n}
@@ -3030,6 +3030,47 @@ function bsMiss(b){const out=[],ids=new Set();const lv=LIVE&&LIVE.b===b.id?bsLiv
   for(const x of ms.slice(0,30))h+=`<div class="row bs63r"><span class="bs63t"><b data-noi18n>${esc(x.ti)}</b>${x.ar?` <span class="small" data-noi18n>– ${esc(x.ar)}</span>`:''}<span class="small"> · ต้องมีไฟล์ในเครื่อง${x.inl?' · อยู่ในลิสต์ที่ซิงก์':''}${x.byn?` · <span data-noi18n>จาก ${esc(x.byn)}</span>`:''}</span></span><button type="button" class="hw" data-a63="imp">นำเข้าไฟล์</button></div>`;
   if(ms.length)h+=`<div class="small bs63h">เพลงเหล่านี้ยังไม่มีไฟล์ในวง — แอปของคนที่มีไฟล์จะส่งขึ้นให้อัตโนมัติเมื่อเขาเปิดแอป · ถ้ารีบ ขอไฟล์แล้วกด “นำเข้าไฟล์”</div>`;
   h+=`</div>`}return {h,n:r.n}}}
+// ===== v1.0.145 (MUS-17): band library is the same for every member + visible sync time + 🔄 pull again =====
+// same-title match for band rows ignores songs hidden on this device and ⏳ placeholders (a hidden twin used to swallow the band copy)
+// v1.0.145: exact title only (or title/artist swapped). slMatch's loose fallback treated ANY existing title of 4+ letters inside the band title as
+// "already have it" — e.g. a catalog/local song “สักวัน” swallowed the band song “ถ้าสักวัน” on devices that have “สักวัน”, so members saw different libraries.
+function slVis145(t,a,sd){const T=nk(t),A=nk(a||'');if(!T)return null;let best=null;for(const [k,x] of SONG){if(!x||x._nf)continue;const st=nk(x.t||''),sa=nk(x.a||'');
+  if(!(st===T||(A&&st===A&&sa===T)))continue;if(libHidden149(k))continue;const sc=(A&&sa===A?2:0)+(sd&&x.s===sd?1.5:0)+(fileOf(x)?1:0)+(x.id?0.5:0);if(!best||sc>best.sc)best={id:k,sc}}return best&&best.id}
+const BS145={st:{},err:{},pull:0};
+function bs145St(b,m){const o=BS145.st[b]||(BS145.st[b]={});o.n=m.n|0;o.src=m.cache?'cache':'server';o.at=Date.now();if(!m.cache){o.t=Date.now();delete BS145.err[b]}bs145Paint()}
+function bs145Err(b,e){BS145.err[b]={code:String((e&&(e.code||e.message))||'error'),t:Date.now()};bs145Paint()}
+function bs145Seen(b){bs145Paint()}
+function bs145Bands(){try{return (BD.bands||[]).filter(bdIsMem)}catch(e){return []}}
+function bs145Status(){const bs=bs145Bands();let n=0,t=0,src='none',err='';for(const b of bs){const o=BS145.st[b.id]||{};n+=(BS.l[b.id]||[]).filter(x=>!isBandSfxId(x.id)).length;
+  if(o.t)t=t?Math.min(t,o.t):o.t;if(o.src)src=(src==='none'||src==='server')&&o.src==='server'&&o.t?'server':o.src;if(BS145.err[b.id])err=BS145.err[b.id].code}
+ return {bands:bs.length,n,t,src,err,pull:BS145.pull}}
+const hm145=t=>t?new Date(t).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'';
+function bs145Text(){const s=bs145Status();if(!s.bands)return '';if(s.err)return /quota|exhaust/i.test(s.err)?'ระบบเต็มชั่วคราว · ใช้ข้อมูลที่เก็บไว้':'ซิงก์ไม่สำเร็จ';
+ if(!s.t)return 'กำลังดึงเพลงวง…';return 'ซิงก์ '+hm145(s.t)+' · '+s.n+' เพลงวง'}
+// re-subscribe every band-song listener now (skips the quota back-off); keeps the current list on screen while it reloads
+function bs145Pull(quiet){if(!(CLD.user&&CLD.mod&&CLD.mod.bandSongsSub))return false;BS145.pull=Date.now();
+ for(const b of bs145Bands()){if(BS.un[b.id]){try{BS.un[b.id]()}catch(e){}delete BS.un[b.id]}delete BS145.err[b.id];const o=BS145.st[b.id];if(o)o.t=0}
+ try{svbSync()}catch(e){}try{rebuildIndex();render()}catch(e){}bs145Paint();if(!quiet)toast('🔄 ดึงเพลงของวงใหม่…',1800,true);blog('info','bs145 pull'+(quiet?' auto':''));return true}
+// auto: back to the app / back online / just signed in → pull when the last server sync is old or failed
+function bs145Auto(){try{if(document.visibilityState==='hidden'||!navigator.onLine||!CLD.user)return;const bs=bs145Bands();if(!bs.length)return;
+  const old=bs.some(b=>{const o=BS145.st[b.id];return BS145.err[b.id]||!o||!o.t||Date.now()-o.t>6e5});if(old&&Date.now()-BS145.pull>6e4)bs145Pull(true)}catch(e){}}
+document.addEventListener('visibilitychange',()=>setTimeout(bs145Auto,800));addEventListener('online',()=>setTimeout(bs145Auto,1500));addEventListener('focus',()=>setTimeout(bs145Auto,800));
+setInterval(()=>{try{const bs=bs145Bands();if(bs.some(b=>BS145.err[b.id]&&Date.now()-BS145.err[b.id].t>6e4))bs145Auto()}catch(e){}},60000);
+// 🔍 ไม่พบเพลง: say why (hidden on this device / band not synced yet) + 🔄 right there
+function bs145Empty(){try{const m=$('main');if(!m||view!=='P')return;const li=m.querySelector(':scope>ul>li.empty');const q=($('q')||{}).value||'';
+  const ex=li&&li.querySelector('.bs145e');if(!li||!q.trim()){return}const bs=bs145Bands();
+  let hid=0;try{for(const [id,x] of SONG){if(x&&libHidden149(id)&&sqHit((x.t||'')+' '+(x.a||'')+' '+(x.fn||''),q))hid++}}catch(e){}
+  const key=q+'|'+hid+'|'+bs.length+'|'+bs145Text();if(ex&&ex.dataset.k===key)return;if(ex)ex.remove();if(!hid&&!bs.length)return;
+  const d=document.createElement('div');d.className='bs145e';d.dataset.k=key;
+  d.innerHTML=(hid?`<button type="button" class="hw" data-unhide149="1" aria-label="ดูเพลงที่ซ่อน">👁 ซ่อนในเครื่องนี้ ${hid}</button>`:'')+(bs.length?`<button type="button" class="hw" data-a145="pull" aria-label="ดึงเพลงของวงใหม่" title="ดึงเพลงของวงใหม่">🔄 ดึงเพลงวงใหม่</button><span class="small bs145t">${esc(bs145Text())}</span>`:'');
+  li.appendChild(d)}catch(e){}}
+function bs145Paint(){clearTimeout(bs145Paint.t);bs145Paint.t=setTimeout(()=>{try{bs145Empty()}catch(e){}try{document.querySelectorAll('.bs145t').forEach(x=>{const t=bs145Text();if(x.textContent!==t)x.textContent=t})}catch(e){}},120)}
+{const o=new MutationObserver(()=>bs145Paint());const at=()=>{const m=$('main');if(m)o.observe(m,{childList:true});else setTimeout(at,500)};at();document.addEventListener('input',e=>{if(e.target&&e.target.id==='q')bs145Paint()},true)}
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-a145="pull"]');if(!t)return;e.preventDefault();e.stopPropagation();bs145Pull(false);t.disabled=true;setTimeout(()=>{t.disabled=false},2500)});
+// band panel: one line per member device — last sync + 🔄
+{const _h=bdSHtml;bdSHtml=function(){const r=_h();try{if(bs145Bands().length)r.h+=`<div class="small bs145b"><span class="bs145t">${esc(bs145Text())}</span> <button type="button" class="hw" data-a145="pull" aria-label="ดึงเพลงของวงใหม่" title="ดึงเพลงของวงใหม่">🔄</button></div>`}catch(e){}return r}}
+{const st=document.createElement('style');st.textContent='.bs145e{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;margin-top:12px}.bs145e .hw{min-height:40px;padding:6px 14px;border-radius:12px}.bs145e .bs145t{width:100%;text-align:center;opacity:.7}.bs145b{display:flex;align-items:center;gap:8px;margin:6px 0;opacity:.85}.bs145b .hw{min-width:40px;min-height:36px}';document.head.appendChild(st)}
+window.__bs145={status:bs145Status,pull:()=>bs145Pull(true),text:bs145Text,ready:b=>!!(BS.l&&b in BS.l),live:bsLive145,hidden:id=>libHidden149(id)};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a63="imp"]');if(!t)return;let i=$('bs63i');if(!i){i=document.createElement('input');i.type='file';i.id='bs63i';i.multiple=true;i.accept='audio/*,.mp3,.wav,.m4a,.aac';i.hidden=true;document.body.appendChild(i);i.onchange=async()=>{const f=[...i.files];i.value='';if(f.length){await importFiles(f);bsRematch()}}}i.click()});
 // saved lists sheet: personal rows get “แชร์ให้วง”; opening the sheet clears the new-badge
 {const _so=svOpen;svOpen=async function(){await _so();try{localStorage.setItem('bp-sv63seen',JSON.stringify(Object.values(SVB.l).flat().map(x=>x.id+x.t).slice(-300)))}catch(e){}sv63Badge();
@@ -3091,7 +3132,7 @@ setInterval(()=>{try{bcTick().catch(()=>{})}catch(e){}},20000);
 // songs other members shared become playable entries right away; the audio downloads on first play
 function bcVirt(){let n=0;for(const b of BD.bands||[])for(const x of BS.l[b.id]||[]){if(isBandSfxId(x.id))continue;if(!x.fc||!x.fn||!x.ti)continue;const id='X:'+x.fn;const fo=FILES.get(x.fn);if(fo&&fo.src=='band'&&((x.fz&&fo.size!==x.fz)||(x.v&&(fo.bv||0)!==x.v))&&!BC.dl.has(x.fn)){FILES.delete(x.fn);del('files',x.fn).catch(()=>{});cache.delete(id);const e=SONG.get(id);if(e){e.bc={b:b.id,id:x.id,fc:x.fc,fm:x.fm,v:x.v||0};// v1.0.135: never force band.sd over account-authored นอม
   if(x.sd&&!sideHold134(metaOf(id,e),x.sd))e.s=x.sd}blog('info','band file stale '+x.fn);continue}
-  if(SONG.has(id)){const e=SONG.get(id);if(e.bc)e.bc={b:b.id,id:x.id,fc:x.fc,fm:x.fm,v:x.v||0};sd838(id,e,x);continue}if(FILES.has(x.fn)||cat845(x.fn).length||slMatch(x.ti,x.ar,x.sd))continue;
+  if(SONG.has(id)){const e=SONG.get(id);if(e.bc)e.bc={b:b.id,id:x.id,fc:x.fc,fm:x.fm,v:x.v||0};sd838(id,e,x);continue}if(FILES.has(x.fn)||cat845(x.fn).length||slVis145(x.ti,x.ar,x.sd))continue;
   SONG.set(id,{X:1,s:x.sd||'X',fn:x.fn,t:x.ti,a:x.ar||'',f:'เพลงของวง',g:'',k:x.k||'',_pp:1,bc:{b:b.id,id:x.id,fc:x.fc,fm:x.fm,v:x.v||0}});n++}
  if(n){try{render()}catch(e){}try{bsRematch()}catch(e){}}return n}
 {const _ri=rebuildIndex;rebuildIndex=function(){const r=_ri.apply(this,arguments);try{bcVirt()}catch(e){}return r}}
@@ -3813,11 +3854,20 @@ const CATHIDE_ID='cathide149';
 const CATGONE_ID='catgone149';
 const HIDE149={local:new Set(),band:new Set()};
 const GONE149={local:new Set(),band:new Set()};
+// v1.0.145: when a local delete/hide happened (ms). Entries from before 1.0.145 have no time (legacy).
+const TB145={t:(()=>{try{return JSON.parse(localStorage.getItem('bp-tomb145')||'{}')||{}}catch(e){return {}}})()};
+function tbStamp145(id){try{TB145.t[String(id)]=Date.now();localStorage.setItem('bp-tomb145',JSON.stringify(TB145.t))}catch(e){}}
+// newer local delete/hide than the band doc → keep hidden. No time (legacy): a delete never hides a live band song (deleting removes the band doc for everyone,
+// so a live doc means someone re-added it); a legacy "hide on this device" stays hidden.
+function tbNewer145(id,bt,gone){const t=TB145.t[id];if(t==null)return !gone;return t>bt}
+function bsLive145(id){if(!id||!String(id).startsWith('X:'))return 0;const fn=String(id).slice(2);let bt=0;try{for(const b of BD.bands||[])for(const x of BS.l[b.id]||[])if(x&&x.fn===fn&&x.ti&&!isBandSfxId(x.id))bt=Math.max(bt,x.t||1)}catch(e){}return bt}
 function libIsCat145(s){if(!s||s.X||s.bc||s._nf)return false;try{return !!(typeof CAT!=='undefined'&&CAT&&CAT.includes(s))}catch(e){return false}}
 function libCanBand145(id){return bsFind842(id).filter(({b,x})=>bs80CanDel(b,x))}
 function libBandBlocked145(id){return bsFind842(id).filter(({b,x})=>!bs80CanDel(b,x))}
-function libGone149(id){return !!(id&&(GONE149.local.has(id)||GONE149.band.has(id)))}
-function libHidden149(id){return !!(id&&(libGone149(id)||HIDE149.local.has(id)||HIDE149.band.has(id)))}
+function libGone149(id){if(!id)return false;if(GONE149.band.has(id))return true;if(!GONE149.local.has(id))return false;try{const bt=bsLive145(id);if(bt&&!tbNewer145(id,bt,true))return false}catch(e){}return true}
+function libHidden149(id){if(!id)return false;if(GONE149.band.has(id)||HIDE149.band.has(id))return true;
+ // v1.0.145 (MUS-17): a delete/hide remembered only on THIS device must not hide a band song that was (re)added after it — every member sees the same band songs
+ if(GONE149.local.has(id)||HIDE149.local.has(id)){try{const bt=bsLive145(id);if(bt&&!tbNewer145(id,bt,GONE149.local.has(id)))return false}catch(e){}return true}return false}
 function libHideLoadLocal149(){try{const a=JSON.parse(localStorage.getItem('bp-cathide')||'[]');HIDE149.local=new Set(Array.isArray(a)?a.map(String):[])}catch(e){HIDE149.local=new Set()}}
 function libHideSaveLocal149(){try{localStorage.setItem('bp-cathide',JSON.stringify([...HIDE149.local].slice(0,400)))}catch(e){}try{put('kv',{k:'cathide',v:[...HIDE149.local].slice(0,400)})}catch(e){}}
 function libGoneLoadLocal149(){try{const a=JSON.parse(localStorage.getItem('bp-catgone')||'[]');GONE149.local=new Set(Array.isArray(a)?a.map(String):[])}catch(e){GONE149.local=new Set()}}
@@ -3894,7 +3944,7 @@ async function libDelLocalFile149(id){const s=SONG.get(id);if(!s)return false;co
   cache.delete(id);rebuildIndex();try{render()}catch(_){}try{if(window.__dual&&__dual.paint)__dual.paint()}catch(_){}
   toast('🗑 ลบไฟล์ในเครื่องแล้ว (ยังอยู่ในคลังออนไลน์)',2600,true);return true}catch(e){toast('❌ ลบไม่ได้: '+(e.message||e),3500);return false}}
 async function libHideTeam149(id,opt){opt=opt||{};const s=SONG.get(id);if(!s)return false;
- HIDE149.local.add(id);libHideSaveLocal149();
+ HIDE149.local.add(id);tbStamp145(id);libHideSaveLocal149();
  // Keep a snapshot so restore panel still shows title after index rebuilds
  try{if(!META[id]||!META[id].t){META[id]={...(META[id]||{}),t:s.t||'',a:s.a||'',f:s.f||'',k:s.k||'',s:s.s||'X'};put('kv',{k:'meta',v:META}).catch(()=>{})}}catch(_){}
  const bands=(BD.bands||[]).filter(bdIsMem);
@@ -4021,7 +4071,7 @@ async function libBandSavedMut149(reservedId,name,kind,mut){const bands=(BD.band
  return{bandN,err,bands}}
 async function libGoneDo149(id,opt){opt=opt||{};id=String(id||'');if(!id)return false;
  const s=SONG.get(id)||libEnsureSong149(id);
- GONE149.local.add(id);libGoneSaveLocal149();
+ GONE149.local.add(id);tbStamp145(id);libGoneSaveLocal149();
  HIDE149.local.delete(id);libHideSaveLocal149();
  let bandN=0,err=null;
  try{const g=await libBandSavedMut149(CATGONE_ID,'ลบจากคลัง','catgone',o=>o.add(id));bandN=g.bandN;err=g.err;
@@ -4085,7 +4135,7 @@ async function libDel145(id){const s=SONG.get(id);if(!s){toast('ไม่พบ�
   if(!reason)return false;return libHideTeam149(id,{reason:reason})}
  if(!auto&&!confirm('ซ่อน “'+(s.t||'')+'” จากคลัง?\nกู้คืนได้ที่ 👁 เพลงที่ซ่อนจากคลัง — ไฟล์ยังไม่ถูกลบ'))return false;
  return libHideTeam149(id)}
-window.__libDel=libDel145;window.__libDelDo=libDelDo145;window.__libHide=libHideTeam149;window.__libHidden=libHidden149;window.__libDelAsk=libDelAskReason149;window.__libActReason=libActReason149;window.__libUnhide=libUnhide149;window.__libUnhideAll=libUnhideAll149;window.__libUnhideOpen=libUnhideOpen149;window.__libHiddenIds=libHiddenIds149;window.__libHideCounts=libHideCounts149;window.__libBase=libBase128;window.__libGhost=libGhostDup128;window.__libHas=(id)=>SONG.has(id);window.__libFile=(n)=>FILES.has(n);window.__libHideLocal=(id)=>{id=String(id||'');if(!id)return 0;HIDE149.local.add(id);libHideSaveLocal149();try{libHideRefresh149()}catch(e){}return 1};window.__libHideBandTest=(id)=>{id=String(id||'');if(!id)return 0;try{if(!BD.bands||!BD.bands.length)BD.bands=[{id:'__t126',name:'t'}];const b=BD.bands[0];if(!SVB.l[b.id])SVB.l[b.id]=[];let row=(SVB.l[b.id]||[]).find(x=>x.id===CATHIDE_ID);if(!row){row={id:CATHIDE_ID,n:'ซ่อนคลัง',o:[],d:'{"v":1,"kind":"cathide"}'};SVB.l[b.id].push(row)}if(!row.o.includes(id))row.o.push(id)}catch(e){}try{libHideRefresh149()}catch(e){}return 1};window.__libHideClearTest=()=>{HIDE149.local=new Set();try{libHideSaveLocal149()}catch(e){}try{for(const b of(BD.bands||[])){const L=SVB.l[b.id]||[];for(const x of L){if(x.id===CATHIDE_ID)x.o=[]}}}catch(e){}HIDE149.band=new Set();try{libHideRefresh149()}catch(e){}};window.__libGone=libGoneFromPanel149;window.__libIsGone=libGone149;window.__libDropCache=libDropCache149;window.__askActs=askActs149;
+window.__libDel=libDel145;window.__libDelDo=libDelDo145;window.__libHide=libHideTeam149;window.__libHidden=libHidden149;window.__libDelAsk=libDelAskReason149;window.__libActReason=libActReason149;window.__libUnhide=libUnhide149;window.__libUnhideAll=libUnhideAll149;window.__libUnhideOpen=libUnhideOpen149;window.__libHiddenIds=libHiddenIds149;window.__libHideCounts=libHideCounts149;window.__libBase=libBase128;window.__libGhost=libGhostDup128;window.__libHas=(id)=>SONG.has(id);window.__libFile=(n)=>FILES.has(n);window.__libHideLocal=(id)=>{id=String(id||'');if(!id)return 0;HIDE149.local.add(id);tbStamp145(id);libHideSaveLocal149();try{libHideRefresh149()}catch(e){}return 1};window.__libHideBandTest=(id)=>{id=String(id||'');if(!id)return 0;try{if(!BD.bands||!BD.bands.length)BD.bands=[{id:'__t126',name:'t'}];const b=BD.bands[0];if(!SVB.l[b.id])SVB.l[b.id]=[];let row=(SVB.l[b.id]||[]).find(x=>x.id===CATHIDE_ID);if(!row){row={id:CATHIDE_ID,n:'ซ่อนคลัง',o:[],d:'{"v":1,"kind":"cathide"}'};SVB.l[b.id].push(row)}if(!row.o.includes(id))row.o.push(id)}catch(e){}try{libHideRefresh149()}catch(e){}return 1};window.__libHideClearTest=()=>{HIDE149.local=new Set();try{libHideSaveLocal149()}catch(e){}try{for(const b of(BD.bands||[])){const L=SVB.l[b.id]||[];for(const x of L){if(x.id===CATHIDE_ID)x.o=[]}}}catch(e){}HIDE149.band=new Set();try{libHideRefresh149()}catch(e){}};window.__libGone=libGoneFromPanel149;window.__libIsGone=libGone149;window.__libDropCache=libDropCache149;window.__askActs=askActs149;
 // v1.0.46: one-tap 🗑 on library rows (Studio left list + คลัง tab) — capture so Dual A/B intercept does not eat it
 if(!window.__libDel145Click){window.__libDel145Click=1;document.addEventListener('click',function(e){
   const b=e.target&&e.target.closest&&e.target.closest('[data-libdel145]');if(!b)return;
@@ -4762,7 +4812,7 @@ function toast107(s,why){const k='bcw:'+(s&&s.fn);if(toast107[k])return;toast107
 const NF107='⏳ ไฟล์ยังอยู่ในเครื่องของคนที่เพิ่ม — ยังเล่นไม่ได้';
 {const _bv=bcVirt;bcVirt=function(){let ch=0;try{for(const b of BD.bands||[])for(const x of BS.l[b.id]||[]){if(!x.fn||!x.ti)continue;const id='X:'+x.fn,e=SONG.get(id);if(e&&e._nf&&x.fc){delete e._nf;e.f='เพลงของวง';ch=1}}}catch(e){}
   const n=_bv.apply(this,arguments);
-  try{for(const b of BD.bands||[])for(const x of BS.l[b.id]||[]){if(x.fc||!x.fn||!x.ti)continue;const id='X:'+x.fn;if(SONG.has(id)||FILES.has(x.fn)||cat845(x.fn).length||slMatch(x.ti,x.ar,x.sd))continue;
+  try{for(const b of BD.bands||[])for(const x of BS.l[b.id]||[]){if(x.fc||!x.fn||!x.ti)continue;const id='X:'+x.fn;if(SONG.has(id)||FILES.has(x.fn)||cat845(x.fn).length||slVis145(x.ti,x.ar,x.sd))continue;
     SONG.set(id,{X:1,s:x.sd||'X',fn:x.fn,t:x.ti,a:x.ar||'',f:NF107,g:'',k:'',_pp:1,_nf:1,bc:{b:b.id,id:x.id,fc:0,fm:x.fm,v:0}});ch=1}}catch(e){}
   if(ch)setTimeout(()=>{try{render()}catch(e){}},0);return n}}
 const nf107=id=>{const s=SONG.get(id);return !!(s&&s._nf)};
