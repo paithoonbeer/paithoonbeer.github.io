@@ -1,6 +1,6 @@
 {
-  "build": 136,
-  "ver": "1.0.143",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b136-1.0.143/SetSod.apk",
-  "notes": "1.0.143: 📱 ป้ายนอมไม่เบียดชื่อเพลงบนเด็คในมือถือแล้ว — ชื่อยาวขึ้นบรรทัดเต็ม ป้ายนอมย้ายไปอยู่แถวศิลปิน"
+  "build": 137,
+  "ver": "1.0.144",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b137-1.0.144/SetSod.apk",
+  "notes": "1.0.144: ❓ คู่มือจัดลิสต์ในแอป — กด ❓ ที่หัวลิสต์วันนี้ เปิดวิธีใช้ตรงหัวข้อทำลิสต์"
 }
