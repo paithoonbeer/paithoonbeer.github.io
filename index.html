@@ -16,7 +16,7 @@ document.body.appendChild(d);function cp(t){var ok=function(){document.getElemen
 function fb(t){var i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy')}catch(e){}i.remove()}
 document.getElementById('lbcl').onclick=function(){cp(link)};var c=document.getElementById('lbcc');if(c)c.onclick=function(){cp(code)};if(auto){auto=false;setTimeout(function(){L.href=IT},400)}}
 if(document.body)show();else document.addEventListener('DOMContentLoaded',show);setInterval(show,1000)}catch(e){}})();</script><script>try{var q=(location.search.match(/[?&]theme=(\w+)/)||[])[1];if(q)localStorage.setItem("bp-theme",q);var t=localStorage.getItem("bp-theme")||"stage";if(t&&t!="studio")document.documentElement.classList.add("th-"+t)}catch(e){}</script>
-<meta name="bp-ver" content="1.0.152"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
+<meta name="bp-ver" content="1.0.153"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0b0b0f"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-512.png">
 <title>SetSod</title><meta name="apple-mobile-web-app-title" content="SetSod"><meta name="application-name" content="SetSod">
@@ -1194,6 +1194,10 @@ html.th-easy .bs60p,html.th-analog .bs60p{background:var(--bg2,#1b1c21)}
 .svtabs button{flex:0 0 auto;max-width:60%;min-height:36px;padding:4px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:transparent;color:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
 .svtabs button[aria-selected=true]{background:var(--acc,#ffa31a);border-color:var(--acc,#ffa31a);color:#140b00;font-weight:700}
 .sv60 .svsave{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:0 0 8px}.sv60 .svsave svg{width:18px;height:18px}.sv60 .svsave[disabled]{opacity:.5}
+.svcur{display:block;margin:2px 0 8px;font-weight:800;font-size:16px;line-height:1.25;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--acc,#ffa31a)}
+.svcur[hidden]{display:none!important}
+#dd-svcur{display:block;margin:0 8px 4px;font-weight:800;font-size:14px;line-height:1.2;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffc477}
+#dd-svcur[hidden]{display:none!important}
 .sv60 .svl .small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.svhint{padding:8px 2px;opacity:.75}
 </style><style id="stm62">/* v1.62: stems mixer in Stage theme */
 .th-stage .stm63{--am:var(--acc);background:var(--bg1);border-color:var(--ln);color:var(--tx);border-radius:12px}
