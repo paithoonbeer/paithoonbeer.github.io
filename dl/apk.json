@@ -1,6 +1,6 @@
 {
-  "build": 145,
-  "ver": "1.0.152",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b145-1.0.152/SetSod.apk",
-  "notes": "1.0.152: นอมสดดังทันทีที่นิ้วแตะ — ไม่รอคลิก ไม่รอ 60 ms · คอรัสที่กว้างจนลำโพงมือถือหักล้าง ถูกดึงมาไว้กลางในช่วงเสียงคำ (ไม่เร่งแหลม ไม่แต่งเฟสใหม่)"
+  "build": 146,
+  "ver": "1.0.153",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b146-1.0.153/SetSod.apk",
+  "notes": "1.0.153: ปุ่มเพิ่มลิสเพลง · ชื่อลิสต์ที่เลือกโชว์ที่หัวลิสต์ทั้งแท็บคืนนี้และหน้าไลฟ์"
 }
