@@ -1,6 +1,6 @@
 {
-  "build": 141,
-  "ver": "1.0.148",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b141-1.0.148/SetSod.apk",
-  "notes": "1.0.148: 📌 เซฟชื่อเพลงพร้อม BPM ในนอมสด — ใช้ซ้ำได้ทั้งหน้าเล่นและหน้า Data"
+  "build": 142,
+  "ver": "1.0.149",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b142-1.0.149/SetSod.apk",
+  "notes": "1.0.149: 🎹 ตรวจคีย์แม่นขึ้น (ไม่เอาช่องนอมมาวิเคราะห์) · 🎧 นอมผิดฝั่งมีปุ่มแก้ · คลังชื่อเพลงอ่านครบแล้ว ค้นได้ทุกหมวด"
 }
