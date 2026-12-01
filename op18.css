@@ -26,7 +26,7 @@ body.op18.live{overflow:hidden}
 #op-top .op-sync{display:none;align-items:center;gap:4px;color:var(--op-acc);font-size:12px;font-weight:700;background:var(--op-acc-dim);border:1px solid rgba(48,209,88,.28);padding:3px 8px;border-radius:999px;white-space:nowrap}
 #op-top .op-sync.on{display:inline-flex}
 #op-top .op-sync i{width:7px;height:7px;border-radius:50%;background:var(--op-acc);box-shadow:0 0 8px var(--op-acc);display:block}
-#op-av{position:relative;width:36px;height:36px;border-radius:50%;flex:none;background:linear-gradient(180deg,#3a3a48,#1e1e28);border:1px solid var(--op-line);display:grid;place-items:center;font-weight:800;font-size:14px;color:var(--op-tx);padding:0}
+#op-av{position:relative;width:36px;height:36px;border-radius:50%;flex:none;background:linear-gradient(180deg,#ffb347,#c8701e);border:0;display:grid;place-items:center;font-weight:800;font-size:15px;color:#1a0d00;padding:0;text-transform:uppercase}
 #op-av .op-dot{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;padding:0 4px;background:var(--op-red);color:#fff;border-radius:8px;font-size:10px;font-weight:800;display:none;place-items:center;border:2px solid var(--op-bg)}
 #op-av .op-dot.on{display:grid}
 
@@ -165,7 +165,7 @@ body.menu-open #op-menu{display:block}
 body.sheet-open #op-uhlib:not([hidden]){display:flex!important;align-items:center;justify-content:center;gap:8px;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:88;min-height:48px;border-radius:14px;background:#242432;border:1px solid var(--op-line);color:var(--op-tx);font-size:15px;font-weight:700}
 #op-uhlib .uhn{margin-left:4px;background:var(--op-red);color:#fff;font-size:11px;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center}
 #op-menu .who{padding:10px 12px 12px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--op-line);margin-bottom:6px}
-#op-menu .who .av{width:40px;height:40px;border-radius:50%;background:linear-gradient(180deg,#3a3a48,#1e1e28);border:1px solid var(--op-line);display:grid;place-items:center;font-weight:800}
+#op-menu .who .av{width:40px;height:40px;border-radius:50%;background:linear-gradient(180deg,#ffb347,#c8701e);border:0;color:#1a0d00;display:grid;place-items:center;font-weight:800;font-size:18px;text-transform:uppercase}
 #op-menu .who .nm{font-weight:800;font-size:15px}
 #op-menu .who .em{font-size:12px;color:var(--op-mut)}
 
@@ -215,7 +215,10 @@ body.op18:not(.live) .tabs.nt70{
   }
   body.op18:not(.live) #op-backlive{flex:0 0 40px;width:40px;height:40px;align-self:center}
 }
-body.op18:not(.live) #op-top,body.op18:not(.live) #op-dock,body.op18:not(.live) #op-menu,body.op18:not(.live) #op-menuback{display:none !important}
+body.op18:not(.live) #op-top,body.op18:not(.live) #op-dock{display:none !important}
+/* one account menu: hidden on Studio until the avatar opens it (same node as Home) */
+body.op18:not(.live):not(.menu-open) #op-menu,
+body.op18:not(.live):not(.menu-open) #op-menuback{display:none !important}
 
 /* hide old bottom player while in one-page live (controls are on the card) — still openable via Studio */
 body.op18.live #pl{display:none !important}

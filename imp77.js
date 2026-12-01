@@ -17,13 +17,9 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
   G.map(([k,t])=>`<h3 class="g66h st77h" data-g="${k}">${t}</h3><div class="st77g" data-g="${k}"></div>`).join('');}
  if(!m.contains(st))m.appendChild(st);
  const g=k=>st.querySelector(`.st77g[data-g="${k}"]`);
- // app: unhide (v1.0.58 — was buried under ระบบ) + update + version
- const sys=[...m.querySelectorAll(':scope>.sec')].find(e=>e.querySelector('#lgv'));
- if(!g('app').querySelector('[data-unhide149]')){
-  const uh=document.createElement('button');uh.type='button';uh.className='hw r68 r68c';uh.dataset.unhide149='st';
-  uh.innerHTML='<span class="ici">👁</span><span>กู้คืนเพลงที่ซ่อน<br><span class="small">เพลงตัวอย่างที่กด 🗑 ไว้ · กดเพื่อเอาคืน</span></span><span class="uhn nb" hidden>0</span>';
-  g('app').appendChild(uh);
- }
+ // v1.0.155: กู้คืนเพลงที่ซ่อน lives on the list ⋯ menu (and the library sheet), not here
+ const sys=[...m.querySelectorAll(':scope>.sec,.st77g .sec')].find(e=>e.querySelector('#lgv'));
+ try{st.querySelectorAll('[data-unhide149]').forEach(el=>el.remove())}catch(e){}
  try{if(typeof window.__syncUnhide==='function')window.__syncUnhide()}catch(e){}
  const up=document.querySelector('#main .upd77s');
  if(up&&!g('app').contains(up)){
@@ -41,21 +37,28 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
   b.onclick=function(){try{window.__acp&&__acp.open()}catch(e){}};
   g('acc').appendChild(b);
  }
- const mv=(el,k)=>{if(el&&el.parentNode&&!g(k).contains(el))g(k).appendChild(el)};
- mv($('langb'),'look');mv($('literow'),'look');mv($('mosec'),'look');
- mv(m.querySelector(':scope>.set65e'),'look');mv($('pcmrow'),'look');
- // help: feedback + chat + วิธีใช้
- if(!g('help').querySelector('[data-st77="fb"]')){
-  const fb=document.createElement('button');fb.type='button';fb.className='hw r68 r68c';fb.dataset.st77='fb';
-  fb.innerHTML='<span class="ici">💬</span><span>ส่งความเห็น<br><span class="small">บั๊ก · ไอเดีย · คะแนน</span></span>';
-  fb.onclick=function(){try{window.__op18&&__op18.openFeedback&&__op18.openFeedback()}catch(e){}};
-  g('help').appendChild(fb);
- }
- if(!g('help').querySelector('[data-st77="chat"]')){
-  const ch=document.createElement('button');ch.type='button';ch.className='hw r68 r68c';ch.dataset.st77='chat';
-  ch.innerHTML='<span class="ici">🤖</span><span>แชทกับน้องเซ็ต<br><span class="small">ถามวิธีใช้กับผู้ช่วย</span></span>';
-  ch.onclick=function(){try{if(typeof ch81Open==='function')ch81Open();else toast('เปิดแชทไม่ได้',2000)}catch(e){toast('เปิดแชทไม่ได้',2000)}};
-  g('help').appendChild(ch);
+ const place=(parent,el)=>{if(el&&parent)parent.appendChild(el)};
+ const mv=(el,k)=>{place(g(k),el)};
+ const look=g('look');
+ let mos=$('mosec');
+ if(!mos){mos=document.createElement('div');mos.id='mosec';mos.className='sec mosec';mos.innerHTML='<div class="lab">🔌 แยกช่องเสียงออก</div><div class="small">กำลังตรวจอุปกรณ์เสียง…</div>'}
+ const th=$('thsec'),lb=$('langb');
+ if(th&&lb&&th.parentNode===lb){th.classList.remove('thin');th.classList.add('sec')}
+ const order=[lb,$('thsec'),$('literow'),mos,document.querySelector('[data-set65]'),$('pcmrow')].filter(Boolean);
+ const cur=[...look.children];
+ const same=cur.length===order.length&&order.every((el,i)=>cur[i]===el);
+ if(!same)order.forEach(el=>look.appendChild(el));
+ // help: one entry that opens both ส่งความเห็น and แชทกับน้องเซ็ต
+ g('help').querySelectorAll(':scope>[data-st77="fb"],:scope>[data-st77="chat"]').forEach(el=>el.remove());
+ if(!g('help').querySelector('[data-st77="help"]')){
+  const hb=document.createElement('button');hb.type='button';hb.className='hw r68 r68c';hb.dataset.st77='help';
+  hb.innerHTML='<span class="ici">💬</span><span>ช่วยเหลือ<br><span class="small">ส่งความเห็น · แชทกับน้องเซ็ต</span></span>';
+  hb.onclick=function(){const box=g('help').querySelector('.st77help');if(box){box.hidden=!box.hidden;return}};
+  const box=document.createElement('div');box.className='st77help';box.hidden=true;
+  box.innerHTML='<button type="button" data-st77="fb">ส่งความเห็น<span class="small">บั๊ก · ไอเดีย · คะแนน</span></button><button type="button" data-st77="chat">แชทกับน้องเซ็ต<span class="small">ถามวิธีใช้กับผู้ช่วย</span></button>';
+  box.querySelector('[data-st77="fb"]').onclick=function(){try{window.__op18&&__op18.openFeedback&&__op18.openFeedback()}catch(e){}};
+  box.querySelector('[data-st77="chat"]').onclick=function(){try{if(typeof ch81Open==='function')ch81Open();else toast('เปิดแชทไม่ได้',2000)}catch(e){toast('เปิดแชทไม่ได้',2000)}};
+  g('help').appendChild(hb);g('help').appendChild(box);
  }
  mv([...m.querySelectorAll(':scope>.sec')].find(e=>e.querySelector('[data-help]')),'help');
  mv(m.querySelector(':scope>.pv75f'),'help');
@@ -113,9 +116,10 @@ const css=document.createElement('style');css.textContent=`
 #st77 .st77g>*:first-child{border-top:0!important}
 #st77 .st77g>.sec{padding:12px 14px!important}#st77 .st77g>.sec>h2{font-size:16px;margin:0 0 8px}
 #st77 .st77g button.hw,#st77 .st77row{min-height:50px;font-size:16px;text-align:left;justify-content:flex-start}
-#st77 [data-unhide149]{display:flex!important;align-items:center;gap:12px;padding:12px 14px!important}
-#st77 [data-unhide149] .uhn{margin-left:auto;background:#ff453a;color:#fff;font-size:12px;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:none;place-items:center}
-#st77 [data-unhide149] .uhn.on{display:grid}
+#st77 .st77help{display:flex;flex-direction:column;background:rgba(0,0,0,.18)}
+#st77 .st77help[hidden]{display:none!important}
+#st77 .st77help button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:48px;padding:10px 14px 10px 46px;text-align:left;background:transparent;border:0;border-top:1px solid rgba(255,255,255,.07);color:inherit;font:inherit}
+#st77 .st77help button .small{font-size:12px;opacity:.65}
 #st77 .st77row{display:flex;align-items:center;gap:12px;padding:12px 14px;width:100%;background:transparent;border:0;color:inherit}
 #st77 .st77row .chev{margin-left:auto;opacity:.5}#st77 .st77row .ico{width:22px;text-align:center;flex:none}
 #st77 .upd77s{display:flex;gap:8px;padding:12px 14px;margin:0;align-items:center;flex-wrap:wrap}#st77 .upd77s button{flex:1 1 160px;justify-content:center}

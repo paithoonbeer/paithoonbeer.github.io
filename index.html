@@ -16,7 +16,7 @@ document.body.appendChild(d);function cp(t){var ok=function(){document.getElemen
 function fb(t){var i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy')}catch(e){}i.remove()}
 document.getElementById('lbcl').onclick=function(){cp(link)};var c=document.getElementById('lbcc');if(c)c.onclick=function(){cp(code)};if(auto){auto=false;setTimeout(function(){L.href=IT},400)}}
 if(document.body)show();else document.addEventListener('DOMContentLoaded',show);setInterval(show,1000)}catch(e){}})();</script><script>try{var q=(location.search.match(/[?&]theme=(\w+)/)||[])[1];if(q)localStorage.setItem("bp-theme",q);var t=localStorage.getItem("bp-theme")||"stage";if(t&&t!="studio")document.documentElement.classList.add("th-"+t)}catch(e){}</script>
-<meta name="bp-ver" content="1.0.154"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
+<meta name="bp-ver" content="1.0.155"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0b0b0f"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-512.png">
 <title>SetSod</title><meta name="apple-mobile-web-app-title" content="SetSod"><meta name="application-name" content="SetSod">
@@ -845,15 +845,16 @@ body.live #livelist .lvc{font:500 clamp(15px,4.4vw,18px)/1.3 "JetBrains Mono",ui
 <link rel="stylesheet" href="op36.css">
 <style id="v149">
 /* v1.0.149 MUS-27: library/import actions on a second row like #setul .lictl; unfloat ♪ */
-#main>ul:not(#setul)>li{display:grid;grid-template-columns:60px minmax(0,1fr);grid-template-rows:auto auto;grid-auto-flow:row;grid-auto-columns:unset;column-gap:10px;row-gap:6px;align-items:center}
-#main>ul:not(#setul)>li>.pbtn{grid-row:1/3;grid-column:1;align-self:center}
-#main>ul:not(#setul)>li>.i{grid-row:1;grid-column:2;min-width:0;overflow:hidden;display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:8px;align-items:start}
+#main>ul:not(#setul)>li{display:grid;grid-template-columns:60px minmax(0,1fr) auto;grid-template-rows:auto;grid-auto-flow:row;grid-auto-columns:unset;column-gap:10px;row-gap:0;align-items:center}
+#main>ul:not(#setul)>li>.pbtn{grid-row:1;grid-column:1;align-self:center}
+#main>ul:not(#setul)>li>.i{grid-row:1;grid-column:2;min-width:0;overflow:hidden;display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:8px;align-items:center}
 #main>ul:not(#setul)>li>.i>.th65{float:none;margin:0;width:40px;height:40px;grid-column:1;grid-row:1/4}
 #main>ul:not(#setul)>li>.i>.t,#main>ul:not(#setul)>li>.i>.a,#main>ul:not(#setul)>li>.i>.m{grid-column:2;min-width:0}
-#main>ul:not(#setul)>li>.lictl{grid-row:2;grid-column:2;justify-self:end;display:flex;gap:6px;align-items:center}
-#main[data-v66="F"] ul:not(.fldl)>li{grid-template-columns:56px minmax(0,1fr)!important;grid-template-rows:auto auto}
+#main>ul:not(#setul)>li>.lictl{grid-row:1;grid-column:3;justify-self:end;align-self:center;display:flex!important;flex-direction:row!important;flex-wrap:nowrap;gap:6px;align-items:center}
+#main>ul:not(#setul)>li>.lictl>button,#main>ul:not(#setul)>li>.lictl>.add{width:40px;min-width:40px;height:40px;min-height:40px!important;padding:0!important;flex:0 0 auto}
+#main[data-v66="F"] ul:not(.fldl)>li{grid-template-columns:56px minmax(0,1fr) auto!important;grid-template-rows:auto}
 #main[data-v66="F"] ul:not(.fldl)>li>.i{grid-row:1;grid-column:2!important}
-#main[data-v66="F"] ul:not(.fldl)>li>.lictl{grid-row:2;grid-column:2;justify-self:end}
+#main[data-v66="F"] ul:not(.fldl)>li>.lictl{grid-row:1;grid-column:3;justify-self:end;align-self:center;flex-direction:row!important}
 #hd.q-all #seg,#hd.q-all .chipw{opacity:.42;transition:opacity .15s}
 #qallh{display:none;font-size:12px;color:#c9c9ce;margin:4px 0 2px;padding:0 4px;line-height:1.35}
 #hd.q-all #qallh{display:block}
@@ -861,6 +862,29 @@ body.live #livelist .lvc{font:500 clamp(15px,4.4vw,18px)/1.3 "JetBrains Mono",ui
 .ckfix{margin:6px 4px 8px;padding:8px 10px;border-radius:10px;background:#3a2a10;border:1px solid #c9a227;color:#ffe9b0;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;grid-column:1/-1}
 .ckfix[hidden]{display:none!important}
 .ckfix .hw{flex:0 0 auto}
+</style>
+<style id="v155">
+/* 1.0.155: tab labels must not overlap on a 320–412px phone; one-tap back to top */
+.tabs .tab{min-width:0;overflow:hidden;position:relative}
+.tabs .tab .tl16{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:430px){
+  .tabs,.tabs.nt70,body.op18:not(.live) .tabs,body.op18:not(.live) .tabs.nt70{gap:2px!important}
+  .tabs .tab{font-size:11px!important;padding:3px 1px!important;min-height:48px;letter-spacing:-.03em}
+  .tabs .tab .tl16{font-size:10px;line-height:1.15}
+  .tabs .tab .ti{font-size:18px}
+  .tabs .tab .ic16{width:18px;height:18px}
+}
+@media (max-width:360px){
+  .tabs .tab .tl16{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+}
+@media (orientation:landscape) and (max-height:500px){
+  header .tab .tl16{max-width:68px}
+}
+#bp-top{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(78px + env(safe-area-inset-bottom));z-index:96;width:46px;height:46px;min-width:46px;min-height:46px;border-radius:50%;display:none;align-items:center;justify-content:center;background:linear-gradient(180deg,#ffb347,#c8701e);color:#1a0d00;border:0;box-shadow:0 6px 16px rgba(0,0,0,.45);padding:0}
+#bp-top.on{display:flex}
+#bp-top svg{display:block;pointer-events:none}
+body.op18.live #bp-top{bottom:calc(18px + env(safe-area-inset-bottom))}
+body.sheet-open #bp-top{bottom:calc(78px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
