@@ -174,9 +174,11 @@ body.op36-big #op-dualui{--dk:clamp(290px,calc(var(--dd-vvh,100dvh) * .41),520px
 /* ---------- today list + insert search ---------- */
 #op-dualui .dd-listwrap{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--d6-card);border:1px solid var(--d6-line);border-radius:var(--d6-rad);overflow:hidden;position:relative;container:listwrap / inline-size}
 #op-dualui .dd-listhead{display:flex;align-items:center;gap:6px;padding:5px 6px 4px 12px;min-width:0;flex:none}
-#op-dualui .dd-listhead h2{margin:0;font-size:14px;font-weight:800;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* song count + total arranged duration (e.g. "12 เพลง · 48:20") — keep beside title, may shrink */
-#op-dualui .dd-listhead .n{color:var(--d6-mut);font-size:12px;font-weight:700;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:58%}
+#op-dualui .dd-listhead h2{margin:0;font-size:14px;font-weight:800;flex:0 0 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#op-dualui .dd-listhead .dd-svname{flex:1 1 48px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;font-size:13px;line-height:1.2;color:#ffc477}
+#op-dualui .dd-listhead .dd-svname[hidden]{display:none!important}
+/* song count + total arranged duration (e.g. "12 เพลง · 48:20") — stay fully visible; the name ellipsizes */
+#op-dualui .dd-listhead .n{color:var(--d6-mut);font-size:12px;font-weight:700;flex:0 0 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52%}
 #op-dualui .dd-st{flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--d6-or);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #op-dualui .dd-listacts{display:flex;gap:6px;flex:none;margin-left:auto}
 #op-dualui .dd-listhbtn{width:32px;height:32px;border-radius:10px;background:var(--d6-card2);border:1px solid var(--d6-line);display:grid;place-items:center;color:#d8d8e2}

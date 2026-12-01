@@ -613,6 +613,16 @@ body.dd-stack #op-dualui .dd-listhead{
   font:800 14px/1.2 Inter,"Noto Sans Thai",system-ui !important;
   color:#fff !important;
   white-space:nowrap !important;
+  flex:0 0 auto !important;
+}
+#op-dualui .dd-listhead .dd-svname{
+  flex:1 1 40px !important;
+  min-width:0 !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+  white-space:nowrap !important;
+  font:800 13px/1.2 Inter,"Noto Sans Thai",system-ui !important;
+  color:#ffc477 !important;
 }
 #op-dualui .dd-listhead .n{
   font:700 12px/1.2 Inter,"Noto Sans Thai",system-ui !important;
