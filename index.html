@@ -16,7 +16,7 @@ document.body.appendChild(d);function cp(t){var ok=function(){document.getElemen
 function fb(t){var i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy')}catch(e){}i.remove()}
 document.getElementById('lbcl').onclick=function(){cp(link)};var c=document.getElementById('lbcc');if(c)c.onclick=function(){cp(code)};if(auto){auto=false;setTimeout(function(){L.href=IT},400)}}
 if(document.body)show();else document.addEventListener('DOMContentLoaded',show);setInterval(show,1000)}catch(e){}})();</script><script>try{var q=(location.search.match(/[?&]theme=(\w+)/)||[])[1];if(q)localStorage.setItem("bp-theme",q);var t=localStorage.getItem("bp-theme")||"stage";if(t&&t!="studio")document.documentElement.classList.add("th-"+t)}catch(e){}</script>
-<meta name="bp-ver" content="1.0.156"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
+<meta name="bp-ver" content="1.0.157"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0b0b0f"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-512.png">
 <title>SetSod</title><meta name="apple-mobile-web-app-title" content="SetSod"><meta name="application-name" content="SetSod">
@@ -633,6 +633,16 @@ body #pl.open #plx>.grid .step .v{white-space:nowrap!important;overflow-wrap:nor
 @media (min-width:900px){.st63c{flex-basis:74px}.st63f,.st63f input{height:160px}}
 @media (orientation:landscape) and (max-height:500px){.st63f,.st63f input{height:90px}.st63c{flex-basis:60px}}
 @media (pointer:coarse){.st63dir{display:none}}
+.mx13{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;padding:8px;border-radius:12px;background:#1a1a1a;border:1px solid #2c2c2c}
+.mx13k{font-size:12px;font-weight:700;opacity:.7}
+.mx13ab{min-height:44px;padding:0 14px;border-radius:12px;font-weight:800;background:#2a2a2a;color:#eee;border:1px solid #444}
+.mx13ab.on{background:#ff9f0a;color:#1a0d00;border-color:#ff9f0a}
+.mx13 label{display:flex;align-items:center;gap:6px;min-height:44px;font-size:14px;font-weight:650}
+.mx13 input[type=range]{width:120px;accent-color:#ff9f0a}
+.mx13amt b{min-width:1.6em;font-variant-numeric:tabular-nums}
+.st63c{flex-basis:84px}
+.st63c select.mx13eq{width:100%;min-height:40px;margin-top:2px;padding:0 4px;border-radius:8px;border:1px solid #444;background:#111;color:#eee;font:600 12px/1.2 Inter,"Noto Sans Thai",system-ui}
+@media (min-width:900px){.mx13{flex-wrap:nowrap}.st63c{flex-basis:92px}}
 </style><style id="v66b">
 #main[data-v66="S"] #setul>li>.i{min-width:0}
 #main[data-v66="S"] #setul>li>.i .t,#main[data-v66="S"] #setul>li>.i .a{white-space:normal!important;overflow:hidden!important;text-overflow:ellipsis!important;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}

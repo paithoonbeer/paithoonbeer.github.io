@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="bp-data" content="1.0.61">
+<meta name="bp-data" content="1.0.62">
 <title>SetSod Data Studio</title>
 <link rel="icon" href="icon-192.png">
 <style>
@@ -78,7 +78,7 @@ select{-webkit-appearance:none;appearance:none;background:#0c0f14 url("data:imag
 .recipe .rguide[open]{display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex-basis:100%}
 .recipe .rguide summary{cursor:pointer;color:var(--tx)}
 .recipe .rguide input[type=number]{background:#0c0f14;border:1px solid var(--line);border-radius:6px;color:var(--tx);padding:2px 4px}
-.main{display:grid;grid-template-columns:160px 1fr;grid-template-rows:28px 1fr auto;min-height:0}
+.main{display:grid;grid-template-columns:160px 1fr;grid-template-rows:28px minmax(36px,1fr) minmax(0,min(62vh,440px));min-height:0;overflow:hidden}
 .corner{background:#0a0c0f;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ruler-wrap{overflow:hidden;background:#0a0c0f;border-bottom:1px solid var(--line);cursor:ew-resize}
 #ruler{display:block;height:28px}
@@ -118,7 +118,7 @@ select{-webkit-appearance:none;appearance:none;background:#0c0f14 url("data:imag
 .mblock{position:absolute;height:8px;border-radius:2px;opacity:.85}
 .playhead{position:absolute;top:0;left:0;width:24px;margin-left:-11px;height:100%;background:transparent;z-index:8;pointer-events:auto;cursor:ew-resize;touch-action:none}
 .playhead::before{content:'';position:absolute;left:11px;top:0;bottom:0;width:2px;background:var(--play);box-shadow:0 0 8px rgba(255,107,61,.5);pointer-events:none}
-.mixer-wrap{grid-column:1/-1;border-top:1px solid var(--line);background:#101419;display:flex;flex-direction:column;min-height:0}
+.mixer-wrap{grid-column:1/-1;border-top:1px solid var(--line);background:#101419;display:flex;flex-direction:column;min-height:0;max-height:min(58vh,440px);overflow:hidden}
 .mixer-fold{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:4px 10px;border:0;border-bottom:1px solid var(--line);background:#151a21;color:var(--mut);cursor:pointer;font:650 12px NotoThai,system-ui,sans-serif;text-align:left}
 .mixer-head{display:flex;align-items:stretch}.mixer-head .mixer-fold{flex:1;min-width:0}
 .maxcut{flex:none;display:inline-flex;align-items:center;gap:3px;padding:0 10px;border:0;border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:#151a21;color:var(--mut);cursor:pointer;font:650 12px NotoThai,system-ui,sans-serif}
@@ -135,10 +135,38 @@ select{-webkit-appearance:none;appearance:none;background:#0c0f14 url("data:imag
 .btn.setpri:disabled{opacity:.45;cursor:default}
 .mixer-fold:hover{color:var(--tx);background:#1a222c}
 .mixer-fold .chev{margin-left:auto;font-family:JetMono,monospace;color:var(--acc)}
-.mixer{display:flex;gap:10px;overflow-x:auto;padding:10px 8px 12px;max-height:min(48vh,380px);align-items:stretch}
+.mixer{display:flex;gap:10px;overflow:auto;padding:10px 8px 12px;min-height:0;flex:1 1 auto;align-items:stretch}
 .mixer-wrap.folded .mixer{display:none}
+.mx13{display:flex;flex-wrap:nowrap;align-items:center;gap:8px 10px;padding:8px 10px;border-bottom:1px solid var(--line);background:#12181f;font:600 13px NotoThai,system-ui,sans-serif;color:var(--tx);overflow-x:auto}
+.mx13 label.chk,.mx13 .mx13amt{white-space:nowrap;flex:0 0 auto}
+.mixer-wrap.folded .mx13{border-bottom:0}
+.mx13 .mx13k{color:var(--mut);font-size:12px}
+.mx13ab{min-height:44px;min-width:92px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:#1a222c;color:var(--tx);font:700 15px NotoThai,system-ui,sans-serif;cursor:pointer}
+.mx13ab.on{background:#e36a2a;color:#1a1008;border-color:#e36a2a}
+.mx13 label.chk{min-height:44px;font-size:14px;color:var(--tx)}
+.mx13 .mx13amt{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--mut);font-size:13px}
+.mx13 .mx13amt input{width:120px;min-height:36px;accent-color:#e36a2a}
+.mx13 .mx13amt b{color:var(--tx);min-width:1.6em;font:700 14px JetMono,monospace}
+.strip select.mx13eq{width:100%;min-height:40px;margin-top:2px;background:#0c0f14;color:var(--tx);border:1px solid var(--line);border-radius:6px;font:650 13px NotoThai,system-ui,sans-serif;padding:4px 2px}
 .mixer-wrap.folded .mixer-fold{border-bottom:0}
-.strip{flex:0 0 108px;background:#151a21;border:1px solid var(--line);border-radius:8px;padding:0 6px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:300px}
+.strip{flex:0 0 108px;background:#151a21;border:1px solid var(--line);border-radius:8px;padding:0 6px 8px;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:240px}
+@media (max-width:720px){
+  .mx13{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:6px 8px;overflow:visible}
+  .mx13 .mx13amt{grid-column:1 / -1}
+  .mx13 .mx13amt input{width:auto;flex:1;min-width:0}
+  .strip{min-height:0}
+  .strip .fader-wrap{height:72px;flex:0 0 72px}
+  .strip .fader{width:72px}
+}
+@media (max-height:560px){
+  body{height:auto;min-height:100vh;overflow:auto}
+  .shell{flex:none;height:auto;min-height:100vh;overflow:visible}
+  .main{overflow:visible;height:auto;grid-template-rows:28px 100px auto}
+  .mixer-wrap{max-height:none;overflow:visible}
+  .strip{min-height:0}
+  .strip .fader-wrap{height:72px;flex:0 0 72px}
+  .strip .fader{width:72px}
+}
 .strip.muted{opacity:.72;border-color:#5a3030}
 .strip.muted .fader{accent-color:#c45a5a}
 .strip.muted .fader-val{color:#e08888}
@@ -348,6 +376,12 @@ label.chk{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-s
     </div>
     <div class="mixer-wrap folded" id="mixerWrap">
       <div class="mixer-head"><button type="button" class="mixer-fold" id="btnMixerFold" aria-expanded="false" title="หุบ/กางมิกเซอร์">ระดับเสียง (ไฟล์ดาต้าได้ตามที่ได้ยิน) <span class="chev" id="mixerChev">▸</span></button><button type="button" class="maxcut deepclean" id="btnDeepClean" aria-pressed="false" title="🧹 สะอาด — กรอง noise/เศษเสียง AI (ฟู่/bleed) โดยไม่บังคับ ✂max · กดแยกจากตัดแรงสุดได้ · ปิดเลนที่ไม่เอาก่อน · แลกกับเสียงบางลงนิดหน่อย">🧹<b>สะอาด</b></button><button type="button" class="maxcut" id="btnMaxCut" aria-pressed="false" title="✂ ตัดแรงสุด — ทุกเลนที่ปิดตัดเสียงหลงเหลือเต็ม 24 dB · กดแยกจาก 🧹 ได้ · กดอีกครั้ง = กลับค่าเดิม · เลนที่เปิดอยู่ไม่โดน">✂<b>max</b></button></div>
+      <div class="mx13" id="mx13bar">
+        <span class="mx13k">เทียบ</span>
+        <button type="button" class="mx13ab on" data-ab aria-pressed="true">ปรับแล้ว</button>
+        <label class="chk"><input type="checkbox" data-duck checked> ดักเสียงร้อง</label>
+        <label class="mx13amt">ปริมาณ <input type="range" min="0" max="6" step="0.5" value="3" data-amt aria-label="ปริมาณดักเสียงร้อง"> <b data-amtv>3</b> dB</label>
+      </div>
       <div class="mixer" id="mixer"></div>
     </div>
   </div>
@@ -997,7 +1031,7 @@ async function makeDataNow(){
     if(out.length<2){toast('เรนเดอร์ไม่ครบ');return}
     const nCue=(studio.state.markers||[]).filter(m=>m.kind==='count'||m.kind==='section').length;
     // ci:0/cia:0 → นับอยู่ในไฟล์แล้ว (ก่อนเพลงหรือทับอินโทร) แอปอย่านับซ้ำ
-    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.61',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
+    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.62',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
       ciOver:r.ciMode==='over'?ci:0,rate:r.rate,cues:nCue,endT:endT!=null?Math.round(endT*1000)/1000:null};
     window.__lastExport={files:out,meta,report,endT,dual:dualFile};
     await sendStemsToSetsod(out,meta);

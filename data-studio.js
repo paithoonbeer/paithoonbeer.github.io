@@ -2,6 +2,7 @@
 import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs} from './data-nom.js?v=1.0.61';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.60';
+import {mxKindFrom,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.62';
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const COLS=['#e8a54b','#5b8def','#6fbf73','#d67bb8','#45c4d4','#c97b5a','#9b8af0','#d4c35a'];
 const uid=()=>'c'+Math.random().toString(36).slice(2,9);
@@ -22,7 +23,8 @@ export function createStudio(ui){
     ac:null,nodes:[],fx:[],rec:{stream:null,proc:null,chunks:[],start:0},
     undo:[],redo:[],dirty:false,clipBoard:null,
     // Data 1.0.30: section markers {id,t(song s),name,kind:'section'|'end',src:'manual'|'auto'} + per-song recipe
-    markers:[],recipe:null,nomOpt:null,keep:false
+    markers:[],recipe:null,nomOpt:null,keep:false,
+    mx13:{ab:1,duck:1,duckDb:DUCK.db}
   };
 
   function ac(){if(!state.ac)state.ac=new (window.AudioContext||window.webkitAudioContext)();return state.ac}
@@ -520,6 +522,7 @@ export function createStudio(ui){
       vol:t.vol!=null&&t.vol!==''?+t.vol:100,
       mute:!!t.mute,solo:!!t.solo,pan:+t.pan||0,
       eq:{lo:+(t.eq&&t.eq.lo)||0,mid:+(t.eq&&t.eq.mid)||0,hi:+(t.eq&&t.eq.hi)||0},
+      eq13:t.eq13||'',
       rev:+t.rev||0,
       cut:t.cut?{lo:+t.cut.lo||0,mid:+t.cut.mid||0,hi:+t.cut.hi||0}:null
     }));
@@ -534,6 +537,7 @@ export function createStudio(ui){
       t.mute=!!s.mute;t.solo=!!s.solo;
       if(s.pan!=null)t.pan=+s.pan||0;
       if(s.eq)t.eq={lo:+s.eq.lo||0,mid:+s.eq.mid||0,hi:+s.eq.hi||0};
+      if(s.eq13)t.eq13=s.eq13;
       if(s.rev!=null)t.rev=+s.rev||0;
       if(s.cut&&(s.cut.lo||s.cut.mid||s.cut.hi))t.cut={lo:+s.cut.lo||0,mid:+s.cut.mid||0,hi:+s.cut.hi||0};
     }
@@ -867,6 +871,43 @@ export function createStudio(ui){
           if(pull.hw>0&&rdy&&(hs=sampleJobAt(hj.job,t))){const w=pull.hw;mL=mL*(1-w)+hs[0]*w;mR=mR*(1-w)+hs[1]*w}
           if(!hOn&&pull.hw<=0)pull.hj=null;
         }
+        const mx=state.mx13||{ab:1,duck:1,duckDb:DUCK.db};
+        const abT=mx.ab?1:0;
+        if(pull.ab==null)pull.ab=abT;
+        const aStep=1/(0.02*ctxSr);
+        pull.ab+=abT>pull.ab?Math.min(aStep,abT-pull.ab):-Math.min(aStep,pull.ab-abT);
+        const wet=pull.ab*(hj?(1-(pull.hw||0)):1); // clean/keep overlay replaces this; export does the same
+        if(wet>1e-4){
+          let v=0;
+          for(let j=0;j<jobs.length;j++){
+            const cl=jobs[j];if(cl.role!=='sub'&&cl.role!=='add')continue;
+            if(mxKindFrom(cl.tr.stem,cl.tr.name)!=='vocal')continue;
+            const sm=sampleJobAt(cl,t);if(!sm)continue;
+            const g=cl._cur!=null?cl._cur:Math.max(0,(cl.tr.vol||0)/100);
+            v+=(sm[0]+sm[1])*0.5*g;
+          }
+          const aR=1-Math.exp(-1/(0.012*ctxSr));
+          pull.mxRms=(pull.mxRms||0)+(v*v-(pull.mxRms||0))*aR;
+          const ef=envFollowDt(pull.mxEnv||0,vocalOpen(Math.sqrt(pull.mxRms)),1/ctxSr);pull.mxEnv=ef;
+          const duck=(mx.duck&&mx.ab)?duckLin(mx.duckDb!=null?mx.duckDb:DUCK.db,ef):1;
+          for(let j=0;j<jobs.length;j++){
+            const cl=jobs[j];if(cl.role!=='sub'&&cl.role!=='add'||cl.guide)continue;
+            const kind=mxKindFrom(cl.tr.stem,cl.tr.name);if(kind==='click')continue;
+            const mode=mx.ab?mx13Resolve(cl.tr.eq13,kind):'off';
+            const dG=duckedKind(kind)?duck:1;
+            if(mode==='off'&&dG>0.999)continue;
+            const sm=sampleJobAt(cl,t);if(!sm)continue;
+            if(!cl._eqL){cl._eqL=new EqChain();cl._eqR=new EqChain()}
+            const pre=mxPreset(kind,mode);
+            cl._eqL.set(pre,ctxSr);cl._eqR.set(pre,ctxSr);
+            const eL=mode==='off'?sm[0]:cl._eqL.proc(sm[0]),eR=mode==='off'?sm[1]:cl._eqR.proc(sm[1]);
+            const w=wet,sc=cl.scale||1;
+            if(cl.role==='sub'){const g=cl._cur!=null?cl._cur:1;mL+=w*g*sc*(dG*eL-sm[0]);mR+=w*g*sc*(dG*eR-sm[1])}
+            else{const vol=Math.max(0,(cl.tr.vol||0)/100)*(cl.gain||1);const pan=clamp(cl.tr.pan||0,-1,1);
+              const pl=Math.cos((pan+1)*Math.PI/4),pr=Math.sin((pan+1)*Math.PI/4);
+              mL+=w*vol*pl*(dG*eL-sm[0]);mR+=w*vol*pr*(dG*eR-sm[1])}
+          }
+        }
         if(split){
           const music=(mL+mR)*0.707,guide=(gL+gR)*0.707; // nom alone on its side is already full-scale
           if(musicIsL){oL[i]=softLimit(music);oR[i]=softLimit(guide)}
@@ -903,6 +944,7 @@ export function createStudio(ui){
       if(!pull.alive)return;
       const F=W.played+Math.max(0,Math.round((a.currentTime-W.ct)*sr))+Math.round(0.03*sr);
       if(F>=pull.frame&&newFrom==null)return;
+      pull.mxEnv=0;pull.mxRms=0;for(const cl of jobs){try{cl._eqL&&cl._eqL.reset();cl._eqR&&cl._eqR.reset()}catch(e){}}
       node.port.postMessage({t:'cut',from:F});W.cuts++;
       if(newFrom!=null){pull.from=newFrom;pull.f0=F}
       pull.frame=Math.max(0,F);pump();
@@ -1634,11 +1676,24 @@ export function createStudio(ui){
       const el=document.createElement('div');el.className='strip';el.dataset.i=i;
       const labBg=tr.color||'#85909b';
       el.classList.toggle('muted',!!tr.mute);
+      const kind=mxKindFrom(tr.stem,tr.name),mode=mx13Resolve(tr.eq13,kind),showEq=tr.type==='audio'&&kind!=='click';
       el.innerHTML=`<div class="lab" style="background:${labBg}" title="${escAttr(tr.name)}">${tr.name}</div>
         <div class="fader-wrap"><input class="fader" type="range" min="0" max="200" value="${tr.vol}" data-vol="${i}" title="ระดับ ${escAttr(tr.name)} — ไฟล์ดาต้าได้ตามที่ได้ยิน"></div>
-        <span class="fader-val">${tr.vol}${tr.mute?' ·ปิด':''}</span>`;
+        <span class="fader-val">${tr.vol}${tr.mute?' ·ปิด':''}</span>
+        ${showEq?`<select class="mx13eq" data-eq13="${i}" aria-label="EQ ${escAttr(tr.name)}">${EQ_MODES.map(([v,l])=>`<option value="${v}"${mode===v?' selected':''}>${l}</option>`).join('')}</select>`:''}`;
       box.appendChild(el);
     });
+    syncMx13Bar();
+  }
+  function syncMx13Bar(){
+    const bar=$('mx13bar');if(!bar)return;
+    const mx=state.mx13||(state.mx13={ab:1,duck:1,duckDb:DUCK.db});
+    mx.duckDb=Math.max(0,Math.min(6,+mx.duckDb||0));
+    const b=bar.querySelector('[data-ab]');
+    if(b){b.textContent=mx.ab?'ปรับแล้ว':'ต้นฉบับ';b.classList.toggle('on',!!mx.ab);b.setAttribute('aria-pressed',mx.ab?'true':'false')}
+    const c=bar.querySelector('[data-duck]');if(c&&document.activeElement!==c)c.checked=!!mx.duck;
+    const r=bar.querySelector('[data-amt]');if(r&&document.activeElement!==r)r.value=String(mx.duckDb);
+    const n=bar.querySelector('[data-amtv]');if(n)n.textContent=String(mx.duckDb);
   }
 
   /* piano roll */
@@ -1864,6 +1919,28 @@ export function createStudio(ui){
         const b=e.target.parentElement&&e.target.parentElement.querySelector('[data-eqv="rv"]');
         if(b)b.textContent=String(e.target.value|0);
       }
+    };
+    const mxBar=$('mx13bar');
+    if(mxBar){
+      mxBar.addEventListener('click',e=>{
+        const b=e.target.closest('[data-ab]');if(!b)return;
+        state.mx13.ab=state.mx13.ab?0:1;state.dirty=true;syncMx13Bar();applyLiveMix();
+      });
+      mxBar.addEventListener('change',e=>{
+        if(e.target.dataset.duck==null)return;
+        state.mx13.duck=e.target.checked?1:0;state.dirty=true;applyLiveMix();
+      });
+      mxBar.addEventListener('input',e=>{
+        if(e.target.dataset.amt==null)return;
+        state.mx13.duckDb=+e.target.value;
+        const n=mxBar.querySelector('[data-amtv]');if(n)n.textContent=e.target.value;
+        state.dirty=true;applyLiveMix();
+      });
+    }
+    $('mixer').onchange=e=>{
+      if(e.target.dataset.eq13==null)return;
+      const tr=state.tracks[+e.target.dataset.eq13];if(!tr)return;
+      tr.eq13=e.target.value;state.dirty=true;applyLiveMix();
     };
     $('mixer').onclick=e=>{
       const m=e.target.closest('[data-m]');if(m){toggleLaneMute(+m.dataset.m);return}
@@ -2135,6 +2212,7 @@ export function createStudio(ui){
     stopPlay();state.tracks=[];state.buffers.clear();state.mixBuf=null;state.ghosts=[];state.title='Untitled';state.bpm=120;state.t0=0;state.offset=0;state.dirty=false;state.markers=[];
     state.undo.length=0;state.redo.length=0;state.sel={track:0,clip:null,notes:[]};state.playOnly=null;state._heard=null;
     state.maxCut=false;state.deepClean=false;state.keep=false;state.push=false;state.recipe=null;
+    state.mx13={ab:1,duck:1,duckDb:DUCK.db};
     try{Object.assign(UNMIX,UNMIX_DEFAULT)}catch(e){}
     [['กลอง',COLS[0],'drums'],['เบส',COLS[1],'bass'],['กีตาร์',COLS[5],'guitar'],['คีย์บอร์ด',COLS[7],'keys'],['ดนตรีอื่นๆ',COLS[2],'other'],['ร้อง',COLS[3],'vocals']]
       .forEach(([n,c,k])=>{const t=addAudioTrack(n,c);t.stem=k});
@@ -2143,6 +2221,11 @@ export function createStudio(ui){
     try{ui.onNewProject?.()}catch(e){}
   }
 
+  function restoreMx13(proj){
+    const m=proj&&proj.mx13;
+    if(m&&typeof m==='object')state.mx13={ab:m.ab?1:0,duck:m.duck?1:0,duckDb:Math.max(0,Math.min(6,m.duckDb!=null?+m.duckDb:DUCK.db))};
+    else state.mx13={ab:1,duck:1,duckDb:DUCK.db};
+  }
   /* persistence — buffers as wav in idb */
   function idb(){return new Promise((ok,no)=>{const r=indexedDB.open('setsod-data-studio',1);r.onupgradeneeded=()=>r.result.createObjectStore('projects');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
   async function saveProject(){
@@ -2153,7 +2236,7 @@ export function createStudio(ui){
     for(const [id,buf] of state.buffers){if(used.has(id))bufs[id]=bufToWavU8(buf,RAW)} // skip stale click buffers from every nom rebuild (was saved too → 95 MB for 30 s)
     if(state.mixBuf)bufs.__mix=bufToWavU8(state.mixBuf,RAW);
     const lanes=mixerRows(state.tracks);
-    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,master:state.masterVol!=null?state.masterVol:100,lanes,ghosts:ghostTracks(),tracks:state.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),bufs,savedAt:Date.now()};
+    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,mx13:{ab:state.mx13.ab?1:0,duck:state.mx13.duck?1:0,duckDb:state.mx13.duckDb},master:state.masterVol!=null?state.masterVol:100,lanes,ghosts:ghostTracks(),tracks:state.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),bufs,savedAt:Date.now()};
     const db=await idb();
     await new Promise((ok,no)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(proj,'current');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});
     state.dirty=false;ui.toast?.('บันทึกในเบราว์เซอร์แล้ว');
@@ -2209,7 +2292,7 @@ export function createStudio(ui){
         for(const [id,[o,l]] of Object.entries(proj.bufIndex||{}))proj.bufs[id]=new Uint8Array(ab,base+o,l)}
       else proj=JSON.parse(new TextDecoder().decode(new Uint8Array(ab)));
       if(!proj||typeof proj!=='object')throw new Error('ไฟล์ไม่ใช่โปรเจกต์ SetSod Data');
-      stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;
+      stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;
       const a=ac();
       for(const id of Object.keys(proj.bufs||{})){
         const raw=proj.bufs[id];
@@ -2391,6 +2474,66 @@ export function createStudio(ui){
       let t=at;let oo=o;if(t<0){oo+= -t;t=0}
       try{src.start(t,oo,Math.max(0.001,dd-(oo-o)))}catch(e){}
     }
+    const mx=state.mx13||{ab:0,duck:0,duckDb:DUCK.db};
+    let duckCurve=null;
+    function buildDuck(){
+      const n=Math.max(2,Math.ceil(length/sr*50)+1),curve=new Float32Array(n);
+      const vocals=[];
+      for(const tr of music){
+        if(mxKindFrom(tr.stem,tr.name)!=='vocal')continue;
+        for(const c of tr.clips){
+          const buf=state.buffers.get(c.buf);if(!buf)continue;
+          const g=heardGain(tr,c);if(!(g>1e-4))continue;
+          vocals.push({L:buf.getChannelData(0),R:buf.numberOfChannels>1?buf.getChannelData(1):buf.getChannelData(0),sr:buf.sampleRate,g,start:c.start||0,offset:c.offset||0,dur:c.dur||buf.duration});
+        }
+      }
+      let env=0;const db=mx.duckDb!=null?mx.duckDb:DUCK.db;
+      for(let i=0;i<n;i++){
+        const t0=i/50,t1=t0+0.02;let acc=0;
+        for(const v of vocals){
+          const a=Math.max(v.start,t0),b=Math.min(v.start+v.dur,t1);if(b<=a)continue;
+          const i0=Math.max(0,Math.floor((v.offset+a-v.start)*v.sr)),i1=Math.min(v.L.length,Math.floor((v.offset+b-v.start)*v.sr));
+          let s=0,c=0;for(let k=i0;k<i1;k+=16){const x=(v.L[k]+v.R[k])*0.5;s+=x*x;c++}
+          if(c)acc+=Math.sqrt(s/c)*v.g;
+        }
+        env=envFollowDt(env,vocalOpen(acc),1/50);
+        curve[i]=mx.duck?duckLin(db,env):1;
+      }
+      return curve;
+    }
+    function schedMx(buf,g,scale,at,offset,d,tr){
+      if(!buf||!mx.ab||!(g>1e-4)||!tr)return;
+      const kind=mxKindFrom(tr.stem,tr.name);
+      if(kind==='click')return;
+      const mode=mx13Resolve(tr.eq13,kind),ducked=duckedKind(kind)&&!!mx.duck;
+      if(mode==='off'&&!ducked)return;
+      const src=off.createBufferSource();src.buffer=buf;
+      const pre=mxPreset(kind,mode);
+      let wet=src;
+      if(pre){
+        const lo=off.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=pre.lf;lo.gain.value=pre.lo;
+        const mid=off.createBiquadFilter();mid.type='peaking';mid.frequency.value=pre.mf;mid.Q.value=pre.mq||.7;mid.gain.value=pre.mid;
+        const hi=off.createBiquadFilter();hi.type='highshelf';hi.frequency.value=pre.hf;hi.gain.value=pre.hi;
+        const mk=off.createGain();mk.gain.value=Math.pow(10,(pre.mk||0)/20);
+        src.connect(lo);lo.connect(mid);mid.connect(hi);hi.connect(mk);wet=mk;
+      }
+      const dg=off.createGain();
+      if(ducked){
+        const curve=duckCurve||(duckCurve=buildDuck());
+        const t0=Math.max(0,at),dur=Math.max(0.05,+d||buf.duration);
+        const i0=Math.max(0,Math.min(curve.length-1,Math.round(t0*50)));
+        const i1=Math.max(i0+2,Math.min(curve.length,Math.round((t0+dur)*50)+1));
+        const slice=curve.subarray(i0,i1);
+        try{dg.gain.setValueCurveAtTime(slice.length>=2?slice:new Float32Array([curve[i0],curve[i0]]),t0,dur)}catch(e){dg.gain.value=curve[i0]}
+      }else dg.gain.value=1;
+      wet.connect(dg);
+      const wG=off.createGain();wG.gain.value=g*scale;dg.connect(wG);wG.connect(merge);
+      const dG=off.createGain();dG.gain.value=-g*scale;src.connect(dG);dG.connect(merge);
+      const maxOff=Math.max(0,buf.duration-1e-4),o=clamp(offset||0,0,maxOff);
+      const dd=Math.min(d!=null?Math.max(0.001,d):buf.duration,Math.max(0.001,buf.duration-o));
+      let t=at,oo=o;if(t<0){oo+=-t;t=0}
+      try{src.start(t,oo,Math.max(0.001,dd-(oo-o)))}catch(e){}
+    }
     const heard=music.some(tr=>tr.clips.some(c=>heardGain(tr,c)>0));
     const clean=heard&&needsHeard()?await ensureHeard():null; // 1.0.35: clean mute (soft masks) — same bed as the preview
     if(clean){
@@ -2401,14 +2544,16 @@ export function createStudio(ui){
         sched(state.mixBuf,1,pad+mixStart,0,null);
         for(const tr of music)for(const c of tr.clips){
           const buf=state.buffers.get(c.buf);if(!buf)continue;
-          const d=heardGain(tr,c)-1;if(Math.abs(d)<1e-6)continue;
-          sched(buf,d*(c.mixScale!=null?+c.mixScale:1),pad+(c.start||0),c.offset||0,c.dur);
+          const d=heardGain(tr,c)-1;if(Math.abs(d)>=1e-6)sched(buf,d*(c.mixScale!=null?+c.mixScale:1),pad+(c.start||0),c.offset||0,c.dur);
+          schedMx(buf,heardGain(tr,c),c.mixScale!=null?+c.mixScale:1,pad+(c.start||0),c.offset||0,c.dur,tr);
         }
       }
     }else{
       for(const tr of music)for(const c of tr.clips){
         const g=heardGain(tr,c);if(!(g>0))continue;
-        sched(state.buffers.get(c.buf),g,pad+(c.start||0),c.offset||0,c.dur);
+        const buf=state.buffers.get(c.buf);
+        sched(buf,g,pad+(c.start||0),c.offset||0,c.dur);
+        schedMx(buf,g,1,pad+(c.start||0),c.offset||0,c.dur,tr);
       }
     }
     const out=await off.startRendering();
@@ -2966,7 +3111,7 @@ export function createStudio(ui){
         const db=await idb();
         const proj=await new Promise((ok,no)=>{const tx=db.transaction('projects','readonly');const g=tx.objectStore('projects').get('current');g.onsuccess=()=>ok(g.result);g.onerror=()=>no(g.error)});
         if(proj&&proj.tracks&&proj.bufs){
-          stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;
+          stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;
           const a=ac();
           for(const id of Object.keys(proj.bufs||{})){
             const raw=proj.bufs[id];const u8=raw instanceof Uint8Array?raw:new Uint8Array(raw);
