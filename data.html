@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="bp-data" content="1.0.58">
+<meta name="bp-data" content="1.0.59">
 <title>SetSod Data Studio</title>
 <link rel="icon" href="icon-192.png">
 <style>
@@ -31,6 +31,11 @@ button,input{font:inherit;color:inherit}
 body{display:flex;flex-direction:column;height:100vh}
 .top{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 10px;background:linear-gradient(180deg,#171c22,#10141a);border-bottom:1px solid var(--line);min-width:0;max-width:100%}
 .top .btn,.top label,.top select,.top .status{flex:0 0 auto}
+.mvol{flex:1 1 100%;display:flex;align-items:center;gap:8px;min-height:36px;padding:2px 0 1px}
+.mvol b{font-size:12px;font-weight:700;color:var(--acc);white-space:nowrap}
+.mvol input[type=range]{flex:1 1 140px;min-width:96px;height:28px;accent-color:var(--acc);margin:0;touch-action:manipulation}
+.mvol output{font:600 12px JetMono,ui-monospace,monospace;color:var(--tx);min-width:4.6ch;text-align:right}
+.mvol .btn{min-height:28px;padding:0 8px}
 .top .spacer{flex:1 1 40px;min-width:8px}
 .brand{font-size:16px;font-weight:700;letter-spacing:-.02em;flex:0 0 auto}
 .brand small{display:none} /* save horizontal room — version pill already shows Data */}
@@ -178,6 +183,9 @@ label.chk{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-s
 .menu{position:relative}.menu>summary{list-style:none}.menu>summary::-webkit-details-marker{display:none}
 .menu .pop{position:absolute;right:0;top:calc(100% + 4px);z-index:30;background:#151b22;border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:260px;box-shadow:0 10px 30px #000a}
 .menu .pop.wide{min-width:520px}
+@media (max-width:640px){
+  .menu .pop.wide{left:0;right:auto;min-width:0;width:min(520px,calc(100vw - 16px));max-height:72vh;overflow:auto}
+}
 .menu .pop b{font-size:11px;color:var(--acc);margin-top:4px}
 .menu .pop .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .menu .pop input[type=number]{width:56px;background:#0c0f14;border:1px solid var(--line);border-radius:6px;color:var(--tx);padding:2px 4px}
@@ -266,7 +274,12 @@ label.chk{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-s
           </select>
         </label>
         <select id="rSr" title="sample rate"><option value="0">SR ตามไฟล์</option><option value="44100">44.1k</option><option value="48000" selected>48k</option></select>
-        <label class="chk" title="ฝั่งเพลงดังขึ้นได้ถึง −11 LUFS แต่ไม่บีบลิมิตเกิน 3 dB (เพลงไดนามิกกว้างจะเบากว่า −11 นิดหน่อย แต่ไม่แตก) · นอมพีค −0.5 dBFS"><input type="checkbox" id="rLoud" checked> ดัง ≤ −11 LUFS</label>
+        <label class="chk" title="ฝั่งเพลง: บีบพีคก่อน แล้วดันความดังเฉลี่ยไปที่เป้า ลิมิตที่ −1 dBTP ไม่ให้หัวเสียงแตก · นอมยังพีค −0.5 dBFS"><input type="checkbox" id="rLoud" checked> ดัง</label>
+        <select id="rLufs" title="ความดังเฉลี่ยฝั่งเพลง">
+          <option value="-14">−14 LUFS</option>
+          <option value="-12" selected>−12 LUFS</option>
+          <option value="-10">−10 LUFS</option>
+        </select>
       </div>
       <p class="credits" id="outFmtHint">ส่งเข้า SetSod เป็นไฟล์โมโนแยก (เพลง + นอม) เสมอ · เลือกสเตอริโอ = มีไฟล์พร้อมใช้ L/R เพิ่มสำหรับหูฟัง</p>
       <div class="row rguide" id="rGuideBox">
@@ -289,6 +302,12 @@ label.chk{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-s
       <input type="checkbox" id="rCues" checked hidden>
     </div></details>
     <a class="btn icon" href="./" title="กลับแอป SetSod">🏠</a>
+    <div class="mvol" id="masterVolBar" title="ระดับเสียงรวมตอนฟังในหน้านี้ (0–200%) · ไม่เปลี่ยนไฟล์ที่ส่งเข้า SetSod">
+      <b>เสียงรวม (Master)</b>
+      <input id="masterVol" type="range" min="0" max="200" step="1" value="100" aria-label="เสียงรวม (Master)">
+      <output id="masterVolV" for="masterVol">100%</output>
+      <button type="button" class="btn sm" id="btnMasterReset" title="คืนเสียงรวมเป็น 100%">100%</button>
+    </div>
   </header>
 
   <div class="recipe" id="recipe">
@@ -299,7 +318,7 @@ label.chk{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-s
     <button type="button" class="btn pri" id="btnRefPreset" title="ตั้งทุกอย่างเหมือนไฟล์ตัวอย่าง: บี๊บทุก 2 จังหวะ · นับเข้าตอนต้นเพลง · 48k · −11 LUFS">📄 แบบไฟล์ตัวอย่าง</button>
     <span class="cnt"><button type="button" class="btn" id="btnCount" aria-pressed="false" title="เปิดแล้วคลิกบนไทม์ไลน์ตรงไหน = นับตรงนั้น (ตามนอมของเพลง) · คลิกที่ช่องนับ = ลบ · ลาก = ย้าย">🗣 นับ 1-2-3-4</button><select id="rCountN" title="แบบการนับ"><option value="8" title="one · two · one two three four">8 ครั้ง</option><option value="4" title="one two three four">4 ครั้ง</option></select><select id="rCountPace" title="จังหวะนับเทียบกับจังหวะนอม — ทุกจังหวะ / เร็ว / ช้า / ช้ามาก"><option value="1" selected>ทุกจังหวะ (ตามนอม)</option><option value="0.5">เร็ว (2×)</option><option value="2">ช้า (½)</option><option value="4">ช้ามาก (¼)</option></select></span>
     <label class="chk">นับเข้า <select id="rIntro"><option value="0">ไม่นับ</option><option value="over1" selected>ต้นเพลง 1 รอบ</option><option value="over2">ต้นเพลง 2 รอบ</option><option value="pre1">ก่อนเพลง 1 ห้อง</option><option value="pre2">ก่อนเพลง 2 ห้อง</option></select></label>
-    <div class="rlead" id="rLead" title="Data 1.0.58 — ⭐ เสียงเด่นของเพลงนี้ (จำแยกต่อเพลง)">
+    <div class="rlead" id="rLead" title="Data 1.0.59 — ⭐ เสียงเด่นของเพลงนี้ (จำแยกต่อเพลง)">
       <span title="⭐ เสียงเด่น: เลนที่เลือกดังขึ้น +3 dB · กดซ้ำ = ยกเลิก">⭐</span>
       <button type="button" class="btn lb" data-lead="vocals" title="⭐ ร้องเด่น">🎤</button>
       <button type="button" class="btn lb" data-lead="guitar" title="⭐ กีตาร์เด่น">🎸</button>
@@ -644,7 +663,7 @@ function guideKeysFromUI(){return [...$('rGuideBox').querySelectorAll('input[dat
 function recipeState(){return{mute:muteKeysFromUI(),nom:$('rNom').value,ci:+$('rCi').value,feel:$('rFeel').value||'normal',flourish:!!$('rFlourish').checked,
   rate:+$('rRate').value===2?2:1,accent:!!$('rAccent').checked,ciMode:$('rCiMode').value==='over'?'over':'pre',cues:true,endAuto:!!$('rEndAuto').checked,
   outFmt:$('rOutFmt')?.value==='mono'?'mono':'dual',countPace:(()=>{const p=+$('rCountPace')?.value;return (p===.5||p===0.5||p===2||p===4)?p:1})(),
-  lead:LP.lead,genre:LP.genre,cutSolo:LP.cutSolo,push:LP.push,pushPrev:LP.pushPrev,keep:LP.keep,keepPrev:LP.keepPrev,house:LP.house,sr:+$('rSr').value||0,loud:!!$('rLoud').checked,guide:{on:!!$('rGuide').checked,stems:guideKeysFromUI(),db:Math.max(-40,Math.min(-12,+$('rGuideDb').value||-28))}}}
+  lead:LP.lead,genre:LP.genre,cutSolo:LP.cutSolo,push:LP.push,pushPrev:LP.pushPrev,keep:LP.keep,keepPrev:LP.keepPrev,house:LP.house,sr:+$('rSr').value||0,loud:!!$('rLoud').checked,lufs:(()=>{const v=+$('rLufs')?.value;return (v===-14||v===-10||v===-12)?v:-12})(),guide:{on:!!$('rGuide').checked,stems:guideKeysFromUI(),db:Math.max(-40,Math.min(-12,+$('rGuideDb').value||-28))}}}
 function syncNomOpt(){const r=recipeState();studio.state.recipe=r;studio.state.nomOpt={style:r.feel==='ref'?'ref':'normal',rate:r.rate,accent:r.accent,ciMode:r.ciMode,ci:r.ci,cues:r.cues,
   countPace:r.countPace,endT:undefined};return r}
 function applyRecipeState(o){if(!o)return;LP.lead=o.lead||'';LP.genre=o.genre||'';LP.cutSolo=!!o.cutSolo;LP.push=!!o.push;LP.pushPrev=Array.isArray(o.pushPrev)?o.pushPrev:null;LP.keep=!!o.keep;LP.keepPrev=Array.isArray(o.keepPrev)?o.keepPrev:null;if('house' in o)LP.house=o.house!==false;studio.setPush(LP.push);paintLead();if(Array.isArray(o.mute))setMuteUI(o.mute);if(o.nom)$('rNom').value=o.nom;if(o.ci!=null)$('rCi').value=String(o.ci);if(o.feel)$('rFeel').value=o.feel;if('flourish' in o)$('rFlourish').checked=!!o.flourish;
@@ -652,6 +671,7 @@ function applyRecipeState(o){if(!o)return;LP.lead=o.lead||'';LP.genre=o.genre||'
   if(o.outFmt&&$('rOutFmt'))$('rOutFmt').value=o.outFmt==='mono'?'mono':'dual';
   if(o.countPace!=null&&$('rCountPace')){const p=+o.countPace;$('rCountPace').value=(p===.5||p===0.5||p===2||p===4)?String(p):'1'}
   if(o.sr!=null)$('rSr').value=String([44100,48000].includes(+o.sr)?+o.sr:0);if('loud' in o)$('rLoud').checked=!!o.loud;
+  if(o.lufs!=null&&$('rLufs')){const v=+o.lufs;$('rLufs').value=(v===-14||v===-10||v===-12)?String(v):'-12'}
   if(o.guide){$('rGuide').checked=!!o.guide.on;if(Array.isArray(o.guide.stems)){const g=new Set(o.guide.stems);$('rGuideBox').querySelectorAll('input[data-guide]').forEach(i=>i.checked=g.has(i.dataset.guide))}if(o.guide.db!=null)$('rGuideDb').value=String(Math.max(-40,Math.min(-12,+o.guide.db)));showGuideDb()}
   syncIntroUI();syncNomOpt();applyRecipeMutes();refreshGuides();updateOutFmtHint();updateChPill()}
 function syncIntroUI(){const ci=+$('rCi').value||0,mode=$('rCiMode').value;$('rIntro').value=ci?(mode==='pre'?'pre':'over')+Math.min(2,ci):'0'}
@@ -747,7 +767,7 @@ $('btnProfDel').onclick=()=>{
   const id=$('rProf').value;if(!id){toast('เลือกโปรไฟล์ก่อน');return}
   if(!confirm('ลบโปรไฟล์นี้?'))return;
   saveProfiles(loadProfiles().filter(p=>p.id!==id));fillProfSelect();toast('ลบแล้ว')};
-const SET_DRAFT_IDS=['rNom','rSr','rLoud','rGuide','rGuideDb','rFeel','rFlourish','rRate','rAccent','rEndAuto','rOutFmt','chkSnap','chkListenLR','nomVol'];
+const SET_DRAFT_IDS=['rNom','rSr','rLoud','rLufs','rGuide','rGuideDb','rFeel','rFlourish','rRate','rAccent','rEndAuto','rOutFmt','chkSnap','chkListenLR','nomVol'];
 SET_DRAFT_IDS.forEach(id=>{const el=$(id);if(el)el.addEventListener('change',()=>{markSetDirty();if(id==='rOutFmt'){updateOutFmtHint();updateChPill()}})});
 ['rGuideDb','nomVol'].forEach(id=>{const el=$(id);if(el)el.addEventListener('input',markSetDirty)});
 $('rGuideBox').addEventListener('change',markSetDirty);
@@ -777,7 +797,7 @@ $('btnGuidePrev').onclick=async()=>{
     const a=new (window.AudioContext||window.webkitAudioContext)(),n=Math.floor(len*sr),i0=Math.floor(at*sr);
     const out=a.createBuffer(2,n,sr),nomCh=r.nom==='L'?0:1,L=out.getChannelData(nomCh),M=out.getChannelData(1-nomCh);
     for(let i=0;i<n;i++){L[i]=Math.max(-1,Math.min(1,(gx[i0+i]||0)*gr));M[i]=Math.max(-1,Math.min(1,(mx[i0+i]||0)*mg))}
-    const src=a.createBufferSource();src.buffer=out;src.connect(a.destination);src.onended=()=>{if(_guidePrev===src){_guidePrev=null;b.textContent='▶ ฟังไกด์'}try{a.close()}catch(e){}};
+    const src=a.createBufferSource();src.buffer=out;try{studio.monitor(a,src)}catch(e){src.connect(a.destination)}src.onended=()=>{if(_guidePrev===src){_guidePrev=null;b.textContent='▶ ฟังไกด์'}try{a.close()}catch(e){}};
     window.__guidePrev={sr,at,len,gainDb:20*Math.log10(gr),db:r.guide.db,nomCh,rmsGuideDb:(()=>{let s2=0;for(let i=0;i<n;i++)s2+=L[i]*L[i];return 10*Math.log10(s2/Math.max(1,n)+1e-20)})()};
     src.start();_guidePrev=src;b.textContent='■ หยุด';
   }catch(e){toast('❌ '+(e.message||e));b.textContent='▶ ฟังไกด์'}finally{b.disabled=false}
@@ -834,13 +854,18 @@ function setBpmField(b){const el=$('bpm');if(el)el.value=fmtBpm(b)}
 function beatToast(g){const low=g.conf!=null&&g.conf<0.9;toast(`นอม ${fmtBpm(g.bpm)} BPM · จังหวะ 1 @ ${(g.t0||0).toFixed(2)}s`+(low?' · ⚠️ จับไม่ค่อยชัด — ฟังแล้วกด 👆 ตรงจังหวะ 1 หรือแก้ BPM':''))}
 document.addEventListener('click',e=>{document.querySelectorAll('details.menu[open]').forEach(d=>{if(!d.contains(e.target))d.open=false})});
 window.__applyProj=proj=>{
+  // 1.0.59: recipe (⭐/📢/🎼) rewrites every fader. Snapshot was taken at load, before that — put the saved mixer back after.
+  const mix=proj&&(proj._mix||proj.lanes);
   if(proj&&proj.recipe)applyRecipeState(proj.recipe);syncNomOpt();
   const ck=studio.state.tracks.find(t=>t.stem==='click');if(ck&&!(ck.vol>=5))ck.vol=studio.state.nomVol||140;
   if(hasMusic()&&studio.state.mixBuf&&!(proj&&proj.beatV>=132)){ // saved before 1.0.32 → its grid is unreliable
     try{const g=studio.relockBeat();setBpmField(g.bpm)}catch(e){}
   }
   $('chkMetro').checked=true;studio.state.metro=true;syncMetroBtn();
-  refreshGuides()};
+  refreshGuides();
+  if(mix&&mix.length){try{studio.applyMixer(mix);syncMutesFromTracks()}catch(e){}}
+  if(proj&&proj.master!=null&&isFinite(+proj.master)){try{studio.setMasterVol(+proj.master)}catch(e){}}
+};
 window.__recipeReady=true;
 if(window.__pendProj){window.__applyProj(window.__pendProj);window.__pendProj=null}
 syncNomOpt();
@@ -945,7 +970,7 @@ async function makeDataNow(){
       let dual;
       if(r.loud||r.guide.on){
         const gbuf=r.guide.on?await studio.renderStemsMono(r.guide.stems,sr,pad,total):null;
-        const res=studio.makeRefDualBlob(mono,guide.buf,nomSide,{loud:r.loud,house:!!r.house,houseGlue:!r.push,lufs:r.house?-12:-11,tpDb:-1,clickPeakDb:-0.5,guideBuf:gbuf,guideDb:r.guide.db});
+        const res=studio.makeRefDualBlob(mono,guide.buf,nomSide,{loud:r.loud,house:!!r.house,houseGlue:!r.push,lufs:(r.lufs===-14||r.lufs===-10||r.lufs===-12)?r.lufs:-12,tpDb:-1,clickPeakDb:-0.5,guideBuf:gbuf,guideDb:r.guide.db});
         dual=res.blob;report=res.report;
       }else{if(r.house){try{const hy=studio.houseSound(Float32Array.from(mono.getChannelData(0)),mono.sampleRate,{glue:!r.push,clamp:!r.push}).y;mono.getChannelData(0).set(hy)}catch(e){console.warn('house',e)}}dual=studio.makeDualMonoBlob(mono,guide.buf,nomSide,{targetPeak:0.97,maxGain:1.6})}
       if(wantDual)dualFile=new File([dual],`${title} (พร้อมใช้ ${sideLab}).wav`,{type:'audio/wav'});
@@ -957,7 +982,7 @@ async function makeDataNow(){
     if(out.length<2){toast('เรนเดอร์ไม่ครบ');return}
     const nCue=(studio.state.markers||[]).filter(m=>m.kind==='count'||m.kind==='section').length;
     // ci:0/cia:0 → นับอยู่ในไฟล์แล้ว (ก่อนเพลงหรือทับอินโทร) แอปอย่านับซ้ำ
-    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.58',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
+    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.59',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
       ciOver:r.ciMode==='over'?ci:0,rate:r.rate,cues:nCue,endT:endT!=null?Math.round(endT*1000)/1000:null};
     window.__lastExport={files:out,meta,report,endT,dual:dualFile};
     await sendStemsToSetsod(out,meta);

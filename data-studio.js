@@ -1,5 +1,5 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterNom,houseSound,wav16,autoEnd,peakAbs} from './data-nom.js?v=1.0.55';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs} from './data-nom.js?v=1.0.59';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.57';
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -436,6 +436,121 @@ export function createStudio(ui){
     return {input:g,dry,conv,lo,mid,hi,wet,nodes};
   }
 
+  /* 1.0.59: monitor bus — sum → pre-fader meter → master gain (0–200%) → limiter → soft clip → speakers.
+     Pre-fader meter so the silence watchdog still sees the mix when the listener turns Master down.
+     Export / ทำดาต้า does not pass through this bus (heardGain is unchanged). */
+  const MASTER_MAX=200;
+  const MASTER_LIM={threshold:-1,knee:0,ratio:20,attack:0.003,release:0.15};
+  let _clipCurve=null;
+  function masterLin(v){
+    v=v!=null?v:(state.masterVol!=null?state.masterVol:100);
+    return clamp(+v||0,0,MASTER_MAX)/100;
+  }
+  function clipCurve(){
+    if(_clipCurve)return _clipCurve;
+    const n=2048,c=new Float32Array(n);
+    for(let i=0;i<n;i++){
+      const x=i/(n-1)*2-1,a=Math.abs(x);
+      const KNEE=0.85,CEIL=0.96;
+      c[i]=a<=KNEE?x:(x<0?-1:1)*(KNEE+(CEIL-KNEE)*Math.tanh((a-KNEE)/(1-KNEE)));
+    }
+    return _clipCurve=c;
+  }
+  function makeLimiter(ctx){
+    const lim=ctx.createDynamicsCompressor();
+    lim.threshold.value=MASTER_LIM.threshold;lim.knee.value=MASTER_LIM.knee;lim.ratio.value=MASTER_LIM.ratio;
+    lim.attack.value=MASTER_LIM.attack;lim.release.value=MASTER_LIM.release;
+    return lim;
+  }
+  function makeShaper(ctx){const s=ctx.createWaveShaper();s.curve=clipCurve();s.oversample='2x';return s}
+  function ensureOutBus(){
+    const a=ac();
+    if(state._bus&&state._masterGain)return state._bus;
+    const sum=a.createGain();sum.gain.value=1;
+    const meter=a.createAnalyser();meter.fftSize=2048;meter.smoothingTimeConstant=0.2;
+    const mg=a.createGain();mg.gain.value=masterLin();
+    const lim=makeLimiter(a),sh=makeShaper(a),post=a.createGain();post.gain.value=1;
+    sum.connect(meter);meter.connect(mg);mg.connect(lim);lim.connect(sh);sh.connect(post);post.connect(a.destination);
+    state._bus=sum;state._masterGain=mg;state._limiter=lim;state._clip=sh;state._master=post;
+    state._meter=meter;state._meterTd=new Uint8Array(meter.fftSize);
+    return sum;
+  }
+  /** Route a node in ANY AudioContext through the same monitor law (guide preview uses its own context). */
+  function monitor(ctx,src){
+    const g=ctx.createGain();g.gain.value=masterLin();
+    const lim=makeLimiter(ctx),sh=makeShaper(ctx);
+    src.connect(g);g.connect(lim);lim.connect(sh);sh.connect(ctx.destination);
+    return g;
+  }
+  function paintMasterVol(){
+    const v=state.masterVol!=null?state.masterVol:100;
+    const el=$('masterVol'),out=$('masterVolV');
+    if(el&&document.activeElement!==el)el.value=String(v);
+    if(out)out.textContent=v+'%';
+  }
+  function setMasterVol(v){
+    v=Math.round(clamp(+v||0,0,MASTER_MAX));
+    state.masterVol=v;
+    const g=state._masterGain;
+    if(g){
+      try{
+        const t=ac().currentTime,lin=v/100;
+        g.gain.cancelScheduledValues(t);
+        if(lin<=0)g.gain.setValueAtTime(0,t);
+        else g.gain.setTargetAtTime(lin,t,0.015);
+      }catch(e){try{g.gain.value=v/100}catch(_){}}
+    }
+    try{localStorage.setItem('ssd-master',String(v))}catch(e){}
+    paintMasterVol();
+    return v;
+  }
+  function loadMasterVol(){
+    let v=100;
+    try{
+      const raw=localStorage.getItem('ssd-master');
+      if(raw!=null&&raw!==''){const n=+raw;if(isFinite(n))v=n}
+    }catch(e){}
+    state.masterVol=Math.round(clamp(v,0,MASTER_MAX));
+    paintMasterVol();
+  }
+  /** Plain copy of per-track mixer state. Taken before the recipe rewrites faders on load. */
+  function mixerRows(tracks){
+    return (tracks||[]).map(t=>({
+      id:t.id,stem:t.stem||'',fineOf:t.fineOf||'',type:t.type||'audio',
+      vol:t.vol!=null&&t.vol!==''?+t.vol:100,
+      mute:!!t.mute,solo:!!t.solo,pan:+t.pan||0,
+      eq:{lo:+(t.eq&&t.eq.lo)||0,mid:+(t.eq&&t.eq.mid)||0,hi:+(t.eq&&t.eq.hi)||0},
+      rev:+t.rev||0,
+      cut:t.cut?{lo:+t.cut.lo||0,mid:+t.cut.mid||0,hi:+t.cut.hi||0}:null
+    }));
+  }
+  function applyMixerRows(rows){
+    if(!rows||!rows.length)return;
+    for(const s of rows){
+      let t=state.tracks.find(x=>x.id&&s.id&&x.id===s.id);
+      if(!t)t=state.tracks.find(x=>(x.stem||'')===(s.stem||'')&&(x.fineOf||'')===(s.fineOf||'')&&(x.type||'audio')===(s.type||'audio'));
+      if(!t)continue;
+      if(s.vol!=null)t.vol=+s.vol;
+      t.mute=!!s.mute;t.solo=!!s.solo;
+      if(s.pan!=null)t.pan=+s.pan||0;
+      if(s.eq)t.eq={lo:+s.eq.lo||0,mid:+s.eq.mid||0,hi:+s.eq.hi||0};
+      if(s.rev!=null)t.rev=+s.rev||0;
+      if(s.cut&&(s.cut.lo||s.cut.mid||s.cut.hi))t.cut={lo:+s.cut.lo||0,mid:+s.cut.mid||0,hi:+s.cut.hi||0};
+    }
+    const ck=rows.find(s=>s.stem==='click'&&!s.fineOf);
+    if(ck&&ck.vol!=null){
+      state.nomVol=+ck.vol;
+      try{localStorage.setItem('ssd-nomvol',String(ck.vol))}catch(e){}
+      const nv=$('nomVol');if(nv)nv.value=String(Math.round(+ck.vol));
+      const live=state.tracks.find(t=>t.stem==='click');
+      if(live){live.vol=+ck.vol;live.mute=!!ck.mute}
+      state.metro=!ck.mute;
+      const metro=$('chkMetro');
+      if(metro){metro.checked=!ck.mute;try{metro.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}}
+    }
+    applyLiveMix();renderTracks();renderMixer();
+  }
+
   function stopPlay(){
     cancelAnimationFrame(state._raf);
     if(state._watch){clearInterval(state._watch);state._watch=null}
@@ -444,10 +559,10 @@ export function createStudio(ui){
     if(state._pull){state._pull.alive=false;state._pull=null}
     for(const n of state.nodes){try{n.onended=null;n.onaudioprocess=null;n.stop?.()}catch(e){}try{n.disconnect?.()}catch(e){}}
     for(const x of state.fx){try{x.nodes.forEach(n=>n.disconnect())}catch(e){}}
-    try{state._meter?.disconnect()}catch(e){}
+    // 1.0.59: leave the master bus connected (gain + limiter). Only the voices stop.
     state.nodes=[];state.fx=[];state.live=null;state.playing=false;state.playOnly=null;
     state._midi=null;state._metroJob=null;state._sched=null;
-    state._meter=null;state._meterTd=null;state._silentMs=0;state._master=null;
+    state._silentMs=0;
     ui.onTransport?.(state);
     // Recipe/BPM changes while playing were deferred — apply now
     if(state._guidesDirty){
@@ -946,11 +1061,7 @@ export function createStudio(ui){
     state._silentMs=0;
     state._lastReseed=state.offset;
     state._reseedGuard=a.currentTime+1.2;
-    const master=a.createGain();master.gain.value=1;
-    state._master=master;
-    const meter=a.createAnalyser();meter.fftSize=2048;meter.smoothingTimeConstant=0.2;
-    master.connect(meter);meter.connect(a.destination);
-    state._meter=meter;state._meterTd=new Uint8Array(meter.fftSize);
+    const master=ensureOutBus();
 
     if(state.metro){
       const ck=state.tracks.find(t=>t.stem==='click');
@@ -1014,7 +1125,7 @@ export function createStudio(ui){
       osc.frequency.value=(b%4===0)?1200:800;
       const startAt=Math.max(at,a.currentTime+0.005);
       g.gain.setValueAtTime(0,startAt);g.gain.linearRampToValueAtTime(vol,startAt+0.005);g.gain.exponentialRampToValueAtTime(0.001,startAt+0.08);
-      osc.connect(g);g.connect(a.destination);osc.start(startAt);osc.stop(startAt+0.1);state.nodes.push(osc);
+      osc.connect(g);g.connect(ensureOutBus());osc.start(startAt);osc.stop(startAt+0.1);state.nodes.push(osc);
       state._metroJob.nextBeat++;
     }
   }
@@ -1583,6 +1694,11 @@ export function createStudio(ui){
   /* events wiring */
   function bind(){
     document.addEventListener('pointerdown',e=>{if(state._eqOpen!=null&&!e.target.closest('#eqPop,[data-eqo]')){state._eqOpen=null;document.getElementById('eqPop')?.remove()}});
+    loadMasterVol();
+    const mEl=$('masterVol');
+    if(mEl)mEl.addEventListener('input',()=>setMasterVol(mEl.value));
+    const mRst=$('btnMasterReset');
+    if(mRst)mRst.addEventListener('click',()=>setMasterVol(100));
     $('btnPlay').onclick=()=>{
       if(state.playing){
         stopPlay();renderPlayhead(state.offset);return
@@ -1723,9 +1839,16 @@ export function createStudio(ui){
     $('mixer').oninput=e=>{
       const i=+e.target.dataset.i;
       if(e.target.dataset.vol!=null){
-        const ti=+e.target.dataset.vol;state.tracks[ti].vol=+e.target.value;applyLiveMix();
+        const ti=+e.target.dataset.vol,tr=state.tracks[ti];if(!tr)return;
+        const v=+e.target.value;
+        if(tr.stem==='click'){
+          tr.vol=v;state.nomVol=v;state.dirty=true;applyLiveMix();
+          try{localStorage.setItem('ssd-nomvol',String(v))}catch(e){}
+          const nv=$('nomVol');if(nv)nv.value=String(v);
+        }else{tr.vol=v;state.dirty=true;applyLiveMix()}
+        ui.onProject?.(state);
         const strip=e.target.closest('.strip');const lab=strip&&strip.querySelector('.fader-val');
-        if(lab)lab.textContent=String(e.target.value|0);
+        if(lab)lab.textContent=String(v|0);
       }
       if(e.target.dataset.eq){
         const k=e.target.dataset.eq;state.tracks[i].eq[k]=+e.target.value;
@@ -1947,7 +2070,7 @@ export function createStudio(ui){
   function previewNote(n){
     const a=ac();if(a.state==='suspended')a.resume();
     const tr=state.tracks[state.sel.track];
-    const g=a.createGain();g.gain.value=1;g.connect(a.destination);
+    const g=a.createGain();g.gain.value=1;g.connect(ensureOutBus());
     const nodesBefore=state.nodes.length;
     voiceNote(g,n,0.28,a.currentTime+0.01,(tr&&tr.inst)||'keys',0.9);
     // preview voices auto-stop; drop refs after a beat
@@ -2025,7 +2148,8 @@ export function createStudio(ui){
     const RAW={targetPeak:1e9,maxGain:1}; // 1.0.35: store TRUE levels (peak-normalising every stem on save broke mix − stem after reload)
     for(const [id,buf] of state.buffers){if(used.has(id))bufs[id]=bufToWavU8(buf,RAW)} // skip stale click buffers from every nom rebuild (was saved too → 95 MB for 30 s)
     if(state.mixBuf)bufs.__mix=bufToWavU8(state.mixBuf,RAW);
-    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,ghosts:ghostTracks(),tracks:state.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),bufs,savedAt:Date.now()};
+    const lanes=mixerRows(state.tracks);
+    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,master:state.masterVol!=null?state.masterVol:100,lanes,ghosts:ghostTracks(),tracks:state.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),bufs,savedAt:Date.now()};
     const db=await idb();
     await new Promise((ok,no)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(proj,'current');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});
     state.dirty=false;ui.toast?.('บันทึกในเบราว์เซอร์แล้ว');
@@ -2092,7 +2216,9 @@ export function createStudio(ui){
       adoptMix();if(proj.lvl!==1)for(const t of state.tracks)for(const c of t.clips||[])c.mixScale=null; // saved ≤1.0.34: stems were peak-normalised on save
           ensureMixScales();
       for(const tr of state.tracks)for(const c of tr.clips){const b=state.buffers.get(c.buf);if(b)c.peaks=peaksOf(b)}
-      state.dirty=false;renderAll();ui.onProjectLoaded?.(proj);ui.toast?.('โหลดโปรเจกต์แล้ว');
+      state.dirty=false;renderAll();
+      proj._mix=mixerRows(state.tracks); // before recipe apply rewrites faders
+      ui.onProjectLoaded?.(proj);ui.toast?.('โหลดโปรเจกต์แล้ว');
     }catch(e){ui.toast?.('เปิดโปรเจกต์ไม่ได้: '+(e.message||e))}
   }
   // Project/export sample rate: keep source SR (usually 44.1/48k) — never silently drop to a fixed 44.1
@@ -2170,7 +2296,17 @@ export function createStudio(ui){
       }
     }
     const rendered=await off.startRendering();
-    const wav=await bufToWavArray(rendered,{targetPeak:0.89,maxGain:2});
+    // 1.0.59: same loudness chain as ทำดาต้า (compress → target LUFS → limit −1 dBTP), not a peak-only +6 dB
+    try{
+      const ch=[];for(let c=0;c<rendered.numberOfChannels;c++)ch.push(Float32Array.from(rendered.getChannelData(c)));
+      const loudEl=document.getElementById('rLoud'), lufsEl=document.getElementById('rLufs');
+      const pick=v=>(v===-14||v===-10||v===-12)?v:null;
+      let tgt=pick(lufsEl?+lufsEl.value:+(state.recipe&&state.recipe.lufs));
+      if(tgt==null)tgt=-12;
+      if((loudEl&&!loudEl.checked)||(!loudEl&&state.recipe&&state.recipe.loud===false))tgt=null;
+      if(tgt!=null){const m=masterLinked(ch,sr,tgt,-1);for(let c=0;c<m.y.length;c++)rendered.getChannelData(c).set(m.y[c])}
+    }catch(e){console.warn('mixdown master',e)}
+    const wav=await bufToWavArray(rendered,{targetPeak:0.891,maxGain:1});
     const blob=new Blob([new Uint8Array(wav)],{type:'audio/wav'});
     const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=(state.title||'mix')+'-mixdown.wav';a.click();
     setTimeout(()=>URL.revokeObjectURL(url),4000);
@@ -2455,7 +2591,7 @@ export function createStudio(ui){
     // 1.0.55 🏠 house sound on the music side only (nom/click untouched); target −12 LUFS, never above the −11 cap, TP ≤ −1 dBTP
     let hs=null,musicIn=music;
     if(opt.house){hs=houseSound(new Float32Array(music),sr,{glue:opt.houseGlue!==false,clamp:opt.houseGlue!==false});musicIn=hs.y}
-    const mm=opt.loud!==false?masterMusic(musicIn,sr,opt.lufs!=null?opt.lufs:(opt.house?-12:-11),opt.tpDb!=null?opt.tpDb:-1):{y:musicIn,grDb:0,lufs:null};
+    const mm=opt.loud!==false?masterMusic(musicIn,sr,(opt.lufs===-14||opt.lufs===-10||opt.lufs===-12)?opt.lufs:-12,opt.tpDb!=null?opt.tpDb:-1):{y:musicIn,grDb:0,lufs:null};
     const nm=masterNom(nom,sr,opt.clickPeakDb!=null?opt.clickPeakDb:-0.5,guide,opt.guideDb!=null?opt.guideDb:-28);
     const chans=side==='L'?[nm,mm.y]:[mm.y,nm];
     const blob=new Blob([wav16(chans,sr)],{type:'audio/wav'});
@@ -2745,7 +2881,8 @@ export function createStudio(ui){
     const sr=nativeSr();
     const spb=60/bpm,ciSec=ci*4*spb*pace;
 
-    // Drop previous guide tracks
+    // Drop previous guide tracks (keep the count-in fader if the user moved it)
+    const prevCiVol=(()=>{const t=state.tracks.find(x=>x.stem==='countin');return t&&t.vol!=null?+t.vol:110})();
     state.tracks=state.tracks.filter(t=>t.stem!=='click'&&t.stem!=='countin');
 
     // Music stems after count-in; keep clip.dur = buffer.duration (never shrink)
@@ -2769,7 +2906,7 @@ export function createStudio(ui){
       const cib=makeCountInBuf(ci,bpm,sr,pace);
       if(cib){
         const id=putBuf(cib);
-        const t=addAudioTrack('นับเข้า', '#ffd60a');t.stem='countin';t.vol=110;t.mute=false;
+        const t=addAudioTrack('นับเข้า', '#ffd60a');t.stem='countin';t.vol=prevCiVol;t.mute=false;
         t.clips.push({id:uid(),buf:id,start:0,offset:0,dur:cib.duration,gain:1,peaks:peaksOf(cib),name:'countin'});
       }
     }
@@ -2796,7 +2933,10 @@ export function createStudio(ui){
   // public API
   const api={
     state,newProject,loadStemChannels,importAudioToTrack,startPlay,stopPlay,seek,saveProject,mixdown,
-    playTrack,applyLiveMix,addAudioTrack,addMidiTrack,deleteTrack,setTrackWaveZoom,setNomVol,renderAll,toggleRecord,getDur:dur,fmt,
+    playTrack,applyLiveMix,addAudioTrack,addMidiTrack,deleteTrack,setTrackWaveZoom,setNomVol,setMasterVol,masterLin,monitor,applyMixer:applyMixerRows,mixerRows,
+    masterInfo(){return{vol:state.masterVol!=null?+state.masterVol:100,gain:state._masterGain?+state._masterGain.gain.value:masterLin(),armed:!!state._masterGain,lim:MASTER_LIM.ratio,max:MASTER_MAX,thr:MASTER_LIM.threshold}},
+    outputIn(){return ensureOutBus()},outputTap(){ensureOutBus();return state._master},
+    renderAll,toggleRecord,getDur:dur,fmt,
     fineSplit,refreshLanes(){applyLiveMix();renderTracks();renderMixer()},setPush(on){state.push=!!on;return state.push},getPush:()=>!!state.push,setKeep(on){on=!!on;if(state.keep===on)return state.keep;state.keep=on;state._heard=null;scheduleHeard();return state.keep},getKeep:()=>!!state.keep,KEEP_CLARITY,glueInfo:()=>state._glue||null,applyStemMutes,renderTrackWav,renderMusicMono,splitDualWav,heardGain,ensureMixScales,ensureHeard,needsHeard,heardReady,setMaxCut,getMaxCut:()=>!!state.maxCut,setDeepClean,getDeepClean:()=>!!state.deepClean,mixerInfo:()=>{const p=state._pull;return{mode:p?(p.wl?'worklet':'scriptprocessor'):null,wlReady:!!(state._wl&&state._wl.ready),wlErr:state._wl?.err||null,under:p?.wl?p.wl.under:null,cuts:p?.wl?p.wl.cuts:null}},setUnmix(o){Object.assign(UNMIX,o||{});state._heard=null;scheduleHeard();return{...UNMIX}},makeDualMonoBlob,makeExportClickBuf,houseSound,
     makeClickWav,makeFlourishWav,bufToWavBlob,nativeSr,detectBeatGrid,relockBeat,nudgeNom,playheadT,
     copySelected,pasteClipboard,ensureMidiInst,MIDI_INST,scrubTo,
@@ -2832,7 +2972,9 @@ export function createStudio(ui){
           adoptMix();if(proj.lvl!==1)for(const t of state.tracks)for(const c of t.clips||[])c.mixScale=null; // saved ≤1.0.34: stems were peak-normalised on save
           ensureMixScales();
           for(const tr of state.tracks)for(const c of tr.clips){const b=state.buffers.get(c.buf);if(b)c.peaks=peaksOf(b)}
-          state.dirty=false;restored=true;renderAll();ui.onProjectLoaded?.(proj);
+          state.dirty=false;restored=true;renderAll();
+          proj._mix=mixerRows(state.tracks); // before recipe apply rewrites faders
+          ui.onProjectLoaded?.(proj);
           ui.toast?.('โหลดโปรเจกต์ล่าสุด: '+(state.title||'Untitled'));
         }
       }catch(e){}

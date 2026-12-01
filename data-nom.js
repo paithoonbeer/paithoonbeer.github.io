@@ -69,15 +69,26 @@ export function kWeight(x,sr){
   K=Math.tan(Math.PI*38.13547087602444/sr);const Q2=0.5003270373238773;a0=1+K/Q2+K*K;
   return biq(s1,1,-2,1,2*(K*K-1)/a0,(1-K/Q2+K*K)/a0);
 }
+function lufsGated(blocks){
+  if(!blocks.length)return -70;
+  const L=v=>-0.691+10*Math.log10(v+1e-20);
+  let g=blocks.filter(v=>L(v)>-70);if(!g.length)return -70;
+  const rel=L(g.reduce((a,b)=>a+b,0)/g.length)-10;g=g.filter(v=>L(v)>rel);
+  return g.length?L(g.reduce((a,b)=>a+b,0)/g.length):-70;
+}
 /** Integrated loudness (LUFS) of one channel. */
 export function lufs(x,sr){
   const y=kWeight(x,sr),blk=Math.floor(0.4*sr),hop=Math.floor(0.1*sr),z=[];
   for(let s=0;s+blk<=y.length;s+=hop){let q=0;for(let i=s;i<s+blk;i++)q+=y[i]*y[i];z.push(q/blk)}
-  if(!z.length)return -70;
-  const L=v=>-0.691+10*Math.log10(v+1e-20);
-  let g=z.filter(v=>L(v)>-70);if(!g.length)return -70;
-  const rel=L(g.reduce((a,b)=>a+b,0)/g.length)-10;g=g.filter(v=>L(v)>rel);
-  return g.length?L(g.reduce((a,b)=>a+b,0)/g.length):-70;
+  return lufsGated(z);
+}
+/** BS.1770 loudness of several channels at once (stereo sums the power, it does not average). */
+export function lufsSum(channels,sr){
+  if(!channels||!channels.length)return -70;
+  if(channels.length===1)return lufs(channels[0],sr);
+  const ys=channels.map(ch=>kWeight(ch,sr)),blk=Math.floor(0.4*sr),hop=Math.floor(0.1*sr),z=[],n=ys[0].length;
+  for(let s=0;s+blk<=n;s+=hop){let q=0;for(const y of ys)for(let i=s;i<s+blk;i++)q+=y[i]*y[i];z.push(q/blk)}
+  return lufsGated(z);
 }
 /** Look-ahead peak limiter (offline). Includes cubic mid-sample estimates → true-peak safe-ish. Returns {y,grDb}. */
 export function limit(x,sr,ceilDb){
@@ -112,21 +123,77 @@ export function truePeak(x,thr){
 export function tpTrim(y,ceilDb){const c=Math.pow(10,ceilDb/20),tp=truePeak(y);if(tp>c){const g=c/tp;for(let i=0;i<y.length;i++)y[i]*=g}return y}
 export function rmsDb(x){let q=0;for(let i=0;i<x.length;i++)q+=x[i]*x[i];return 10*Math.log10(q/Math.max(1,x.length)+1e-20)}
 export function peakAbs(x){let p=0;for(let i=0;i<x.length;i++){const a=x[i]<0?-x[i]:x[i];if(a>p)p=a}return p}
-/** Music side: gain toward target LUFS, then limit to tpDb.
- * 1.0.40 (t331u "เสียงแตกๆ"): the old version pushed gain until the LIMITED output reached the target (up to +12 dB
- * extra) → 9–18 dB of peak limiting on every song (even clean multitracks) = crackle/distortion on every transient.
- * Now the gain is capped so the loudest 0.01 % of samples need at most GR_BUDGET dB of limiting; the file may end up
- * a bit quieter than the target on dynamic songs, but it stays clean (measured: crackle frames 26–93 % → <0.5 %). */
-export const GR_BUDGET=3;
+/** Music side: bus-compress, then gain toward target LUFS, then look-ahead limit to tpDb.
+ * 1.0.40 capped raw gain so the loudest 0.01 % needed at most 3 dB of brickwall limiting. Dynamic
+ * songs therefore stayed near −19 LUFS even though the true peak already sat on −1 dBTP.
+ * 1.0.59 compresses the crest first (ratio 3:1, 5 ms look-ahead, gain only goes down) so the
+ * body can come up and the limiter still only shaves a few dB — loud, and not the old crackle. */
+export const GR_BUDGET=6;
+/** Shared look-ahead peak envelope (max across channels) → per-sample gain ≤ 1. */
+function busGains(env,sr,look){
+  const n=env.length,g=new Float32Array(n);
+  const win=Math.max(1,look|0),dq=new Int32Array(n);let h=0,t=0;
+  const pk=new Float32Array(n);
+  for(let i=n-1;i>=0;i--){
+    while(t>h&&env[dq[t-1]]<=env[i])t--;
+    dq[t++]=i;
+    while(dq[h]>i+win)h++;
+    pk[i]=env[dq[h]];
+  }
+  const step=Math.max(1,Math.floor(n/200000)),samp=[];
+  for(let i=0;i<n;i+=step)samp.push(pk[i]);
+  samp.sort((a,b)=>a-b);
+  const p99=samp[Math.min(samp.length-1,Math.floor(samp.length*0.99))]||1e-6;
+  // threshold sits under the peaks, above the body, so only the crest is squeezed
+  const thr=p99*Math.pow(10,-12/20),ratio=6;
+  const rel=Math.exp(-1/(0.12*sr));
+  let cur=1,maxGr=0;
+  for(let i=0;i<n;i++){
+    const e=pk[i];
+    let tgt=1;
+    if(e>thr){const out=thr*Math.pow(e/thr,1/ratio);tgt=out/e}
+    // look-ahead already opened the window: reach the lower gain immediately, release slowly
+    cur=tgt<cur?tgt:rel*cur+(1-rel)*tgt;
+    if(cur<1){const d=-20*Math.log10(cur);if(d>maxGr)maxGr=d}
+    g[i]=cur;
+  }
+  return{g,maxGr};
+}
+function applyGains(x,g){const y=new Float32Array(x.length);for(let i=0;i<x.length;i++)y[i]=x[i]*g[i];return y}
+/** One channel, or several channels with one linked gain (stereo image stays put). */
 export function masterMusic(x,sr,target,tpDb,opt){
-  const budget=opt&&opt.grBudget!=null?+opt.grBudget:GR_BUDGET;
-  let g=Math.pow(10,(target-lufs(x,sr))/20);if(!isFinite(g))g=1;
-  const n=x.length,step=Math.max(1,Math.floor(n/400000)),a=new Float32Array(Math.ceil(n/step));
-  for(let i=0,j=0;i<n;i+=step,j++){const v=x[i];a[j]=v<0?-v:v}
-  a.sort();const p=a[Math.min(a.length-1,Math.floor(a.length*0.9999))];
-  if(p>1e-6){const cap=Math.pow(10,(tpDb+budget)/20)/p;if(g>cap)g=cap}
-  const r=limit(x.map(v=>v*g),sr,tpDb);tpTrim(r.y,tpDb);
-  return{y:r.y,grDb:r.grDb,lufs:lufs(r.y,sr),gainDb:20*Math.log10(g)};
+  const r=masterLinked([x],sr,target,tpDb,opt);
+  return{y:r.y[0],grDb:r.grDb,lufs:r.lufs,gainDb:r.gainDb,compGr:r.compGr};
+}
+export function masterLinked(channels,sr,target,tpDb,opt){
+  opt=opt||{};tpDb=tpDb==null?-1:tpDb;
+  const n=channels[0].length,env=new Float32Array(n);
+  for(const ch of channels){for(let i=0;i<n;i++){const a=ch[i]<0?-ch[i]:ch[i];if(a>env[i])env[i]=a}}
+  const look=Math.max(1,Math.floor(0.005*sr));
+  const cg=opt.comp===false?{g:null,maxGr:0}:busGains(env,sr,Math.floor(0.012*sr));
+  const src=cg.g?channels.map(ch=>applyGains(ch,cg.g)):channels;
+  // stereo sums channel power (BS.1770), so a mixdown targets the same number ffmpeg ebur128 prints
+  let gain=Math.pow(10,(target-lufsSum(src,sr))/20);if(!isFinite(gain)||gain<=0)gain=1;
+  const budget=opt.grBudget!=null?+opt.grBudget:GR_BUDGET;
+  const step=Math.max(1,Math.floor(n/400000)),a=[];
+  for(let i=0;i<n;i+=step){let m=0;for(const ch of src){const v=ch[i]<0?-ch[i]:ch[i];if(v>m)m=v}a.push(m)}
+  a.sort((p,q)=>p-q);
+  const p99=a[Math.min(a.length-1,Math.floor(a.length*0.9999))]||1e-6;
+  if(p99>1e-8){const cap=Math.pow(10,(tpDb+budget)/20)/p99;if(gain>cap)gain=cap}
+  const boosted=src.map(ch=>{const y=new Float32Array(n);for(let i=0;i<n;i++)y[i]=ch[i]*gain;return y});
+  // limit on the linked peak so L/R stay balanced
+  const pk=new Float32Array(n);
+  for(const ch of boosted)for(let i=0;i<n;i++){const v=ch[i]<0?-ch[i]:ch[i];if(v>pk[i])pk[i]=v}
+  const ceil=Math.pow(10,tpDb/20),need=new Float32Array(n);
+  for(let i=0;i<n;i++)need[i]=pk[i]>ceil?ceil/pk[i]:1;
+  const lg=new Float32Array(n),dq=new Int32Array(n);let h=0,t=0;
+  for(let i=n-1;i>=0;i--){while(t>h&&need[dq[t-1]]>=need[i])t--;dq[t++]=i;while(dq[h]>i+look)h++;lg[i]=need[dq[h]]}
+  for(let i=n-2;i>=0;i--){const lim=lg[i+1]+(1-lg[i+1])/look;if(lg[i]>lim)lg[i]=lim}
+  const rel=Math.exp(-1/(0.08*sr));let cur=1,minG=1;
+  const y=boosted.map(()=>new Float32Array(n));
+  for(let i=0;i<n;i++){cur=Math.min(lg[i],1-(1-cur)*rel);if(cur>lg[i])cur=lg[i];if(cur<minG)minG=cur;for(let c=0;c<y.length;c++)y[c][i]=boosted[c][i]*cur}
+  for(const ch of y)tpTrim(ch,tpDb);
+  return{y,grDb:20*Math.log10(minG),lufs:lufsSum(y,sr),gainDb:20*Math.log10(gain),compGr:+cg.maxGr.toFixed(2)};
 }
 /** 1.0.55 (MUS-15) 🏠 SetSod house sound — music side only, before masterMusic. Tuned for a live band playing over the track:
  *  HP 40 Hz (12 dB/oct) + gentle low shelf −2.5 dB @130 Hz (room for the live bass) + presence +1.5 dB @3.2 kHz (keys / rhythm / chorus)
