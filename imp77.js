@@ -41,9 +41,14 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
  const mv=(el,k)=>{place(g(k),el)};
  const look=g('look');
  let mos=$('mosec');
- if(!mos){mos=document.createElement('div');mos.id='mosec';mos.className='sec mosec';mos.innerHTML='<div class="lab">🔌 แยกช่องเสียงออก</div><div class="small">กำลังตรวจอุปกรณ์เสียง…</div>'}
+ if(!mos){mos=document.createElement('div');mos.id='mosec';mos.className='sec mosec';mos.hidden=true}
  const th=$('thsec'),lb=$('langb');
  if(th&&lb&&th.parentNode===lb){th.classList.remove('thin');th.classList.add('sec')}
+ const dress=(sec,icon,label)=>{if(!sec)return;const hd=sec.querySelector(':scope>.acch');if(!hd)return;hd.classList.add('r68','st77r');
+  const title=(sec.querySelector(':scope>h2')||{}).textContent||label;if(hd.dataset.t!==title)hd.dataset.t=title;
+  const sig=icon+'|'+label;if(hd.dataset.st156===sig&&hd.querySelector('.ici'))return;hd.dataset.st156=sig;
+  hd.innerHTML='<span class="ici" aria-hidden="true">'+icon+'</span><span class="st77lab">'+label+'</span>'};
+ dress(lb,'🌐','ภาษา / Language');dress(th,'🎨','ธีม / Theme');
  const order=[lb,$('thsec'),$('literow'),mos,document.querySelector('[data-set65]'),$('pcmrow')].filter(Boolean);
  const cur=[...look.children];
  const same=cur.length===order.length&&order.every((el,i)=>cur[i]===el);
@@ -72,8 +77,9 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
   go.innerHTML='<span>⚙️</span><span>การตั้งค่า</span><span class="small">ภาษา · ธีม · บัญชี · ช่วยเหลือ ›</span>';
  }
  tick._go=go;
- const showGo=!live()&&!fromMenu()&&!m.classList.contains('st77on');
- go.style.display=showGo?'':'none';
+ /* v1.0.156: การตั้งค่า on Import duplicated the avatar menu — keep the node parked, never show it */
+ go.style.display='none';
+ go.hidden=true;
  if(showGo){if(go.nextElementSibling!==st)st.before(go)}
  else if(!go.parentNode){m.appendChild(go)}
  // back label depends on entry path
@@ -105,12 +111,12 @@ document.addEventListener('click',e=>{
  }else if(e.target.closest('.tab')){m.classList.remove('st77on');window.__setFromMenu=0}
 },true);
 const css=document.createElement('style');css.textContent=`
-#st77{display:none;max-width:760px;margin:0 auto;padding:4px 0 120px}
+#st77{display:none;max-width:560px;margin:0 auto;padding:4px 0 120px;width:100%;box-sizing:border-box}
 #main.st77on>*:not(#st77){display:none!important}
 #main.st77on>#st77{display:block}
 .st77b{background:transparent;border:0;padding:8px 2px;min-height:40px;color:var(--mut,#9a9aa8);font-size:15px}
 .st77t{font-size:26px;margin:2px 0 14px}
-#st77 .st77h{font-size:13px;font-weight:600;letter-spacing:.02em;color:#9a9aa8;margin:22px 4px 8px;padding:0;border:0;text-transform:none}
+#st77 .st77h{font-size:12px;font-weight:700;letter-spacing:.04em;color:#8d8d98;margin:22px 8px 8px;padding:0;border:0;text-transform:none}
 #st77 .st77g{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);border-radius:14px;overflow:hidden}
 #st77 .st77g>*{margin:0!important;border-radius:0!important;border:0!important;border-top:1px solid rgba(255,255,255,.07)!important;background:transparent!important;box-shadow:none!important;width:100%!important;max-width:none!important}
 #st77 .st77g>*:first-child{border-top:0!important}
@@ -125,8 +131,9 @@ const css=document.createElement('style');css.textContent=`
 #st77 .upd77s{display:flex;gap:8px;padding:12px 14px;margin:0;align-items:center;flex-wrap:wrap}#st77 .upd77s button{flex:1 1 160px;justify-content:center}
 #st77 .st77v{padding:0 14px 12px;color:#9a9aa8;font-size:13px}
 #st77 .pv75f{padding:14px;text-align:left}
-#st77go{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin:16px 0;padding:12px 16px;font-size:16px;text-align:left}
-#st77go .small{margin-left:auto;opacity:.6}
+#st77go{display:none!important}
+#main[data-v66="F"]>.sec>.acch.r68::after{content:'›'!important;font-size:22px!important;opacity:.6;transform:rotate(90deg)!important}
+#main[data-v66="F"]>.sec.acc-c>.acch.r68::after{transform:none!important}
 #st77{padding-left:12px;padding-right:12px}
 #st77 .st77g button{text-align:left!important;justify-content:flex-start!important}
 #st77 .st77g>.sec>button,#st77 .st77g>.sec>details>summary,#st77 .st77g>.sec>.hw,#st77 .st77g>button.set65e{background:transparent!important;border:0!important;box-shadow:none!important;padding-left:0!important;padding-right:0!important;width:100%}
@@ -135,11 +142,33 @@ const css=document.createElement('style');css.textContent=`
 #st77 .upd77s button{justify-content:center!important;text-align:center!important}
 #main[data-v66="F"] #st77 .r68{justify-items:start!important;background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;width:100%!important;margin:0!important;padding:8px 14px!important;text-align:left!important}
 #main[data-v66="F"] #st77 .r68>.ici{justify-self:start}#main[data-v66="F"] #st77 .r68::after{justify-self:end}
-#main[data-v66="F"] #st77 .st77g>.sec{padding:0!important}#main[data-v66="F"] #st77 .st77g>.sec.mosec{padding:12px 14px!important}
+#main[data-v66="F"] #st77 .st77g>.sec{padding:0!important}
+#st77 #mosec[hidden]{display:none!important}
+#st77 .mosec{padding:0!important}
+#st77 .mosec .lab,#st77 .mosec>.small{display:none}
+#st77 .mosec .mohead{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:center;min-height:52px;padding:10px 16px;box-sizing:border-box}
+#st77 .mosec .mohead .st77lab{font-size:16px;font-weight:650;line-height:1.25}
+#st77 .mosec .mohead .small{display:block;font-size:12px;font-weight:500;color:#9a9aa8;margin-top:2px}
+#st77 .mo70l{display:grid!important;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:52px;margin:0!important;padding:8px 16px;box-sizing:border-box;border-top:1px solid rgba(255,255,255,.07)}
+#st77 .mo70l>span:first-child{grid-column:2;font-size:15px;font-weight:600}
+#st77 .mosec select,#st77 select.st77sel{appearance:none;-webkit-appearance:none;grid-column:3;max-width:46%;min-width:120px;min-height:40px;margin:0;padding:0 32px 0 12px;border-radius:12px;border:1px solid #3a3a46;background:#23232c url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%23c8c8d0' d='M1 1l5 5 5-5'/></svg>") no-repeat right 10px center;color:#f2f2f6;font:600 14px/1.2 Inter,"Noto Sans Thai",system-ui;box-shadow:none}
+#st77 #moon{min-height:44px;margin:8px 16px 12px;width:calc(100% - 32px)!important;border-radius:12px}
 #main[data-v66="F"] #st77 .st77g>.sec .acc-b,#main[data-v66="F"] #st77 .st77g>.sec>:not(button){padding-left:14px;padding-right:14px}
 #main[data-v66="F"] #st77 .st77g>.set65e.r68{width:100%!important;margin:0!important}
 #main[data-v66="F"] #st77 .r68>*:not(.ici):not(.s66i){justify-self:start!important;text-align:left!important}
-#main[data-v66="F"] #st77 .r68:not(:has(>.ici)){grid-template-columns:1fr 28px!important}
+#main[data-v66="F"] #st77 .r68:not(:has(>.ici)):not(#litet){grid-template-columns:28px minmax(0,1fr) 22px!important}
+#st77 .st77g .acch.r68,#st77 .st77g>button.r68,#st77 .st77g>button.set65e{
+  display:grid!important;grid-template-columns:28px minmax(0,1fr) 22px!important;
+  align-items:center!important;justify-items:stretch!important;gap:10px!important;
+  min-height:52px!important;padding:10px 14px!important;margin:0!important;
+  font-size:16px!important;font-weight:650!important;line-height:1.25!important;box-sizing:border-box!important}
+#st77 .st77g #litet.r68{grid-template-columns:28px minmax(0,1fr) 32px 46px!important;min-height:52px!important;font-size:16px!important;padding:10px 14px!important}
+#st77 .ici{width:28px;min-width:28px;display:inline-flex;align-items:center;justify-content:center;font-size:18px;line-height:1}
+#st77 .st77lab{min-width:0;text-align:left;font-size:16px;font-weight:650}
+#st77 #langb>h2,#st77 #thsec>h2{display:none!important}
+#st77 #langb>.row,#st77 #thsec>.row{display:flex;flex-wrap:wrap;gap:8px;padding:4px 14px 12px 52px!important;margin:0!important}
+#st77 #langb>.row>button,#st77 #thsec>.row>button{min-height:44px;flex:1 1 120px;font-size:15px}
+#st77 .mo70n{padding:0 16px 12px 54px;font-size:12px;color:#9a9aa8;line-height:1.4}
 @media (min-width:1000px){#st77{padding-top:12px}}
 @media (orientation:landscape) and (max-height:500px){.st77t{font-size:20px;margin:0 0 6px}#st77 .st77h{margin-top:14px}}
 `;document.head.appendChild(css);
