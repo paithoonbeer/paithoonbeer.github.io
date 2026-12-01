@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="bp-data" content="1.0.62">
+<meta name="bp-data" content="1.0.63">
 <title>SetSod Data Studio</title>
 <link rel="icon" href="icon-192.png">
 <style>
@@ -125,6 +125,7 @@ select{-webkit-appearance:none;appearance:none;background:#0c0f14 url("data:imag
 .maxcut b{font:700 10px JetMono,monospace;letter-spacing:.02em}.maxcut:hover{color:var(--tx);background:#1a222c}
 .maxcut.on{background:#3a2a2a;color:#f88}.mixer-wrap.folded .maxcut{border-bottom:0}
 .deepclean.on{background:#1e3a2a;color:#8f8}
+.defizz.on{background:#1a2740;color:#9cf}
 .chpill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:#151a21;color:var(--mut);font:650 11px NotoThai,system-ui,sans-serif;white-space:nowrap}
 .chpill b{font:700 10px JetMono,monospace;color:var(--acc)}
 .chpill.stereo b{color:#7ab}.chpill.mono b{color:#8c8}
@@ -375,7 +376,7 @@ label.chk{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-s
       <div class="lanes" id="lanes"><div class="playhead" id="playhead"></div></div>
     </div>
     <div class="mixer-wrap folded" id="mixerWrap">
-      <div class="mixer-head"><button type="button" class="mixer-fold" id="btnMixerFold" aria-expanded="false" title="หุบ/กางมิกเซอร์">ระดับเสียง (ไฟล์ดาต้าได้ตามที่ได้ยิน) <span class="chev" id="mixerChev">▸</span></button><button type="button" class="maxcut deepclean" id="btnDeepClean" aria-pressed="false" title="🧹 สะอาด — กรอง noise/เศษเสียง AI (ฟู่/bleed) โดยไม่บังคับ ✂max · กดแยกจากตัดแรงสุดได้ · ปิดเลนที่ไม่เอาก่อน · แลกกับเสียงบางลงนิดหน่อย">🧹<b>สะอาด</b></button><button type="button" class="maxcut" id="btnMaxCut" aria-pressed="false" title="✂ ตัดแรงสุด — ทุกเลนที่ปิดตัดเสียงหลงเหลือเต็ม 24 dB · กดแยกจาก 🧹 ได้ · กดอีกครั้ง = กลับค่าเดิม · เลนที่เปิดอยู่ไม่โดน">✂<b>max</b></button></div>
+      <div class="mixer-head"><button type="button" class="mixer-fold" id="btnMixerFold" aria-expanded="false" title="หุบ/กางมิกเซอร์">ระดับเสียง (ไฟล์ดาต้าได้ตามที่ได้ยิน) <span class="chev" id="mixerChev">▸</span></button><button type="button" class="maxcut deepclean" id="btnDeepClean" aria-pressed="false" title="🧹 สะอาด — กรอง noise/เศษเสียง AI (ฟู่/bleed) โดยไม่บังคับ ✂max · กดแยกจากตัดแรงสุดได้ · ปิดเลนที่ไม่เอาก่อน · แลกกับเสียงบางลงนิดหน่อย">🧹<b>สะอาด</b></button><button type="button" class="maxcut defizz on" id="btnDefizz" aria-pressed="true" title="🎙 ตัดฟู่ — ลด 8–12 kHz บนร้องนำและคอรัสประมาณ 3–4 dB ตอนเสียงแหลมจัด โดยไม่แตะ 1–4 kHz · เปิดอยู่ · กดเพื่อปิด">🎙<b>ตัดฟู่</b></button><button type="button" class="maxcut" id="btnMaxCut" aria-pressed="false" title="✂ ตัดแรงสุด — ทุกเลนที่ปิดตัดเสียงหลงเหลือเต็ม 24 dB · กดแยกจาก 🧹 ได้ · กดอีกครั้ง = กลับค่าเดิม · เลนที่เปิดอยู่ไม่โดน">✂<b>max</b></button></div>
       <div class="mx13" id="mx13bar">
         <span class="mx13k">เทียบ</span>
         <button type="button" class="mx13ab on" data-ab aria-pressed="true">ปรับแล้ว</button>
@@ -557,6 +558,7 @@ async function startAi(){
       sampleRate:sr,
       mix:{L:Float32Array.from(buf.getChannelData(0)),R:buf.numberOfChannels>1?Float32Array.from(buf.getChannelData(1)):null}
     });
+    try{studio.queueKaraoke()}catch(e){}
     try{if(restoreSong())toast('ใช้สูตร/หมุดที่บันทึกไว้ของเพลงนี้')}catch(e){}
     // จับนอมอัตโนมัติเหมือนเว็บ SetSod — ล็อก BPM+t0 จากมิกซ์ทั้งเพลง แล้วเปิดคลิกนอม
     try{
@@ -726,6 +728,9 @@ function restoreSong(){const t=songKey();if(!t)return false;let hit=false;
 window.restoreSong=restoreSong;
 function markerStatus(){const n=(studio.state.markers||[]).filter(m=>m.kind==='count'||m.kind==='section').length;return n?`🗣 ${n} จุดนับ`:''}
 $('btnMaxCut').onclick=()=>{const on=studio.setMaxCut(!studio.getMaxCut());toast(on?'✂ ตัดแรงสุด: เลนที่ปิดทั้งหมดตัดเต็ม 24 dB (🧹 ยังเปิด/ปิดแยกได้)':'✂ กลับไปใช้ค่าตัดเดิมของแต่ละเลน')};
+function paintDefizz(){const b=$('btnDefizz');if(!b||!studio.getDefizz)return;const on=studio.getDefizz();b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}
+$('btnDefizz').onclick=()=>{const on=studio.setDefizz(!studio.getDefizz());paintDefizz();toast(on?'🎙 ตัดฟู่เปิด — ลด 8–12 kHz บนร้องนำและคอรัส ไม่แตะ 1–4 kHz':'🎙 ตัดฟู่ปิด — ใช้เสียงร้องตรงจากตัวแยก')};
+paintDefizz();
 $('btnDeepClean').onclick=()=>{const on=studio.setDeepClean(!studio.getDeepClean());toast(on?'🧹 สะอาด: กรอง noise/เศษ AI (ไม่บังคับ ✂max — รอแถบ % แล้วฟังเทียบ)':'🧹 ปิดโหมดสะอาด — กลับค่าตัดปกติ')};
 function muteStatus(){const m=studio.state.tracks.filter(t=>t.type==='audio'&&t.mute&&t.stem&&!['click','countin','mix'].includes(t.stem)).map(t=>t.name||t.stem);return m.length?'ปิด: '+m.join(', '):'เปิดทุกแทร็กเสียง'}
 /** 1.0.54: family keys follow the lanes (a family is on only when every sub-lane is muted) — same rule the chips used */
@@ -1031,7 +1036,7 @@ async function makeDataNow(){
     if(out.length<2){toast('เรนเดอร์ไม่ครบ');return}
     const nCue=(studio.state.markers||[]).filter(m=>m.kind==='count'||m.kind==='section').length;
     // ci:0/cia:0 → นับอยู่ในไฟล์แล้ว (ก่อนเพลงหรือทับอินโทร) แอปอย่านับซ้ำ
-    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.62',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
+    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.63',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
       ciOver:r.ciMode==='over'?ci:0,rate:r.rate,cues:nCue,endT:endT!=null?Math.round(endT*1000)/1000:null};
     window.__lastExport={files:out,meta,report,endT,dual:dualFile};
     await sendStemsToSetsod(out,meta);

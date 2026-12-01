@@ -336,6 +336,8 @@ async function runKara2(L,R,sess){
   }
   const leadL=new Float32Array(T0),leadR=new Float32Array(T0);
   for(let i=0;i<T0;i++){leadL[i]=L[i]-KARA_COMP*primaryL[i];leadR[i]=R[i]-KARA_COMP*primaryR[i]}
+  // KARA 2's network output is everything except the lead (backing). Lead is the residual.
+  // Do not swap these: some other UVR karaoke files label the opposite stem "Vocals".
   return[[leadL,leadR],[primaryL,primaryR]];
 }
 
