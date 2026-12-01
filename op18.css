@@ -23,8 +23,9 @@ body.op18.live{overflow:hidden}
 #op-top .op-word{font-weight:800;font-size:17px;letter-spacing:-.03em}
 #op-top .op-band{margin-left:auto;display:flex;align-items:center;gap:6px;min-width:0;color:var(--op-mut);font-size:13px;font-weight:600;max-width:46%}
 #op-top .op-band b{color:var(--op-tx);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#op-top .op-sync{display:none;align-items:center;gap:4px;color:var(--op-acc);font-size:12px;font-weight:700;background:var(--op-acc-dim);border:1px solid rgba(48,209,88,.28);padding:3px 8px;border-radius:999px;white-space:nowrap}
+#op-top .op-sync{display:none;align-items:center;gap:4px;color:var(--op-acc);font-size:12px;font-weight:700;background:var(--op-acc-dim);border:1px solid rgba(48,209,88,.28);padding:3px 8px;border-radius:999px;white-space:nowrap;max-width:38vw;min-width:0}
 #op-top .op-sync.on{display:inline-flex}
+#op-top .op-sync #op-synct{overflow:hidden;text-overflow:ellipsis}
 #op-top .op-sync i{width:7px;height:7px;border-radius:50%;background:var(--op-acc);box-shadow:0 0 8px var(--op-acc);display:block}
 #op-av{position:relative;width:36px;height:36px;border-radius:50%;flex:none;background:linear-gradient(180deg,#ffb347,#c8701e);border:0;display:grid;place-items:center;font-weight:800;font-size:15px;color:#1a0d00;padding:0;text-transform:uppercase}
 #op-av .op-dot{position:absolute;top:-2px;right:-2px;min-width:16px;height:16px;padding:0 4px;background:var(--op-red);color:#fff;border-radius:8px;font-size:10px;font-weight:800;display:none;place-items:center;border:2px solid var(--op-bg)}

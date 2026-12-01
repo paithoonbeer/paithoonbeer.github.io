@@ -182,17 +182,21 @@ body.op36-big #op-dualui{--dk:clamp(290px,calc(var(--dd-vvh,100dvh) * .41),520px
 #op-dualui .dd-st{flex:1;min-width:0;font-size:11px;font-weight:700;color:var(--d6-or);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #op-dualui .dd-listacts{display:flex;gap:6px;flex:none;margin-left:auto}
 #op-dualui .dd-listhbtn{width:32px;height:32px;border-radius:10px;background:var(--d6-card2);border:1px solid var(--d6-line);display:grid;place-items:center;color:#d8d8e2}
+#op-dualui .dd-share{width:auto;min-width:32px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;color:#ffc477}
+#op-dualui .dd-share .dd-sharetx{font:800 12px NotoThai,system-ui,sans-serif;line-height:1}
 #op-dualui .dd-listhbtn svg{width:16px;height:16px}
 @container listwrap (max-width: 340px){
   #op-dualui .dd-listhead{gap:4px;padding-left:8px}
   #op-dualui .dd-listacts{gap:4px}
   #op-dualui .dd-listhbtn{width:28px;height:28px;border-radius:9px}
+  #op-dualui .dd-share{width:auto;padding:0 7px}
   #op-dualui .dd-listhead .n{max-width:40%}
 }
 @container listwrap (max-width: 280px){
   #op-dualui .dd-listhead{gap:3px;padding:4px 4px 3px 8px}
   #op-dualui .dd-listacts{gap:3px}
   #op-dualui .dd-listhbtn{width:26px;height:26px;border-radius:8px}
+  #op-dualui .dd-share{width:auto;padding:0 6px}
   #op-dualui .dd-listhead h2{font-size:13px}
   #op-dualui .dd-listhead .n{max-width:34%;font-size:11px}
 }
