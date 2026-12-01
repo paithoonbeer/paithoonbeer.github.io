@@ -16,7 +16,7 @@ document.body.appendChild(d);function cp(t){var ok=function(){document.getElemen
 function fb(t){var i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy')}catch(e){}i.remove()}
 document.getElementById('lbcl').onclick=function(){cp(link)};var c=document.getElementById('lbcc');if(c)c.onclick=function(){cp(code)};if(auto){auto=false;setTimeout(function(){L.href=IT},400)}}
 if(document.body)show();else document.addEventListener('DOMContentLoaded',show);setInterval(show,1000)}catch(e){}})();</script><script>try{var q=(location.search.match(/[?&]theme=(\w+)/)||[])[1];if(q)localStorage.setItem("bp-theme",q);var t=localStorage.getItem("bp-theme")||"stage";if(t&&t!="studio")document.documentElement.classList.add("th-"+t)}catch(e){}</script>
-<meta name="bp-ver" content="1.0.146"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
+<meta name="bp-ver" content="1.0.147"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,shrink-to-fit=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="theme-color" content="#0b0b0f"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-512.png">
 <title>SetSod</title><meta name="apple-mobile-web-app-title" content="SetSod"><meta name="application-name" content="SetSod">
@@ -44,7 +44,7 @@ li .i{min-width:0;cursor:pointer}.t{font-size:19px;font-weight:800;white-space:n
 .m button{min-height:32px!important;min-width:0;padding:2px 10px!important;font-size:13px!important;border-radius:10px;flex:0 0 auto}
 .pbtn{width:56px;height:56px;border-radius:50%;font-size:24px;padding:0;background:var(--acc);border:0;color:#000;font-weight:900}.pbtn.dis{background:#2a2a33;color:#666}
 li .add{min-width:48px;font-size:20px;padding:0 10px}li>div:not(.i){display:flex;flex-direction:column;gap:4px}li>div:not(.i) button{min-height:44px}.step .v{white-space:nowrap}
-.sb{display:inline-block;font-weight:800;font-size:13px;padding:3px 8px;border-radius:8px;flex:0 0 auto}.sr{background:var(--blue);color:#fff}.sl{background:#ff9f0a;color:#000}.sx{background:#555;color:#fff}.sb{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;box-sizing:border-box;line-height:1.2}#psd{min-width:0;line-height:1.2}#pl .mini #psd .sb{flex:0 1 auto}
+.sb{display:inline-block;font-weight:800;font-size:13px;padding:3px 8px;border-radius:8px;flex:0 0 auto}.sr{background:var(--blue);color:#fff}.sl{background:#ff9f0a;color:#000}.sx{background:#555;color:#fff}.sb{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;box-sizing:border-box;line-height:1.2}#psd{flex:0 0 auto;min-width:0;line-height:1.2}#pt{min-width:0}#pl .mini .mi{display:flex;flex-direction:column;min-width:0;overflow:hidden}#pl .mini #psd .sb{flex:0 0 auto}
 .fmt{display:inline-block;font-size:12px;font-weight:800;padding:2px 6px;border-radius:6px;background:var(--acc);color:#000;flex:0 0 auto}
 /* player */
 #pl{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.5);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
@@ -228,7 +228,7 @@ li.dragging{position:relative;z-index:5;opacity:.9;box-shadow:0 8px 24px rgba(0,
 /* v21 robust grid: never let cards grow past their column */
 .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.grid>*{min-width:0}.card{min-width:0;overflow:hidden;box-sizing:border-box}.tg{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .step{grid-template-columns:minmax(34px,52px) minmax(0,1fr) minmax(34px,52px)}.step button{min-width:0;width:100%}
-#plx>*{min-width:0}#studio>*{min-width:0}.mixer{min-width:0}.chs{min-width:0}
+#plx>*{min-width:0}#studio>*{min-width:0}.mixer{min-width:0}.chs{min-width:0}#studio .mixer,#mixer{max-width:100%;box-sizing:border-box;padding-left:max(6px,env(safe-area-inset-left));padding-right:max(6px,env(safe-area-inset-right));overflow-x:auto;-webkit-overflow-scrolling:touch}#left{padding-left:max(0px,env(safe-area-inset-left));box-sizing:border-box}
 .mini{min-width:0}.mi{min-width:0;overflow:hidden}#pt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pl.open{overflow:hidden}
 /* ===== Phone landscape v20 ===== */

@@ -430,12 +430,13 @@ body.live #stusave{display:none!important}
 #stusave.flt42{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));width:auto;margin:0;z-index:95}
 #stusave .t{flex:1}
 
-/* 1.0.140: on phone / Fold (≤999px) SFX moves into the unused bottom-right มิกซ์ร้าน tile.
-   Desktop / Fold landscape (≥1000px) keeps PR #121: SFX on the crossfader, full mixer labels. */
+/* 1.0.147: phone (≤999px) and touch tablets / iPad (≤1366px, pointer:coarse) keep the
+   bottom SFX tile next to the นอมสด play button, like Android. Pointer-fine desktop
+   (≥1000px) and large PC still use the crossfader SFX (PR #121). */
 #op-dualui .dd-mixrow{display:flex;flex:1;min-width:0;min-height:0;align-items:stretch}
 #op-dualui #dd-sfxdock{display:none}
 #op-dualui .dd-mxplug{display:none}
-@media (max-width:999px){
+@media (max-width:999px), (max-width:1366px) and (pointer:coarse), (max-width:1366px) and (hover:none){
   #op-dualui .dd-master #dd-sfx{display:none!important}
   #op-dualui .dd-mixer .dd-bt{display:none}
   #op-dualui .dd-mixer .dd-chs,#op-dualui .dd-mixer .dd-mxsliders{display:none}
@@ -460,6 +461,31 @@ body.live #stusave{display:none!important}
   #op-dualui .dd-mxplug svg{width:16px;height:16px;color:var(--d6-mut)}
   #op-dualui .dd-mxbody>svg{display:none}
 }
+/* 1.0.147: JS flag for iPad / touch tablets when media features are unreliable */
+body.dd-sfx-dock #op-dualui .dd-master #dd-sfx{display:none!important}
+body.dd-sfx-dock #op-dualui .dd-mixer .dd-bt{display:none}
+body.dd-sfx-dock #op-dualui .dd-mixer .dd-chs,body.dd-sfx-dock #op-dualui .dd-mixer .dd-mxsliders{display:none}
+body.dd-sfx-dock #op-dualui .dd-mixrow{position:relative;width:100%;height:100%;min-height:52px}
+body.dd-sfx-dock #op-dualui #dd-sfxdock{
+  display:inline-flex!important;flex:1;width:100%;min-width:0;height:auto;min-height:52px;
+  padding:0 10px;border-radius:12px;gap:6px;
+  align-items:center;justify-content:center;
+  background:#111118;border:1px solid var(--d6-line);color:#e5e7eb;
+  grid:none;place-items:unset;
+}
+body.dd-sfx-dock #op-dualui #dd-sfxdock svg{width:22px;height:22px}
+body.dd-sfx-dock #op-dualui #dd-sfxdock .dd-sfxl{display:inline;font:800 13px/1 Inter,system-ui,sans-serif;letter-spacing:.04em}
+body.dd-sfx-dock #op-dualui #dd-sfxdock.on{color:#fb923c;border-color:rgba(251,146,60,.55);background:rgba(251,146,60,.16)}
+body.dd-sfx-dock #op-dualui .dd-mxbody{
+  position:absolute;top:6px;right:6px;z-index:2;
+  width:32px;height:32px;min-width:32px;min-height:32px;padding:0;
+  justify-content:center;align-items:center;flex:none;
+  border-radius:10px;background:#1a1a23;border:1px solid var(--d6-line);
+}
+body.dd-sfx-dock #op-dualui .dd-mxplug{display:grid;place-items:center}
+body.dd-sfx-dock #op-dualui .dd-mxplug svg{width:16px;height:16px;color:var(--d6-mut)}
+body.dd-sfx-dock #op-dualui .dd-mxbody>svg{display:none}
+
 /* slim one-row dock: widen the 54px mixer so SFX and the mix plug sit side by side, no overlap */
 @media (max-width:999px) and (orientation:landscape) and (max-height:520px),
        (max-width:699px) and (orientation:portrait) and (max-height:760px){
