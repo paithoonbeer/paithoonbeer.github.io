@@ -2,8 +2,8 @@
 import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs} from './data-nom.js?v=1.0.61';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.60';
-import {mxKindFrom,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.63';
-import {vocDefizzLR} from './vocdefizz.js?v=1.0.63';
+import {mxKindFrom,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.64';
+import {vocDefizzLR} from './vocdefizz.js?v=1.0.64';
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const COLS=['#e8a54b','#5b8def','#6fbf73','#d67bb8','#45c4d4','#c97b5a','#9b8af0','#d4c35a'];
 const uid=()=>'c'+Math.random().toString(36).slice(2,9);
@@ -579,7 +579,11 @@ export function createStudio(ui){
       if(!t)t=state.tracks.find(x=>(x.stem||'')===(s.stem||'')&&(x.fineOf||'')===(s.fineOf||'')&&(x.type||'audio')===(s.type||'audio'));
       if(!t)continue;
       if(s.vol!=null)t.vol=+s.vol;
-      t.mute=!!s.mute;t.solo=!!s.solo;
+      // 1.0.64: the bell owns นอม mute. A saved lane (often a rebuilt click, or a mute that
+      // slid here when นำ/คอรัส was inserted) must not turn the click off by itself.
+      if(t.stem!=='click')t.mute=!!s.mute;
+      else t.mute=!state.metro;
+      t.solo=!!s.solo;
       if(s.pan!=null)t.pan=+s.pan||0;
       if(s.eq)t.eq={lo:+s.eq.lo||0,mid:+s.eq.mid||0,hi:+s.eq.hi||0};
       if(s.eq13)t.eq13=s.eq13;
@@ -592,10 +596,7 @@ export function createStudio(ui){
       try{localStorage.setItem('ssd-nomvol',String(ck.vol))}catch(e){}
       const nv=$('nomVol');if(nv)nv.value=String(Math.round(+ck.vol));
       const live=state.tracks.find(t=>t.stem==='click');
-      if(live){live.vol=+ck.vol;live.mute=!!ck.mute}
-      state.metro=!ck.mute;
-      const metro=$('chkMetro');
-      if(metro){metro.checked=!ck.mute;try{metro.dispatchEvent(new Event('change',{bubbles:true}))}catch(e){}}
+      if(live){live.vol=+ck.vol;live.mute=!state.metro}
     }
     applyLiveMix();renderTracks();renderMixer();
   }
@@ -1853,6 +1854,13 @@ export function createStudio(ui){
       state.metro=!!e.target.checked;
       setNomAudible(state.metro);
     };
+    try{
+      const saved=localStorage.getItem('ssd-metro');
+      if(saved==='0'||saved==='1'){
+        const on=saved==='1';state.metro=on;
+        const el=$('chkMetro');if(el)el.checked=on;
+      }
+    }catch(e){}
     
     {const sn=$('chkSnap');if(sn)sn.onchange=e=>state.snap=e.target.checked;}
     $('bpm').onchange=e=>{mark();state.bpm=Math.round(clamp(+e.target.value||120,40,240)*1000)/1000;renderArrange()};
@@ -3041,6 +3049,7 @@ export function createStudio(ui){
   // Turn นอม on/off live (mute only — no rebuild, no click bursts)
   function setNomAudible(on){
     state.metro=!!on;
+    try{localStorage.setItem('ssd-metro',on?'1':'0')}catch(e){}
     let ck=state.tracks.find(t=>t.stem==='click');
     if(!ck&&on&&state.tracks.some(t=>t.clips&&t.clips.length&&t.stem&&t.stem!=='countin'&&t.stem!=='mix')){
       // Build click without ripping the mix while playing
