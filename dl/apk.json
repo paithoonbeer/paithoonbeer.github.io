@@ -1,6 +1,6 @@
 {
-  "build": 140,
-  "ver": "1.0.147",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b140-1.0.147/SetSod.apk",
-  "notes": "1.0.147: 🎧 บันทึกนอมตรงตามเฟดเดอร์ · ชื่อเพลงไม่หาย · SFX ปุ่มล่างบน iPad · ถอดรหัสไฟล์พังแล้วโหลดใหม่ได้"
+  "build": 141,
+  "ver": "1.0.148",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b141-1.0.148/SetSod.apk",
+  "notes": "1.0.148: 📌 เซฟชื่อเพลงพร้อม BPM ในนอมสด — ใช้ซ้ำได้ทั้งหน้าเล่นและหน้า Data"
 }
