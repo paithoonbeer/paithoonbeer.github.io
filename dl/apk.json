@@ -1,6 +1,6 @@
 {
-  "build": 142,
-  "ver": "1.0.149",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b142-1.0.149/SetSod.apk",
-  "notes": "1.0.149: 🎹 ตรวจคีย์แม่นขึ้น (ไม่เอาช่องนอมมาวิเคราะห์) · 🎧 นอมผิดฝั่งมีปุ่มแก้ · คลังชื่อเพลงอ่านครบแล้ว ค้นได้ทุกหมวด"
+  "build": 143,
+  "ver": "1.0.150",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b143-1.0.150/SetSod.apk",
+  "notes": "1.0.150: เอาปุ่มแยกสเต็มออกจากแอปเล่น · ไฟล์สเตอริโอที่ไม่มีนอมเล่นเป็นเพลงชั้นเดียว ไม่ซ้อนซ้ายกับขวา · แยกเสียงใช้หน้า Data"
 }
