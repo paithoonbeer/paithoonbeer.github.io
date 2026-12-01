@@ -1,6 +1,6 @@
 {
-  "build": 143,
-  "ver": "1.0.150",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b143-1.0.150/SetSod.apk",
-  "notes": "1.0.150: เอาปุ่มแยกสเต็มออกจากแอปเล่น · ไฟล์สเตอริโอที่ไม่มีนอมเล่นเป็นเพลงชั้นเดียว ไม่ซ้อนซ้ายกับขวา · แยกเสียงใช้หน้า Data"
+  "build": 144,
+  "ver": "1.0.151",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b144-1.0.151/SetSod.apk",
+  "notes": "1.0.151: ไฟล์สเตอริโอที่ไม่มีนอมเล่นเป็นสเตอริโอชั้นเดียว — ไม่ยุบซ้ายกับขวา (คอรัสไม่กลวง) และไม่แยกเป็นสองชั้น"
 }
