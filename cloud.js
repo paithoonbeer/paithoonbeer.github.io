@@ -46,12 +46,16 @@ export async function headSub(cb,err){await TO(init(),8000);const u=uidOf();
 export async function metaPut19(payload){if(!user)throw new Error('not signed in');
  const meta=payload&&payload.meta!==undefined?payload.meta:(payload||{});
  const prefs=payload&&payload.prefs&&typeof payload.prefs==='object'?payload.prefs:{};
- const j=JSON.stringify({v:3,meta:meta||{},prefs,t:Date.now()});if(j.length>900000)throw new Error('meta too large');
+ // v1.0.148: also persist metroList in the same c19 JSON blob (no schema/rules change)
+ const o={v:3,meta:meta||{},prefs,t:Date.now()};
+ if(payload&&payload.metroList&&typeof payload.metroList==='object')o.metroList=payload.metroList;
+ const j=JSON.stringify(o);if(j.length>900000)throw new Error('meta too large');
  await TO(F.setDoc(F.doc(db,'bp_users',user.uid,'bk','c19'),{i:19,d:j,ts:F.serverTimestamp()}),10000);return {bytes:j.length}}
+function lite19(o){if(!o||typeof o.meta!=='object'||!o.meta)return null;const r={meta:o.meta,prefs:o.prefs&&typeof o.prefs==='object'?o.prefs:{},t:+o.t||0};if(o.metroList&&typeof o.metroList==='object')r.metroList=o.metroList;return r}
 export async function metaGet19(){if(!user)return null;const c=await TO(F.getDoc(F.doc(db,'bp_users',user.uid,'bk','c19')),8000);if(!c.exists())return null;
- try{const o=JSON.parse(c.data().d||'null');if(!o||typeof o.meta!=='object'||!o.meta)return null;return {meta:o.meta,prefs:o.prefs&&typeof o.prefs==='object'?o.prefs:{},t:+o.t||0}}catch(e){return null}}
+ try{return lite19(JSON.parse(c.data().d||'null'))}catch(e){return null}}
 export async function metaSub19(cb,err){await TO(init(),8000);const u=uidOf();
- return rsub(()=>F.doc(db,'bp_users',u,'bk','c19'),s=>{if(!s.exists())return cb(null);try{const o=JSON.parse((s.data()||{}).d||'null');if(!o||typeof o.meta!=='object'||!o.meta)return cb(null);cb({meta:o.meta,prefs:o.prefs&&typeof o.prefs==='object'?o.prefs:{},t:+o.t||0})}catch(e){cb(null)}},err)}
+ return rsub(()=>F.doc(db,'bp_users',u,'bk','c19'),s=>{if(!s.exists())return cb(null);try{cb(lite19(JSON.parse((s.data()||{}).d||'null')))}catch(e){cb(null)}},err)}
 export async function catGet(){if(!user)throw new Error('not signed in');await TO(init(),8000);const s=await TO(F.getDoc(F.doc(db,'bp_cat','v1')),10000);if(!s.exists())return null;const d=s.data()||{};if(typeof d.j==='string'){try{const a=JSON.parse(d.j);return Array.isArray(a)?a:null}catch(e){return null}}return Array.isArray(d.songs)?d.songs:null}
 // v1.0.100: per-chunk timeout + size gate + yield before JSON.parse (meta sync used to freeze UI)
 export async function restore(){const h=await TO(head(),10000);if(!h)return null;let s='';for(let i=0;i<h.n;i++){const c=await TO(F.getDoc(F.doc(db,'bp_users',user.uid,'bk','c'+i)),15000);if(!c.exists())throw new Error('backup incomplete');s+=c.data().d}

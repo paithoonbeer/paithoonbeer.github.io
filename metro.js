@@ -67,10 +67,149 @@ export function metroEl(){if(el)return el;el=document.createElement('div');el.id
  kn.addEventListener('keydown',e=>{if(e.key=='ArrowUp'||e.key=='ArrowRight'){e.preventDefault();step(1)}if((e.key==' '||e.key=='Enter')&&e.target.id=='mtap'){e.preventDefault();tap()}if(e.key=='ArrowDown'||e.key=='ArrowLeft'){e.preventDefault();step(-1)}});
  el.querySelector('#mvol').oninput=e=>{S.vol=e.target.value/100;save();if(CH)CH.vol.gain.setTargetAtTime(S.vol,ctx.currentTime,0.01);ui()};
  ui();return el}
+
+// v1.0.148: reusable song name + BPM list (localStorage bp-metro-songs; same origin for Data)
+const LSK='bp-metro-songs',LCAP=80,LISL=new Set();
+function escH(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function listNorm(o){
+  const items=[];const src=(o&&Array.isArray(o.items))?o.items:(Array.isArray(o)?o:[]);
+  for(const it of src){
+    if(!it)continue;const name=String(it.name||'').trim().slice(0,80);
+    const bpm=Math.max(30,Math.min(300,Math.round(+it.bpm||0)));if(!name||!bpm)continue;
+    let sig=+it.sig||4;if(!SIGS[sig])sig=4;
+    const id=String(it.id||('m'+Math.random().toString(36).slice(2,10)));
+    items.push({id,name,bpm,sig});if(items.length>=LCAP)break}
+  const ids=new Set(items.map(x=>x.id));
+  const activeId=(o&&o.activeId&&ids.has(o.activeId))?o.activeId:null;
+  return{v:1,items,activeId,t:+(o&&o.t)||0}}
+function listLoad(){try{return listNorm(JSON.parse(localStorage.getItem(LSK)||'{}'))}catch(e){return listNorm({})}}
+function listWrite(o,opt){
+  const n=listNorm(o);n.t=(opt&&opt.cloud)?(+o.t||+n.t||Date.now()):Date.now();
+  try{localStorage.setItem(LSK,JSON.stringify(n))}catch(e){}
+  const ev={list:n,cloud:!!(opt&&opt.cloud)};
+  LISL.forEach(f=>{try{f(n,ev)}catch(e){}});
+  try{window.dispatchEvent(new CustomEvent('bp-metro-songs',{detail:ev}))}catch(e){}
+  return n}
+function listNewId(){return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function listAdd(row){
+  const L=listLoad();const one=listNorm({items:[{...row,id:listNewId()}]}).items[0];if(!one)return null;
+  L.items.unshift(one);if(L.items.length>LCAP)L.items=L.items.slice(0,LCAP);L.activeId=one.id;listWrite(L);return one}
+function listUpdate(id,row){
+  const L=listLoad();const it=L.items.find(x=>x.id===id);if(!it)return null;
+  if(row&&row.name!=null)it.name=String(row.name||'').trim().slice(0,80);
+  if(row&&row.bpm!=null)it.bpm=Math.max(30,Math.min(300,Math.round(+row.bpm||it.bpm)));
+  if(row&&row.sig!=null&&SIGS[+row.sig])it.sig=+row.sig;
+  if(!it.name)return null;listWrite(L);return it}
+function listDelete(id){const L=listLoad();L.items=L.items.filter(x=>x.id!==id);if(L.activeId===id)L.activeId=null;listWrite(L);return L}
+function listSetActive(id){const L=listLoad();if(id&&!L.items.some(x=>x.id===id))id=null;L.activeId=id||null;listWrite(L);return L.items.find(x=>x.id===L.activeId)||null}
+function listSelect(id,applyEngine){
+  const L=listLoad();const it=L.items.find(x=>x.id===id);if(!it)return null;
+  L.activeId=it.id;listWrite(L);
+  if(applyEngine!==false){setBpm(it.bpm);if(SIGS[it.sig]){S.sig=it.sig;beat=0;save();ui()}}
+  return it}
+function listActive(){const L=listLoad();return L.items.find(x=>x.id===L.activeId)||null}
+function listApplyCloud(ml){
+  if(!ml||typeof ml!=='object')return 0;
+  const loc=listLoad(),cloud=listNorm(ml),ct=+ml.t||+cloud.t||0,lt=+loc.t||0;
+  const same=JSON.stringify({i:loc.items,a:loc.activeId})===JSON.stringify({i:cloud.items,a:cloud.activeId});
+  if(ct<lt)return 0;if(same&&(ct<=lt||!ct))return 0;
+  cloud.t=ct||Date.now();listWrite(cloud,{cloud:1});return 1}
+try{window.addEventListener('storage',e=>{if(e.key!==LSK)return;const n=listLoad();LISL.forEach(f=>{try{f(n,{list:n,cloud:0,storage:1})}catch(err){}})})}catch(e){}
+
+const MSICO='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>';
+function msEnsureCss(){if(document.getElementById('msongs-css'))return;
+  const s=document.createElement('style');s.id='msongs-css';s.textContent=`
+#msongs{position:fixed;inset:0;z-index:12000;display:flex;align-items:flex-end;justify-content:center;font-family:inherit;color:#f2f2f7}
+#msongs .ms-bk{position:absolute;inset:0;background:rgba(0,0,0,.5)}
+#msongs .ms-pn{position:relative;width:min(440px,100%);max-height:min(82vh,680px);background:#1c1c24;border:1px solid #3a3a48;border-radius:18px 18px 0 0;display:flex;flex-direction:column;box-shadow:0 -8px 40px rgba(0,0,0,.45);padding-bottom:env(safe-area-inset-bottom,0)}
+#msongs .ms-hd{display:flex;align-items:center;gap:8px;padding:12px 12px 8px;border-bottom:1px solid #2e2e3a;flex:none}
+#msongs .ms-hd b{flex:1;font-size:15px;font-weight:800}
+#msongs .ms-hd button,#msongs .ms-ft button,#msongs .ms-row button.ms-more{background:#2a2a36;border:1px solid #3a3a48;color:#f2f2f7;border-radius:10px;height:36px;min-width:36px;padding:0 10px;font:inherit;font-weight:700;cursor:pointer}
+#msongs .ms-hd .ms-add{background:#30d158;color:#04210d;border-color:transparent}
+#msongs .ms-bd{overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 10px 16px;flex:1}
+#msongs .ms-empty{color:#8e8e9a;font-size:13px;text-align:center;padding:28px 12px;line-height:1.5}
+#msongs .ms-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#252530;border:1px solid #343446;border-radius:12px;padding:10px 8px 10px 12px;margin:0 0 8px;color:inherit;cursor:pointer;font:inherit;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#msongs .ms-row.on{border-color:#30d158;background:#16321f}
+#msongs .ms-row .ms-t{flex:1;min-width:0}
+#msongs .ms-row .ms-t b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#msongs .ms-row .ms-t small{display:block;margin-top:2px;font-size:11px;font-weight:700;color:#9a9aaa}
+#msongs .ms-row button.ms-more{height:32px;min-width:32px;padding:0;flex:none;background:transparent;border-color:transparent;color:#9a9aaa;font-size:18px;letter-spacing:.05em}
+#msongs .ms-form{display:flex;flex-direction:column;gap:10px;padding:6px 4px 8px}
+#msongs .ms-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#9a9aaa}
+#msongs .ms-form input,#msongs .ms-form select{height:40px;border-radius:10px;border:1px solid #3a3a48;background:#12121a;color:#f2f2f7;padding:0 10px;font:inherit;font-size:15px;font-weight:700}
+#msongs .ms-ft{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#msongs .ms-ft .ms-del{background:#3a1518;color:#ff8a80;border-color:#5a2024;margin-right:auto}
+#msongs .ms-ft .ms-save{background:#30d158;color:#04210d;border-color:transparent}
+#msongs .ms-q{width:100%;height:36px;border-radius:10px;border:1px solid #3a3a48;background:#12121a;color:#f2f2f7;padding:0 10px;font:inherit;margin:0 0 8px;font-size:13px}
+@media (min-width:900px){#msongs{align-items:center}#msongs .ms-pn{border-radius:18px;max-height:70vh}}
+`;document.head.appendChild(s)}
+export function openMetroSongsSheet(opts){
+  opts=opts||{};msEnsureCss();
+  const prev=document.getElementById('msongs');if(prev)prev.remove();
+  const wrap=document.createElement('div');wrap.id='msongs';wrap.setAttribute('role','dialog');wrap.setAttribute('aria-label','รายการเพลงนอมสด');
+  const getBpm=()=>{try{return Math.max(30,Math.min(300,Math.round(+(opts.getBpm&&opts.getBpm())||S.bpm||100)))}catch(e){return S.bpm||100}};
+  const getSig=()=>{try{const n=+(opts.getSig&&opts.getSig())||S.sig||4;return SIGS[n]?n:4}catch(e){return S.sig||4}};
+  const hint=()=>{try{return String((opts.nameHint&&opts.nameHint())||'').trim().slice(0,80)}catch(e){return ''}};
+  const applyTo=(it)=>{if(!it)return;if(opts.applyEngine===false){listSetActive(it.id);if(opts.apply)opts.apply(it);return}
+    listSelect(it.id,true);if(opts.apply)opts.apply(it)};
+  const close=()=>{try{document.removeEventListener('keydown',onKey)}catch(e){}wrap.remove()};
+  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
+  document.addEventListener('keydown',onKey);
+  const formView=(edit)=>{
+    const it=edit||{name:hint(),bpm:getBpm(),sig:getSig()};
+    const sigOpts=Object.entries(SIGS).map(([k,v])=>`<option value="${k}"${+k===+it.sig?' selected':''}>${v}</option>`).join('');
+    wrap.querySelector('.ms-bd').innerHTML=`<form class="ms-form" id="msForm">
+      <label>ชื่อเพลง<input id="msNameIn" maxlength="80" required placeholder="เช่น ซ่อนกลิ่น" value="${escH(it.name||'')}"></label>
+      <label>BPM<input id="msBpmIn" type="number" min="30" max="300" step="1" required value="${escH(it.bpm||100)}"></label>
+      <label>ห้องเพลง<select id="msSigIn">${sigOpts}</select></label>
+      <div class="ms-ft">${edit?`<button type="button" class="ms-del" id="msDel">ลบ</button>`:''}<button type="button" class="ms-cancel" id="msCancel">ยกเลิก</button><button type="submit" class="ms-save">${edit?'บันทึก':'เพิ่ม'}</button></div>
+    </form>`;
+    const f=wrap.querySelector('#msForm');
+    f.querySelector('#msCancel').onclick=e=>{e.preventDefault();listView()};
+    f.onsubmit=e=>{e.preventDefault();const name=f.querySelector('#msNameIn').value.trim();const bpm=+f.querySelector('#msBpmIn').value;const sig=+f.querySelector('#msSigIn').value;
+      if(!name||!bpm)return;if(edit){listUpdate(edit.id,{name,bpm,sig});applyTo(listLoad().items.find(x=>x.id===edit.id)||{id:edit.id,name,bpm,sig})}
+      else{const row=listAdd({name,bpm,sig});if(row)applyTo(row)}close()};
+    if(edit){f.querySelector('#msDel').onclick=()=>confirmDel(edit)}
+    setTimeout(()=>{try{f.querySelector('#msNameIn').focus()}catch(e){}},40);
+  };
+  const confirmDel=(it)=>{
+    wrap.querySelector('.ms-bd').innerHTML=`<div class="ms-form"><div class="ms-empty">ลบ «${escH(it.name)}» ออกจากรายการ?</div>
+      <div class="ms-ft"><button type="button" class="ms-cancel" id="msNo">ยกเลิก</button><button type="button" class="ms-del" id="msYes">ลบ</button></div></div>`;
+    wrap.querySelector('#msNo').onclick=()=>formView(it);
+    wrap.querySelector('#msYes').onclick=()=>{listDelete(it.id);if(opts.apply)opts.apply(null);listView()};
+  };
+  const listView=()=>{
+    const L=listLoad();let items=L.items.slice();
+    const q=(wrap.querySelector('.ms-q')&&wrap.querySelector('.ms-q').value||'').trim().toLowerCase();
+    if(q)items=items.filter(x=>(x.name+' '+x.bpm).toLowerCase().includes(q));
+    const rows=items.map(it=>`<button type="button" class="ms-row${it.id===L.activeId?' on':''}" data-id="${escH(it.id)}"><span class="ms-t"><b>${escH(it.name)}</b><small>${escH(it.bpm)} BPM · ${escH(SIGS[it.sig]||(it.sig+'/4'))}</small></span><button type="button" class="ms-more" data-edit="${escH(it.id)}" aria-label="แก้ไข ${escH(it.name)}">⋯</button></button>`).join('');
+    const qbox=L.items.length>8?`<input class="ms-q" type="search" placeholder="ค้นชื่อหรือ BPM" value="${escH(q)}">`:'';
+    wrap.querySelector('.ms-bd').innerHTML=qbox+(rows||'<div class="ms-empty">ยังไม่มีเพลงที่เซฟ — กด + เพื่อเพิ่มชื่อเพลงพร้อม BPM</div>');
+    const qel=wrap.querySelector('.ms-q');if(qel){qel.oninput=()=>listView();try{qel.focus()}catch(e){}}
+    wrap.querySelectorAll('.ms-row').forEach(row=>{
+      const id=row.getAttribute('data-id');let t=0,lp=0,sx=0,sy=0;
+      const cancel=()=>{clearTimeout(t);t=0};
+      row.addEventListener('pointerdown',e=>{if(e.target.closest('[data-edit]'))return;sx=e.clientX;sy=e.clientY;lp=0;cancel();t=setTimeout(()=>{lp=1;const it=listLoad().items.find(x=>x.id===id);if(it)formView(it)},500)});
+      row.addEventListener('pointermove',e=>{if(t&&Math.hypot((e.clientX||0)-sx,(e.clientY||0)-sy)>10)cancel()});
+      ['pointerup','pointercancel','pointerleave'].forEach(ev=>row.addEventListener(ev,cancel));
+      row.addEventListener('click',e=>{if(e.target.closest('[data-edit]')){e.preventDefault();e.stopPropagation();const it=listLoad().items.find(x=>x.id===id);if(it)formView(it);return}
+        if(lp){e.preventDefault();return}const it=listLoad().items.find(x=>x.id===id);if(it){applyTo(it);close()}});
+    });
+  };
+  wrap.innerHTML=`<div class="ms-bk" data-close="1"></div><div class="ms-pn"><div class="ms-hd">${MSICO}<b>เพลงนอมสด</b><button type="button" class="ms-add" id="msAdd" aria-label="เพิ่มเพลง">+</button><button type="button" id="msX" aria-label="ปิด">✕</button></div><div class="ms-bd"></div></div>`;
+  wrap.querySelector('.ms-bk').onclick=close;wrap.querySelector('#msX').onclick=close;
+  wrap.querySelector('#msAdd').onclick=()=>formView(null);
+  wrap.querySelector('.ms-pn').addEventListener('click',e=>e.stopPropagation());
+  document.body.appendChild(wrap);listView();
+  return wrap}
+
 window.__metro={get ctx(){return ctx},get S(){return S},get clicks(){return CLK},get accents(){return ACC},get state(){return{...S,running:!!timer,ctxTime:ctx&&ctx.currentTime,sched:beat}},setBpm:setBpm,
  // v1.0.36: one-page นอมสด block drives the same engine (no second metronome)
  start:()=>{if(!timer)return start()},stop:()=>{if(timer)stop()},toggle:()=>timer?stop():start(),tap:tap,get taps(){return taps.length},
  setOut:o=>{if(o!='left'&&o!='right')o='both';S.out=o;save();route();ui()},setSig:n=>{n=+n;if(!SIGS[n])return;S.sig=n;beat=0;save();ui()},
- on:f=>{LIS.add(f);return()=>LIS.delete(f)},off:f=>LIS.delete(f),sigs:SIGS};
+ on:f=>{LIS.add(f);return()=>LIS.delete(f)},off:f=>LIS.delete(f),sigs:SIGS,
+ // v1.0.148 named list
+ listGet:listLoad,listPack:listLoad,listAdd,listUpdate,listDelete,listSelect,listSetActive,listActive,listApply:listApplyCloud,
+ listOn:f=>{LISL.add(f);return()=>LISL.delete(f)},openList:openMetroSongsSheet};
 
 window.__metroNew={async render(name,vol){const sv=[ctx,master,NB,S.snd,CH,S.vol];ctx=new OfflineAudioContext(1,22050,44100);NB=null;S.vol=vol;CH=chain(ctx);master=CH.inp;CH.out.connect(ctx.destination);S.snd=name;click(0.01,true,false);click(0.26,false,false);const b=await ctx.startRendering();[ctx,master,NB,S.snd,CH,S.vol]=sv;return b.getChannelData(0)}};

@@ -237,6 +237,12 @@ body.op36-big #op-dualui{--dk:clamp(290px,calc(var(--dd-vvh,100dvh) * .41),520px
 #op-dualui .dd-pill{font-size:11px;font-weight:800;height:22px;padding:0 8px;border-radius:999px;background:#262632;color:#cfcfda;white-space:nowrap;display:inline-flex;align-items:center;border:1px solid transparent}
 #op-dualui button.dd-pill{border-color:var(--d6-line)}
 #op-dualui .dd-pill.on,#op-dualui .dd-pill.ok{background:var(--d6-acd);color:var(--d6-ac)}
+#op-dualui .dd-mlist{width:22px;height:22px;border-radius:8px;display:grid;place-items:center;background:transparent;color:var(--d6-mut);border:1px solid var(--d6-line);padding:0;flex:none}
+#op-dualui .dd-mlist svg{width:14px;height:14px}
+#op-dualui .dd-mlist.on,#op-dualui .dd-mlist:hover{color:var(--d6-ac);border-color:rgba(48,209,88,.55)}
+#op-dualui .dd-mlist-bpm{display:none;margin:0 auto 2px}
+#op-dualui .dd-mname{display:block;max-width:100%;margin-top:2px;padding:0;border:0;background:transparent;font:inherit;font-size:9.5px;font-weight:800;color:var(--d6-ac);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;cursor:pointer;line-height:1.2}
+#op-dualui .dd-mname[hidden]{display:none!important}
 #op-dualui .dd-metro.on{border-color:rgba(48,209,88,.45)}
 #op-dualui .dd-mctl{display:grid;grid-template-columns:42px minmax(0,1fr);grid-template-areas:"go bpm" "tap tap";gap:6px;align-items:center}
 #op-dualui .dd-mgo{grid-area:go;width:42px;height:44px;border-radius:13px;background:var(--d6-ac);color:#04210d;display:grid;place-items:center}
@@ -289,7 +295,7 @@ body.op36-big #op-dualui .dd-bpm b{font-size:18px}
 body.op36-big #op-dualui .dd-beats{display:none}
 body.op36-big #op-dualui .dd-tap{height:46px}
 body.op36-big #op-dualui .dd-tap small{display:none}
-@container blk (max-width:340px){body.op36-big #op-dualui .dd-metro .dd-bt{display:none}}
+@container blk (max-width:340px){body.op36-big #op-dualui .dd-metro .dd-bt{display:none}body.op36-big #op-dualui .dd-mlist-bpm{display:grid}}
 body.op36-big #op-dualui .dd-mixer{container-type:normal;width:56px;padding:4px}
 body.op36-big #op-dualui .dd-mixer .dd-bt{display:none}
 body.op36-big #op-dualui .dd-mxbody{width:46px;height:44px;padding:0;justify-content:center}
@@ -370,6 +376,7 @@ body.op36-big #op-dualui .dd-mstep{width:30px;height:40px}
   #op-dualui .dd-dock{grid-template-columns:minmax(0,1fr) 54px}
   #op-dualui .dd-blk{flex-direction:row;align-items:center;padding:4px 6px;gap:6px}
   #op-dualui .dd-metro .dd-bt,#op-dualui .dd-beats,#op-dualui .dd-tap small{display:none}
+  #op-dualui .dd-mlist-bpm{display:grid}
   #op-dualui .dd-mctl{flex:1;grid-template-columns:44px auto minmax(96px,1fr);grid-template-areas:"go bpm tap";min-width:0}
   #op-dualui .dd-mbpm{grid-template-columns:30px auto 30px}
   #op-dualui .dd-mstep{width:30px;height:44px}
