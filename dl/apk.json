@@ -1,6 +1,6 @@
 {
-  "build": 146,
-  "ver": "1.0.153",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b146-1.0.153/SetSod.apk",
-  "notes": "1.0.153: ปุ่มเพิ่มลิสเพลง · ชื่อลิสต์ที่เลือกโชว์ที่หัวลิสต์ทั้งแท็บคืนนี้และหน้าไลฟ์"
+  "build": 147,
+  "ver": "1.0.154",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b147-1.0.154/SetSod.apk",
+  "notes": "1.0.154: ชื่อลิสต์ที่ใช้อยู่โชว์ในแถบหัวลิสต์วันนี้ — ลิสต์เก่าที่ยังไม่ตั้งชื่อจะขึ้นว่า ลิสที่ไม่ได้ตั้งชื่อ"
 }
