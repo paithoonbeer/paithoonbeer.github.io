@@ -10,7 +10,8 @@ function chain(c){const inp=c.createGain(),drive=c.createGain(),cmp=c.createDyna
  const n=2048,cv=new Float32Array(n);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;cv[i]=Math.tanh(1.5*x)/Math.tanh(1.5)*0.985}sh.curve=cv;sh.oversample='none';
  inp.connect(drive);drive.connect(cmp);cmp.connect(mk);mk.connect(vol);vol.connect(lim);lim.connect(sh);vol.gain.value=S.vol;return{inp,vol,out:sh}}
 let CH=null;
-function initCtx(){const sh=window.__bpCtx&&window.__bpCtx();if(ctx&&ctx===sh&&ctx.state!=='closed')return;if(ctx&&!sh&&ctx.state!=='closed')return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}ctx=sh||new (window.AudioContext||window.webkitAudioContext)();NB=null;CH=chain(ctx);master=CH.inp;const m=ctx.createChannelMerger(2);CH._m=m;route();m.connect(ctx.destination)}
+function initCtx(){const sh=window.__bpCtx&&window.__bpCtx();if(ctx&&ctx===sh&&ctx.state!=='closed')return;if(ctx&&!sh&&ctx.state!=='closed')return;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}ctx=sh||new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});NB=null;CH=chain(ctx);master=CH.inp;const m=ctx.createChannelMerger(2);CH._m=m;route();m.connect(ctx.destination);
+ try{const z=ctx.createBuffer(1,8,ctx.sampleRate),s=ctx.createBufferSource();s.buffer=z;s.connect(m);s.start()}catch(e){}}
 function route(){if(!CH)return;const m=CH._m,o=CH.out;o.disconnect();if(S.out!='right')o.connect(m,0,0);if(S.out!='left')o.connect(m,0,1)}
 const SOUNDS={beep:'บี๊บ',wood:'เคาะไม้',cow:'คาวเบลล์',rim:'ริมช็อต',hat:'ไฮแฮต',kick:'กระเดื่อง',clave:'คลาฟ',digi:'ดิจิทัล'};
 let NB=null;function noise(){if(NB)return NB;NB=ctx.createBuffer(1,ctx.sampleRate*0.2,ctx.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NB}
@@ -29,8 +30,13 @@ function click(t,acc,sec){CLK++;if(acc)ACC++;const k=acc?1:sec?.85:.72,u=acc?1.3
  default:osc(t,'square',(acc?2000:sec?1600:1300),k*0.6,0.05);osc(t,'sine',(acc?2000:sec?1600:1300),k*0.6,0.05)}}
 function sched(){while(next<ctx.currentTime+0.12){const b=beat%S.sig;click(next,b==0&&S.sig>1,S.sig==6&&b==3);queue.push({b,t:next});next+=60/S.bpm;beat++}}
 function draw(){const now=ctx.currentTime;let cur=null;while(queue.length&&queue[0].t<=now){cur=queue.shift()}if(cur!=null)emit(cur.b);if(cur!=null&&el){el.querySelectorAll('.ml').forEach((l,i)=>l.classList.toggle('hit',i==cur.b));el.querySelector('#mbeat').textContent=cur.b+1}raf=requestAnimationFrame(draw)}
-async function start(){initCtx();const rp=ctx.resume();await Promise.race([rp.catch(()=>{}),new Promise(r=>setTimeout(r,300))]);beat=0;queue=[];next=ctx.currentTime+0.06;sched();timer=setInterval(sched,25);raf=requestAnimationFrame(draw);
- try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}ui()}
+function start(){const t0=performance.now();initCtx();try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}beat=0;queue=[];
+ // 1.0.152: schedule the first click immediately. Waiting for resume (up to 300 ms) and then
+ // adding 60 ms put the beat after the finger had already left the button.
+ next=ctx.currentTime+(ctx.state==='running'?0.008:0.012);sched();timer=setInterval(sched,25);raf=requestAnimationFrame(draw);
+ const ahead=(next-60/S.bpm)-ctx.currentTime; // time of the click that was just queued first
+ try{const q0=queue[0];window.__metroLat={press:t0,sched:performance.now(),aheadMs:q0?Math.round((q0.t-ctx.currentTime)*1000):null,state:ctx.state}}catch(e){}
+ if('wakeLock' in navigator){navigator.wakeLock.request('screen').then(w=>{if(timer)wake=w}).catch(()=>{})}ui()}
 function stop(){clearInterval(timer);timer=null;cancelAnimationFrame(raf);queue=[];if(wake){wake.release().catch(()=>{});wake=null}if(el)el.querySelectorAll('.ml').forEach(l=>l.classList.remove('hit'));ui()}
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState=='visible'&&timer&&!wake){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
 function setBpm(v){S.bpm=Math.max(30,Math.min(300,Math.round(v)));save();ui()}
@@ -53,8 +59,9 @@ export function metroEl(){if(el)return el;el=document.createElement('div');el.id
  <div class="mcard"><div class="lb">ความดัง <span id="mvv"></span></div><input id="mvol" type="range" min="0" max="200" step="5"><div class="small">เกิน 100% = บูสต์ (มีลิมิตเตอร์กันแตก)</div></div>
  <div class="small">เมโทรนอมเล่นแยกจากเพลง (เปิดพร้อมเพลงได้) • ใช้ได้แบบออฟไลน์</div>
 </div>`;
+ el.addEventListener('pointerdown',e=>{const b=e.target.closest('#mgo');if(!b||e.button>0)return;e.preventDefault();b._pd=performance.now();timer?stop():start()});
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.d)setBpm(S.bpm+(+b.dataset.d));else if(b.id=='mgo')timer?stop():start();
+  if(b.dataset.d)setBpm(S.bpm+(+b.dataset.d));else if(b.id=='mgo'){if(performance.now()-(b._pd||0)<800)return;timer?stop():start()}
   else if(b.dataset.snd){S.snd=b.dataset.snd;save();ui();initCtx();ctx.resume().then(()=>click(ctx.currentTime+0.02,true,false))}else if(b.dataset.sig){S.sig=+b.dataset.sig;beat=0;save();ui()}else if(b.dataset.out){S.out=b.dataset.out;save();route();ui()}});
  const kn=el.querySelector('#knob');let drag=null;
  const ang=e=>{const r=kn.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};

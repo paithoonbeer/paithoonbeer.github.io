@@ -1,5 +1,5 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs} from './data-nom.js?v=1.0.59';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs} from './data-nom.js?v=1.0.61';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.60';
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -689,7 +689,7 @@ export function createStudio(ui){
    *  otherwise mix + (g−1)·stem is exact */
   /** 1.0.43: 🧹 สะอาด always runs the heard pipeline (even with every lane open) so denoiseBed can scrub hiss */
   /** 1.0.57 🎹: hidden chorus EQ + sidechain dip on keys/other (not the mixer faders) */
-  const KEEP_CLARITY={liftDb:2.5,mud:-1.5,pres:2,air:1,dipDb:2.5};
+  const KEEP_CLARITY={liftDb:3,mud:-2,pres:3.5,air:2.2,dipDb:2.5};
   function keepClarityEq(eq){return {lo:+(eq&&eq.lo)||0,mid:+(eq&&eq.mid)||0,hi:+(eq&&eq.hi)||0,mud:KEEP_CLARITY.mud,pres:KEEP_CLARITY.pres,air:KEEP_CLARITY.air}}
   function needsHeard(){return canUnmix()&&(!!state.deepClean||!!state.keep||musicTracks().some(t=>{const g=heardGain(t,t.clips[0]);return g<0.25-1e-6||(g>0&&!eqFlat(t.eq))}))}
   function heardReady(){const h=state._heard;return needsHeard()&&h&&h.buf&&h.key===heardKey()?h.buf:null}
@@ -2133,10 +2133,14 @@ export function createStudio(ui){
 
   function newProject(){
     stopPlay();state.tracks=[];state.buffers.clear();state.mixBuf=null;state.ghosts=[];state.title='Untitled';state.bpm=120;state.t0=0;state.offset=0;state.dirty=false;state.markers=[];
-    state.undo.length=0;state.redo.length=0;
+    state.undo.length=0;state.redo.length=0;state.sel={track:0,clip:null,notes:[]};state.playOnly=null;state._heard=null;
+    state.maxCut=false;state.deepClean=false;state.keep=false;state.push=false;state.recipe=null;
+    try{Object.assign(UNMIX,UNMIX_DEFAULT)}catch(e){}
     [['กลอง',COLS[0],'drums'],['เบส',COLS[1],'bass'],['กีตาร์',COLS[5],'guitar'],['คีย์บอร์ด',COLS[7],'keys'],['ดนตรีอื่นๆ',COLS[2],'other'],['ร้อง',COLS[3],'vocals']]
       .forEach(([n,c,k])=>{const t=addAudioTrack(n,c);t.stem=k});
+    try{setMasterVol(100)}catch(e){}
     renderAll();
+    try{ui.onNewProject?.()}catch(e){}
   }
 
   /* persistence — buffers as wav in idb */

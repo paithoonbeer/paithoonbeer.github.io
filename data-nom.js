@@ -160,6 +160,48 @@ function busGains(env,sr,look){
   return{g,maxGr};
 }
 function applyGains(x,g){const y=new Float32Array(x.length);for(let i=0;i<x.length;i++)y[i]=x[i]*g[i];return y}
+function biqRun(x,b0,b1,b2,a1,a2){const y=new Float32Array(x.length);let x1=0,x2=0,y1=0,y2=0;for(let i=0;i<x.length;i++){const o=b0*x[i]+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=x[i];y2=y1;y1=o;y[i]=o}return y}
+function lpSplit(x,f,sr){const w=Math.tan(Math.PI*f/sr),n=1/(1+w*1.41421356237+w*w),b0=w*w*n,b1=2*b0,b2=b0,a1=2*(w*w-1)*n,a2=(1-1.41421356237*w+w*w)*n;const lo=biqRun(biqRun(x,b0,b1,b2,a1,a2),b0,b1,b2,a1,a2);const hi=new Float32Array(x.length);for(let i=0;i<x.length;i++)hi[i]=x[i]-lo[i];return{lo,hi}}
+function boxSmooth(x,rad){
+  const n=x.length,y=new Float32Array(n),cs=new Float64Array(n+1);
+  for(let i=0;i<n;i++)cs[i+1]=cs[i]+x[i];
+  for(let i=0;i<n;i++){const i0=i>rad?i-rad:0,i1=i+rad<n?i+rad:n;y[i]=(cs[i1]-cs[i0])/(i1-i0)}
+  return y;
+}
+/** 1.0.152: a doubled chorus often lives in the side, so a phone (L+R) cancels the words.
+ *  Where the 300 Hz–6.5 kHz band disagrees, both sides take the ONE channel that holds
+ *  more of that band for the whole file. Same samples, no new phase, no presence boost.
+ *  In-phase music (correlation already high) is left stereo. Bass below 300 Hz and air
+ *  above 6.5 kHz stay where they were. */
+export function clarifyPair(L,R,sr){
+  if(!L||!R||L.length!==R.length||L.length<64)return[L,R];
+  const n=L.length;
+  const As=lpSplit(L,300,sr),Bs=lpSplit(R,300,sr);
+  const Av=lpSplit(As.hi,6500,sr),Bv=lpSplit(Bs.hi,6500,sr);
+  const vL=Av.lo,vR=Bv.lo;
+  let eL=0,eR=0;
+  for(let i=0;i<n;i+=4){const u=vL[i],v=vR[i];eL+=u*u;eR+=v*v}
+  const tgt=eL>=eR?vL:vR;
+  const hop=Math.max(32,sr*0.02|0),win=hop*2,a=new Float32Array(n);
+  for(let s=0;s+win<=n;s+=hop){
+    let c=0,p=0,q=0;
+    for(let i=s;i<s+win;i+=2){const u=vL[i],v=vR[i];c+=u*v;p+=u*u;q+=v*v}
+    const corr=c/Math.sqrt(p*q+1e-18);
+    let want=0;
+    if(corr<0.1)want=0.9;
+    else if(corr<0.45)want=0.9*(0.45-corr)/0.35;
+    const e2=Math.min(n,s+hop);
+    for(let i=s;i<e2;i++)a[i]=want;
+  }
+  const as=boxSmooth(a,Math.max(8,sr*0.025|0));
+  const oL=new Float32Array(n),oR=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const g=as[i];
+    oL[i]=As.lo[i]+Av.hi[i]+(1-g)*vL[i]+g*tgt[i];
+    oR[i]=Bs.lo[i]+Bv.hi[i]+(1-g)*vR[i]+g*tgt[i];
+  }
+  return[oL,oR];
+}
 /** One channel, or several channels with one linked gain (stereo image stays put). */
 export function masterMusic(x,sr,target,tpDb,opt){
   const r=masterLinked([x],sr,target,tpDb,opt);
@@ -167,6 +209,7 @@ export function masterMusic(x,sr,target,tpDb,opt){
 }
 export function masterLinked(channels,sr,target,tpDb,opt){
   opt=opt||{};tpDb=tpDb==null?-1:tpDb;
+  if(channels.length>1&&opt.clarify!==false){const c=clarifyPair(channels[0],channels[1],sr);channels=[c[0],c[1],...channels.slice(2)]}
   const n=channels[0].length,env=new Float32Array(n);
   for(const ch of channels){for(let i=0;i<n;i++){const a=ch[i]<0?-ch[i]:ch[i];if(a>env[i])env[i]=a}}
   const look=Math.max(1,Math.floor(0.005*sr));
