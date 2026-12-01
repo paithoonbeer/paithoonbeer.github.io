@@ -1,5 +1,8 @@
-/* SetSod Data 1.0.57 — clean mute / solo / volume / per-lane EQ on AI stems + deep residual denoise.
- * Source = mix + Σ (G_k(f) − 1)·S_k   (1.0.33 "mix − muted stem", now per frequency: G = gain × lane EQ)
+/* SetSod Data 1.0.60 — clean mute / solo / volume / per-lane EQ on AI stems + deep residual denoise.
+ * 1.0.60: gains are real multipliers on the original mix. A stem's own phase is never
+ * added or subtracted — separation models rebuild chorus with a scrambled phase, and
+ * mixing that phase back in is what made the vocal sound metallic / ต่างดาว.
+ * Source level = mix × (1 + Σ (G_k−1)·|S_k| / |mix|)   (phase stays the recording's)
  * then a soft mask per STFT bin cleans what the AI lanes left behind of the stems that were turned off:
  *   keep = Σ G²·|S_k|²      cut = Σ w(G)·γ·cutMul_k(f)·|S_k|²      w = ((1−G)·max(0,1−4G))²  (0 from 25 % up)
  *   M = max(floor·floorMul(f), keep/(keep+cut))
@@ -153,32 +156,29 @@ export async function renderHeard(o){
     const gkq=(k,q)=>G[k][q]*(isMask[k]?dip[q]:1);
     for(let i=0;i<N;i++){const j=start+i;if(j>=0&&j<n){re[i]=mL[j]*win[i];im[i]=mR[j]*win[i]}else{re[i]=0;im[i]=0}}
     fft(pl,re,im,false);
-    if(RESID&&anyCut&&!anyExtra){ // ✂ extra cut / ✂max = opt-in: the mask may then reach into the kept lanes too (old way)
-      // 1.0.39 (t328u): the masks only clean what NO lane holds (residual = mix − Σ lanes); the lanes that are heard are added
-      // back untouched at G·S. The 1.0.35–1.0.38 mask also hit the kept lanes wherever a muted lane was loud (kick under the
-      // bass, lead under the chorus) → kept instruments −3…−6 dB and watery/phasey.
-      for(let k=0;k<K;k++){const a=sRe[r][k],b=sIm[r][k];for(let i=0;i<N;i++){re[i]-=a[i];im[i]-=b[i]}}
-      unpackGain(re,im);
-      for(let k=0;k<K;k++){const a=sRe[r][k],b=sIm[r][k];
-        for(let q=0;q<=N/2;q++){const g=gkq(k,q);if(g===0)continue;re[q]+=g*a[q];im[q]+=g*b[q];if(q>0&&q<N/2){const q2=N-q;re[q2]+=g*a[q2];im[q2]+=g*b[q2]}}}
-    }else if(RESID&&SOFT&&anyCut){
-      // 1.0.40 (t333u): ✂ extra cut / ✂max no longer runs the deep mask over the whole bed ("alien" sound). The residual
-      // (what no lane holds) gets the deep mask; the heard lanes only a SOFT one: gain^SOFT_EXP, never below SOFT_FLOOR
-      // (−6 dB), so the drum bleed inside them is turned down without the bubbling/watery musical noise.
-      for(let q=0;q<B;q++){softL[q]=Math.max(SOFT_FLOOR,Math.pow(gainL[q],SOFT_EXP));softR[q]=Math.max(SOFT_FLOOR,Math.pow(gainR[q],SOFT_EXP))}
-      kRe.fill(0);kIm.fill(0);
-      for(let k=0;k<K;k++){const a=sRe[r][k],b=sIm[r][k];for(let i=0;i<N;i++){re[i]-=a[i];im[i]-=b[i]}
-        for(let q=0;q<=N/2;q++){const g=gkq(k,q);if(g===0)continue;kRe[q]+=g*a[q];kIm[q]+=g*b[q];if(q>0&&q<N/2){const q2=N-q;kRe[q2]+=g*a[q2];kIm[q2]+=g*b[q2]}}}
-      unpackGain(re,im);unpackGain(kRe,kIm,softL,softR);
-      for(let i=0;i<N;i++){re[i]+=kRe[i];im[i]+=kIm[i]}
-    }else{
-    for(let k=0;k<K;k++){
-      const a=sRe[r][k],b=sIm[r][k];let flat=true;for(let q=0;q<B;q++)if(Math.abs(gkq(k,q)-1)>1e-6){flat=false;break}
-      if(flat)continue;
-      for(let q=0;q<B;q++){const d=gkq(k,q)-1;if(d===0)continue;re[q]+=d*a[q];im[q]+=d*b[q];if(q>0&&q<N/2){const q2=N-q;re[q2]+=d*a[q2];im[q2]+=d*b[q2]}}
+    // 1.0.60: magnitude-only gain on the mix's own phase. Adding (G−1)·S used the
+    // separator's phase; on stacked chorus that phase is scrambled and the voice goes metallic.
+    const accL=new Float32Array(B),accR=new Float32Array(B);let nMag=0;
+    for(let d=-TR;d<=TR;d++){const x=f+d;if(x<0||x>=frames)continue;const rr=x%RS;nMag++;
+      for(let k=0;k<K;k++){const a=sRe[rr][k],b=sIm[rr][k];
+        for(let q=0;q<B;q++){const gq=gkq(k,q);if(Math.abs(gq-1)<1e-5)continue;
+          const q2=(N-q)%N;
+          const lr=0.5*(a[q]+a[q2]),li=0.5*(b[q]-b[q2]),rr2=0.5*(b[q]+b[q2]),ri=-0.5*(a[q]-a[q2]);
+          let mul=1;if(gq<0.25&&C[k][q]>1)mul=Math.min(2.2,Math.sqrt(C[k][q]/Math.max(1,GAMMA)));
+          accL[q]+=(gq-1)*Math.hypot(lr,li)*mul;accR[q]+=(gq-1)*Math.hypot(rr2,ri)*mul}}}
+    if(nMag>1){const z=1/nMag;for(let q=0;q<B;q++){accL[q]*=z;accR[q]*=z}}
+    boxF(accL,sm1);accL.set(sm1);boxF(accR,sm1);accR.set(sm1);
+    const FLOOR_G=0.02,CEIL_G=4;
+    for(let q=0;q<B;q++){
+      const q2=(N-q)%N;
+      const lr=0.5*(re[q]+re[q2]),li=0.5*(im[q]-im[q2]),rr2=0.5*(im[q]+im[q2]),ri=-0.5*(re[q]-re[q2]);
+      const mLm=Math.hypot(lr,li),mRm=Math.hypot(rr2,ri);
+      let gl=mLm>1e-7?1+accL[q]/mLm:(accL[q]<0?FLOOR_G:1);
+      let gr=mRm>1e-7?1+accR[q]/mRm:(accR[q]<0?FLOOR_G:1);
+      gainL[q]=gl<FLOOR_G?FLOOR_G:gl>CEIL_G?CEIL_G:gl;
+      gainR[q]=gr<FLOOR_G?FLOOR_G:gr>CEIL_G?CEIL_G:gr;
     }
     unpackGain(re,im);
-    }
     fft(pl,re,im,true);
     for(let i=0;i<N;i++){const j=start+i;if(j<0||j>=n)continue;const w=win[i];outL[j]+=re[i]/N*w;outR[j]+=im[i]/N*w}
     for(let h=f-R;h<=f+R-1;h++){if(h<0||h>=hops)continue;if(++cnt[h]===need[h]){const a=h*H,b=Math.min(n,a+H);for(let j=a;j<b;j++){const w=wsum[j]>1e-6?wsum[j]:1;outL[j]/=w;outR[j]/=w}ready[h]=1}}
