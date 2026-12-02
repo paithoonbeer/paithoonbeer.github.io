@@ -1,8 +1,9 @@
-/* SetSod Data 1.0.60 — clean mute / solo / volume / per-lane EQ on AI stems + deep residual denoise.
+/* SetSod Data 1.0.66 — clean mute / solo / volume / per-lane EQ on AI stems + deep residual denoise.
  * 1.0.60: gains are real multipliers on the original mix. A stem's own phase is never
  * added or subtracted — separation models rebuild chorus with a scrambled phase, and
  * mixing that phase back in is what made the vocal sound metallic / ต่างดาว.
- * Source level = mix × (1 + Σ (G_k−1)·|S_k| / |mix|)   (phase stays the recording's)
+ * Source level = mix × (1 + Σ (G_k−1)·|S_k| / |mix|)   (phase stays the recording's)  — for HEARD lanes only
+ * 1.0.66: a muted lane (G < 25 %) is subtracted linearly (mix − (1−G)·S_k) — the magnitude version left the lead ≈6 dB down.
  * then a soft mask per STFT bin cleans what the AI lanes left behind of the stems that were turned off:
  *   keep = Σ G²·|S_k|²      cut = Σ w(G)·γ·cutMul_k(f)·|S_k|²      w = ((1−G)·max(0,1−4G))²  (0 from 25 % up)
  *   M = max(floor·floorMul(f), keep/(keep+cut))
@@ -156,27 +157,39 @@ export async function renderHeard(o){
     const gkq=(k,q)=>G[k][q]*(isMask[k]?dip[q]:1);
     for(let i=0;i<N;i++){const j=start+i;if(j>=0&&j<n){re[i]=mL[j]*win[i];im[i]=mR[j]*win[i]}else{re[i]=0;im[i]=0}}
     fft(pl,re,im,false);
-    // 1.0.60: magnitude-only gain on the mix's own phase. Adding (G−1)·S used the
-    // separator's phase; on stacked chorus that phase is scrambled and the voice goes metallic.
+    // Data 1.0.66 (MUS-21): a MUTED lane (or one below 25 %) is taken out linearly — mix − (1−G)·S, exactly like the live
+    // "mix − stem" path. 1.0.60 reduced muted lanes only by a 5×5-smoothed magnitude ratio, which blurred the voice's
+    // narrow harmonics: with a perfect lead stem the lead was only ≈6 dB down, so ปิดร้องนำ still sang.
+    // Linear subtraction has no musical noise (no mask) and touches nothing the separator did not put in that lane.
+    if(!anyHeard){re.fill(0);im.fill(0)}
+    else for(let k=0;k<K;k++){const a=sRe[r][k],b=sIm[r][k];
+      for(let q=0;q<=N/2;q++){const gq=gkq(k,q);if(gq>=0.25)continue;const d=1-gq;
+        re[q]-=d*a[q];im[q]-=d*b[q];if(q>0&&q<N/2){const q2=N-q;re[q2]-=d*a[q2];im[q2]-=d*b[q2]}}}
+    // 1.0.60 (kept): lanes that are HEARD at another level (vol, ⭐/📢 +3 dB, 🎹 chorus lift, EQ) change by a
+    // magnitude-only gain on the recording's own phase. Adding (G−1)·S used the separator's phase; on stacked chorus
+    // that phase is scrambled and the voice goes metallic.
     const accL=new Float32Array(B),accR=new Float32Array(B);let nMag=0;
     for(let d=-TR;d<=TR;d++){const x=f+d;if(x<0||x>=frames)continue;const rr=x%RS;nMag++;
       for(let k=0;k<K;k++){const a=sRe[rr][k],b=sIm[rr][k];
-        for(let q=0;q<B;q++){const gq=gkq(k,q);if(Math.abs(gq-1)<1e-5)continue;
+        for(let q=0;q<B;q++){const gq=gkq(k,q);if(Math.abs(gq-1)<1e-5||gq<0.25)continue;
           const q2=(N-q)%N;
           const lr=0.5*(a[q]+a[q2]),li=0.5*(b[q]-b[q2]),rr2=0.5*(b[q]+b[q2]),ri=-0.5*(a[q]-a[q2]);
-          let mul=1;if(gq<0.25&&C[k][q]>1)mul=Math.min(2.2,Math.sqrt(C[k][q]/Math.max(1,GAMMA)));
-          accL[q]+=(gq-1)*Math.hypot(lr,li)*mul;accR[q]+=(gq-1)*Math.hypot(rr2,ri)*mul}}}
+          accL[q]+=(gq-1)*Math.hypot(lr,li);accR[q]+=(gq-1)*Math.hypot(rr2,ri)}}}
     if(nMag>1){const z=1/nMag;for(let q=0;q<B;q++){accL[q]*=z;accR[q]*=z}}
     boxF(accL,sm1);accL.set(sm1);boxF(accR,sm1);accR.set(sm1);
+    // ✂ extra cut / ✂max (opt-in): the smoothed keep/cut mask above trims what the muted lanes left behind, softly
+    // (gain^SOFT_EXP, never below SOFT_FLOOR) so the bed does not bubble. Default mute does not use it.
+    if(anyExtra&&anyCut){for(let q=0;q<B;q++){softL[q]=Math.max(SOFT_FLOOR,Math.pow(gainL[q],SOFT_EXP));softR[q]=Math.max(SOFT_FLOOR,Math.pow(gainR[q],SOFT_EXP))}}
+    else{softL.fill(1);softR.fill(1)}
     const FLOOR_G=0.02,CEIL_G=4;
     for(let q=0;q<B;q++){
       const q2=(N-q)%N;
       const lr=0.5*(re[q]+re[q2]),li=0.5*(im[q]-im[q2]),rr2=0.5*(im[q]+im[q2]),ri=-0.5*(re[q]-re[q2]);
       const mLm=Math.hypot(lr,li),mRm=Math.hypot(rr2,ri);
-      let gl=mLm>1e-7?1+accL[q]/mLm:(accL[q]<0?FLOOR_G:1);
-      let gr=mRm>1e-7?1+accR[q]/mRm:(accR[q]<0?FLOOR_G:1);
-      gainL[q]=gl<FLOOR_G?FLOOR_G:gl>CEIL_G?CEIL_G:gl;
-      gainR[q]=gr<FLOOR_G?FLOOR_G:gr>CEIL_G?CEIL_G:gr;
+      let gl=accL[q]===0?1:mLm>1e-7?1+accL[q]/mLm:(accL[q]<0?FLOOR_G:1);
+      let gr=accR[q]===0?1:mRm>1e-7?1+accR[q]/mRm:(accR[q]<0?FLOOR_G:1);
+      gl=gl<FLOOR_G?FLOOR_G:gl>CEIL_G?CEIL_G:gl;gr=gr<FLOOR_G?FLOOR_G:gr>CEIL_G?CEIL_G:gr;
+      gainL[q]=gl*softL[q];gainR[q]=gr*softR[q];
     }
     unpackGain(re,im);
     fft(pl,re,im,true);

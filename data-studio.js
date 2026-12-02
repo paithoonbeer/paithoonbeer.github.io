@@ -1,7 +1,7 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
 import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs} from './data-nom.js?v=1.0.61';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
-import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.60';
+import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.66';
 import {mxKindFrom,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
 import {vocDefizzLR} from './vocdefizz.js?v=1.0.65';
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -826,7 +826,9 @@ export function createStudio(ui){
       // In mix-minus mode skip unmuted demucs stems as additive sources (they'd double/gap)
       const isGuide=tr.stem==='click'||tr.stem==='countin';
       for(const c of tr.clips||[]){
-        const buf=clipAudio(tr,c);if(!buf)continue;
+        // Data 1.0.66 (MUS-21): the bed is the RAW mix, so a lane is taken out with its RAW stem. Subtracting the
+        // 🎙 ตัดฟู่ copy left the muted lead's 8–12 kHz "s/ch" in the bed (mix − defizz(lead) = lead's fizz).
+        const buf=(mixMode&&!isGuide)?state.buffers.get(c.buf):clipAudio(tr,c);if(!buf)continue;
         const clipDur=clipAbsDur(c,buf);
         if(c.start+clipDur<=playFrom+1e-4)continue;
         const L=buf.getChannelData(0);
@@ -834,14 +836,18 @@ export function createStudio(ui){
         let role='add';
         if(mixMode&&!isGuide)role='sub'; // subtract when this stem should be silent
         if(!mixMode)role='add';
-        jobs.push({
+        const job={
           tr,L,R,sr:buf.sampleRate,start:c.start,offset:c.offset||0,dur:clipDur,
           gain:c.gain||1,len:L.length,guide:isGuide,role,clip:c,scale:c.mixScale!=null?+c.mixScale:1
-        });
+        };
+        // the mx13 A/B EQ + duck overlay keeps hearing the 🎙 ตัดฟู่ copy, as before 1.0.66 (only the take-out changed)
+        const fz=role==='sub'?clipAudio(tr,c):null;
+        if(fz&&fz!==buf&&fz.length===buf.length){const fL=fz.getChannelData(0);job.mx={L:fL,R:fz.numberOfChannels>1?fz.getChannelData(1):fL,sr:fz.sampleRate,start:job.start,offset:job.offset,dur:job.dur,len:fL.length}}
+        jobs.push(job);
       }
     }
     if(mixMode)for(const tr of ghostTracks())for(const c of tr.clips){ // 1.0.38: deleted AI lanes stay out of the bed
-      const buf=clipAudio(tr,c);if(!buf)continue;const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
+      const buf=state.buffers.get(c.buf);if(!buf)continue;const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
       jobs.push({tr,L,R,sr:buf.sampleRate,start:c.start,offset:c.offset||0,dur:clipAbsDur(c,buf),gain:c.gain||1,len:L.length,guide:false,role:'sub',clip:c,scale:c.mixScale!=null?+c.mixScale:1});
     }
     const keep=a.createConstantSource();keep.offset.value=0;
@@ -928,7 +934,7 @@ export function createStudio(ui){
           for(let j=0;j<jobs.length;j++){
             const cl=jobs[j];if(cl.role!=='sub'&&cl.role!=='add')continue;
             if(mxKindFrom(cl.tr.stem,cl.tr.name)!=='vocal')continue;
-            const sm=sampleJobAt(cl,t);if(!sm)continue;
+            const sm=sampleJobAt(cl.mx||cl,t);if(!sm)continue;
             const g=cl._cur!=null?cl._cur:Math.max(0,(cl.tr.vol||0)/100);
             v+=(sm[0]+sm[1])*0.5*g;
           }
@@ -942,7 +948,7 @@ export function createStudio(ui){
             const mode=mx.ab?mx13Resolve(cl.tr.eq13,kind):'off';
             const dG=duckedKind(kind)?duck:1;
             if(mode==='off'&&dG>0.999)continue;
-            const sm=sampleJobAt(cl,t);if(!sm)continue;
+            const sm=sampleJobAt(cl.mx||cl,t);if(!sm)continue;
             if(!cl._eqL){cl._eqL=new EqChain();cl._eqR=new EqChain()}
             const pre=mxPreset(kind,mode);
             cl._eqL.set(pre,ctxSr);cl._eqR.set(pre,ctxSr);
@@ -2605,8 +2611,8 @@ export function createStudio(ui){
         const mixStart=music[0].clips[0]?music[0].clips[0].start||0:0; // same rule as the preview bed
         sched(state.mixBuf,1,pad+mixStart,0,null);
         for(const tr of music)for(const c of tr.clips){
-          const buf=clipAudio(tr,c);if(!buf)continue;
-          const d=heardGain(tr,c)-1;if(Math.abs(d)>=1e-6)sched(buf,d*(c.mixScale!=null?+c.mixScale:1),pad+(c.start||0),c.offset||0,c.dur);
+          const buf=clipAudio(tr,c),raw=state.buffers.get(c.buf)||buf;if(!buf)continue;
+          const d=heardGain(tr,c)-1;if(Math.abs(d)>=1e-6)sched(raw,d*(c.mixScale!=null?+c.mixScale:1),pad+(c.start||0),c.offset||0,c.dur);
           schedMx(buf,heardGain(tr,c),c.mixScale!=null?+c.mixScale:1,pad+(c.start||0),c.offset||0,c.dur,tr);
         }
       }
