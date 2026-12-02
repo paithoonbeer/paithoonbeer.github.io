@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="bp-data" content="1.0.64">
+<meta name="bp-data" content="1.0.65">
 <title>SetSod Data Studio</title>
 <link rel="icon" href="icon-192.png">
 <style>
@@ -78,7 +78,7 @@ select{-webkit-appearance:none;appearance:none;background:#0c0f14 url("data:imag
 .recipe .rguide[open]{display:flex;gap:6px;flex-wrap:wrap;align-items:center;flex-basis:100%}
 .recipe .rguide summary{cursor:pointer;color:var(--tx)}
 .recipe .rguide input[type=number]{background:#0c0f14;border:1px solid var(--line);border-radius:6px;color:var(--tx);padding:2px 4px}
-.main{display:grid;grid-template-columns:160px 1fr;grid-template-rows:28px minmax(36px,1fr) minmax(0,min(62vh,440px));min-height:0;overflow:hidden}
+.main{display:grid;grid-template-columns:160px 1fr;grid-template-rows:28px minmax(36px,1fr) auto;min-height:0;overflow:hidden}
 .corner{background:#0a0c0f;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ruler-wrap{overflow:hidden;background:#0a0c0f;border-bottom:1px solid var(--line);cursor:ew-resize}
 #ruler{display:block;height:28px}
@@ -119,9 +119,9 @@ select{-webkit-appearance:none;appearance:none;background:#0c0f14 url("data:imag
 .playhead{position:absolute;top:0;left:0;width:24px;margin-left:-11px;height:100%;background:transparent;z-index:8;pointer-events:auto;cursor:ew-resize;touch-action:none}
 .playhead::before{content:'';position:absolute;left:11px;top:0;bottom:0;width:2px;background:var(--play);box-shadow:0 0 8px rgba(255,107,61,.5);pointer-events:none}
 .mixer-wrap{grid-column:1/-1;border-top:1px solid var(--line);background:#101419;display:flex;flex-direction:column;min-height:0;max-height:min(58vh,440px);overflow:hidden}
-.mixer-fold{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:4px 10px;border:0;border-bottom:1px solid var(--line);background:#151a21;color:var(--mut);cursor:pointer;font:650 12px NotoThai,system-ui,sans-serif;text-align:left}
+.mixer-fold{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 10px;border:0;border-bottom:1px solid var(--line);background:#151a21;color:var(--mut);cursor:pointer;font:650 13px NotoThai,system-ui,sans-serif;text-align:left}
 .mixer-head{display:flex;align-items:stretch}.mixer-head .mixer-fold{flex:1;min-width:0}
-.maxcut{flex:none;display:inline-flex;align-items:center;gap:3px;padding:0 10px;border:0;border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:#151a21;color:var(--mut);cursor:pointer;font:650 12px NotoThai,system-ui,sans-serif}
+.maxcut{flex:none;display:inline-flex;align-items:center;gap:3px;padding:0 10px;min-height:44px;border:0;border-left:1px solid var(--line);border-bottom:1px solid var(--line);background:#151a21;color:var(--mut);cursor:pointer;font:650 12px NotoThai,system-ui,sans-serif}
 .maxcut b{font:700 10px JetMono,monospace;letter-spacing:.02em}.maxcut:hover{color:var(--tx);background:#1a222c}
 .maxcut.on{background:#3a2a2a;color:#f88}.mixer-wrap.folded .maxcut{border-bottom:0}
 .deepclean.on{background:#1e3a2a;color:#8f8}
@@ -135,12 +135,15 @@ select{-webkit-appearance:none;appearance:none;background:#0c0f14 url("data:imag
 .btn.setpri{background:#1e3a2a;color:#9e9;border:1px solid #2a5a3c}
 .btn.setpri:disabled{opacity:.45;cursor:default}
 .mixer-fold:hover{color:var(--tx);background:#1a222c}
-.mixer-fold .chev{margin-left:auto;font-family:JetMono,monospace;color:var(--acc)}
+.mixer-fold .chev{flex:0 0 auto;margin-left:0;font:700 16px JetMono,monospace;color:var(--acc);line-height:1;width:1.1em;text-align:center}
+.mixer-fold .fold-title{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mixer-fold .fold-sum{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);font-weight:600;font-size:12px}
+.mixer-wrap:not(.folded) .fold-sum{display:none}
 .mixer{display:flex;gap:10px;overflow:auto;padding:10px 8px 12px;min-height:0;flex:1 1 auto;align-items:stretch}
 .mixer-wrap.folded .mixer{display:none}
 .mx13{display:flex;flex-wrap:nowrap;align-items:center;gap:8px 10px;padding:8px 10px;border-bottom:1px solid var(--line);background:#12181f;font:600 13px NotoThai,system-ui,sans-serif;color:var(--tx);overflow-x:auto}
 .mx13 label.chk,.mx13 .mx13amt{white-space:nowrap;flex:0 0 auto}
-.mixer-wrap.folded .mx13{border-bottom:0}
+.mixer-wrap.folded .mx13{display:none}
 .mx13 .mx13k{color:var(--mut);font-size:12px}
 .mx13ab{min-height:44px;min-width:92px;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:#1a222c;color:var(--tx);font:700 15px NotoThai,system-ui,sans-serif;cursor:pointer}
 .mx13ab.on{background:#e36a2a;color:#1a1008;border-color:#e36a2a}
@@ -376,7 +379,7 @@ label.chk{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-s
       <div class="lanes" id="lanes"><div class="playhead" id="playhead"></div></div>
     </div>
     <div class="mixer-wrap folded" id="mixerWrap">
-      <div class="mixer-head"><button type="button" class="mixer-fold" id="btnMixerFold" aria-expanded="false" title="หุบ/กางมิกเซอร์">ระดับเสียง (ไฟล์ดาต้าได้ตามที่ได้ยิน) <span class="chev" id="mixerChev">▸</span></button><button type="button" class="maxcut deepclean" id="btnDeepClean" aria-pressed="false" title="🧹 สะอาด — กรอง noise/เศษเสียง AI (ฟู่/bleed) โดยไม่บังคับ ✂max · กดแยกจากตัดแรงสุดได้ · ปิดเลนที่ไม่เอาก่อน · แลกกับเสียงบางลงนิดหน่อย">🧹<b>สะอาด</b></button><button type="button" class="maxcut defizz on" id="btnDefizz" aria-pressed="true" title="🎙 ตัดฟู่ — ลด 8–12 kHz บนร้องนำและคอรัสประมาณ 3–4 dB ตอนเสียงแหลมจัด โดยไม่แตะ 1–4 kHz · เปิดอยู่ · กดเพื่อปิด">🎙<b>ตัดฟู่</b></button><button type="button" class="maxcut" id="btnMaxCut" aria-pressed="false" title="✂ ตัดแรงสุด — ทุกเลนที่ปิดตัดเสียงหลงเหลือเต็ม 24 dB · กดแยกจาก 🧹 ได้ · กดอีกครั้ง = กลับค่าเดิม · เลนที่เปิดอยู่ไม่โดน">✂<b>max</b></button></div>
+      <div class="mixer-head"><button type="button" class="mixer-fold" id="btnMixerFold" aria-expanded="false" title="หุบหรือกางแถบระดับเสียง"><span class="chev" id="mixerChev" aria-hidden="true">▸</span><span class="fold-title">ระดับเสียง (ไฟล์ดาต้าได้ตามที่ได้ยิน)</span><span class="fold-sum" id="mixerFoldSum">ปรับแล้ว · ดัก 3 dB</span></button><button type="button" class="maxcut deepclean" id="btnDeepClean" aria-pressed="false" title="🧹 สะอาด — กรอง noise/เศษเสียง AI (ฟู่/bleed) โดยไม่บังคับ ✂max · กดแยกจากตัดแรงสุดได้ · ปิดเลนที่ไม่เอาก่อน · แลกกับเสียงบางลงนิดหน่อย">🧹<b>สะอาด</b></button><button type="button" class="maxcut defizz on" id="btnDefizz" aria-pressed="true" title="🎙 ตัดฟู่ — ลด 8–12 kHz บนร้องนำและคอรัสประมาณ 3–4 dB ตอนเสียงแหลมจัด โดยไม่แตะ 1–4 kHz · เปิดอยู่ · กดเพื่อปิด">🎙<b>ตัดฟู่</b></button><button type="button" class="maxcut" id="btnMaxCut" aria-pressed="false" title="✂ ตัดแรงสุด — ทุกเลนที่ปิดตัดเสียงหลงเหลือเต็ม 24 dB · กดแยกจาก 🧹 ได้ · กดอีกครั้ง = กลับค่าเดิม · เลนที่เปิดอยู่ไม่โดน">✂<b>max</b></button></div>
       <div class="mx13" id="mx13bar">
         <span class="mx13k">เทียบ</span>
         <button type="button" class="mx13ab on" data-ab aria-pressed="true">ปรับแล้ว</button>
@@ -1037,7 +1040,7 @@ async function makeDataNow(){
     if(out.length<2){toast('เรนเดอร์ไม่ครบ');return}
     const nCue=(studio.state.markers||[]).filter(m=>m.kind==='count'||m.kind==='section').length;
     // ci:0/cia:0 → นับอยู่ในไฟล์แล้ว (ก่อนเพลงหรือทับอินโทร) แอปอย่านับซ้ำ
-    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.64',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
+    const meta={s:nomSide,ci:0,cia:0,b:bpm,t0,feel,flourish:flourish?1:0,sr,from:'data-1.0.65',outFmt:r.outFmt||'dual',ciBaked:r.ciMode==='pre'?ci:0,
       ciOver:r.ciMode==='over'?ci:0,rate:r.rate,cues:nCue,endT:endT!=null?Math.round(endT*1000)/1000:null};
     window.__lastExport={files:out,meta,report,endT,dual:dualFile};
     await sendStemsToSetsod(out,meta);

@@ -2,8 +2,8 @@
 import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs} from './data-nom.js?v=1.0.61';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.60';
-import {mxKindFrom,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.64';
-import {vocDefizzLR} from './vocdefizz.js?v=1.0.64';
+import {mxKindFrom,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
+import {vocDefizzLR} from './vocdefizz.js?v=1.0.65';
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const COLS=['#e8a54b','#5b8def','#6fbf73','#d67bb8','#45c4d4','#c97b5a','#9b8af0','#d4c35a'];
 const uid=()=>'c'+Math.random().toString(36).slice(2,9);
@@ -1740,6 +1740,8 @@ export function createStudio(ui){
     const c=bar.querySelector('[data-duck]');if(c&&document.activeElement!==c)c.checked=!!mx.duck;
     const r=bar.querySelector('[data-amt]');if(r&&document.activeElement!==r)r.value=String(mx.duckDb);
     const n=bar.querySelector('[data-amtv]');if(n)n.textContent=String(mx.duckDb);
+    const sum=$('mixerFoldSum');
+    if(sum)sum.textContent=(mx.ab?'ปรับแล้ว':'ต้นฉบับ')+' · '+(mx.duck?('ดัก '+mx.duckDb+' dB'):'ไม่ดัก');
   }
 
   /* piano roll */
@@ -1813,11 +1815,15 @@ export function createStudio(ui){
     // Collapsible mixer — more room for tall waveforms
     const foldMix=$('btnMixerFold'), mixWrap=$('mixerWrap');
     if(foldMix&&mixWrap){
-      try{if(localStorage.getItem('ssd-mixfold')!=='0'){mixWrap.classList.add('folded');foldMix.setAttribute('aria-expanded','false');const c=$('mixerChev');if(c)c.textContent='▸'}}catch(e){}
+      let fold=true;
+      try{fold=localStorage.getItem('ssd-mixfold')!=='0'}catch(e){}
+      mixWrap.classList.toggle('folded',fold);
+      foldMix.setAttribute('aria-expanded',fold?'false':'true');
+      const c=$('mixerChev');if(c)c.textContent=fold?'▸':'▾';
       foldMix.onclick=()=>{
         const on=mixWrap.classList.toggle('folded');
         foldMix.setAttribute('aria-expanded',on?'false':'true');
-        const c=$('mixerChev');if(c)c.textContent=on?'▸':'▾';
+        const ch=$('mixerChev');if(ch)ch.textContent=on?'▸':'▾';
         try{localStorage.setItem('ssd-mixfold',on?'1':'0')}catch(e){}
       };
     }
@@ -1981,13 +1987,13 @@ export function createStudio(ui){
       });
       mxBar.addEventListener('change',e=>{
         if(e.target.dataset.duck==null)return;
-        state.mx13.duck=e.target.checked?1:0;state.dirty=true;applyLiveMix();
+        state.mx13.duck=e.target.checked?1:0;state.dirty=true;syncMx13Bar();applyLiveMix();
       });
       mxBar.addEventListener('input',e=>{
         if(e.target.dataset.amt==null)return;
         state.mx13.duckDb=+e.target.value;
         const n=mxBar.querySelector('[data-amtv]');if(n)n.textContent=e.target.value;
-        state.dirty=true;applyLiveMix();
+        state.dirty=true;syncMx13Bar();applyLiveMix();
       });
     }
     $('mixer').onchange=e=>{
