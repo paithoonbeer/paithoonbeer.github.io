@@ -1,6 +1,6 @@
 {
-  "build": 153,
-  "ver": "1.0.160",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b153-1.0.160/SetSod.apk",
-  "notes": "1.0.160: ป้ายนอมซ้าย/ขวาตรงกับช่องที่นอมอยู่จริง (แก้เพลงอย่างประมาณนี้ที่ขึ้นนอมซ้ายทั้งที่นอมอยู่ขวา) · กด L/R ที่แถบนอมเพื่อบอกฝั่งนอม บันทึกกับเพลงและสลับช่องทันที · ถ้าตรวจเจอนอมผิดฝั่งจะขึ้นปุ่มแก้ให้"
+  "build": 154,
+  "ver": "1.0.161",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b154-1.0.161/SetSod.apk",
+  "notes": "1.0.161: 🏠 เว็บ SetSod ย้ายไปที่ setsodth.github.io — เว็บเก่า paithoonbeer.github.io จะพาไปเว็บใหม่เอง และมีปุ่มย้ายข้อมูลในเครื่อง (เพลงที่นำเข้า ลิสต์ ค่าที่ตั้งไว้ โปรเจกต์ Data) ไปด้วย · แอป Android เช็กอัปเดตจากเว็บใหม่"
 }
