@@ -855,6 +855,18 @@ export function createStudio(ui){
       const buf=state.buffers.get(c.buf);if(!buf)continue;const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
       jobs.push({tr,L,R,sr:buf.sampleRate,start:c.start,offset:c.offset||0,dur:clipAbsDur(c,buf),gain:c.gain||1,len:L.length,guide:false,role:'sub',clip:c,scale:c.mixScale!=null?+c.mixScale:1});
     }
+    { // 1.0.68 ไกด์เบาฝั่งนอม — same bed the ทำดาต้า file has on the nom side
+      const g=guideRecipe(),gb=state._gb;
+      if(g&&gb&&gb.buf&&gb.key===guideKey(g)&&gb.gain>0){const L=gb.buf.getChannelData(0);
+        // the file: nom (click + count + 📣) peak-normalised to −0.5 dBFS, THEN the bed at −N dBFS RMS → keep that ratio against
+        // the nom as the preview plays it (lane vol × preview boost)
+        const pkOf=b=>{if(b._pk!=null)return b._pk;let p=0;for(let c=0;c<b.numberOfChannels;c++){const x=b.getChannelData(c);for(let i=0;i<x.length;i++){const v=x[i]<0?-x[i]:x[i];if(v>p)p=v}}return b._pk=p};
+        let nomPk=0;for(const t of state.tracks){if(t.type!=='audio'||!isGuideStem(t.stem)||t.mute)continue;const k=(+t.vol||0)/100*(isSayStem(t.stem)?1:NOM_PREVIEW_BOOST);
+          for(const c of t.clips){const b=state.buffers.get(c.buf);if(b)nomPk=Math.max(nomPk,pkOf(b)*k*(c.gain||1))}}
+        const gg=gb.gain*(nomPk>1e-6?nomPk/Math.pow(10,-0.5/20):1);
+        jobs.push({tr:{mute:false,solo:false,vol:100,pan:0,stem:'__guidebed'},L,R:L,sr:gb.buf.sampleRate,start:0,offset:0,dur:gb.buf.duration,gain:gg,len:L.length,guide:true,role:'add'})}
+      else if(g)refreshGuideBed().catch(()=>{});
+    }
     const keep=a.createConstantSource();keep.offset.value=0;
     try{keep.start()}catch(e){}
     // 1.0.38: AudioWorklet output (mix ahead on the page, play on the audio thread) — ScriptProcessor fallback
@@ -862,6 +874,7 @@ export function createStudio(ui){
     const sp=useWl?null:a.createScriptProcessor(2048,1,2);
     const pull={from:playFrom,frame:0,f0:0,alive:true,sp,keep,mixMode,hw:0,hj:null,wl:null};
     state._pull=pull;
+    pull.nJobs=jobs.length;pull.guideBed=jobs.some(j=>j.tr.stem==='__guidebed');
     const lrOn=()=>!!state.listenLR;
     const nomRight=()=>(state.nomSide||'R')!=='L';
     const mixBlock=(oL,oR)=>{
@@ -879,7 +892,7 @@ export function createStudio(ui){
       if(hl&&(!pull.hj||(pull.hj.T!==hl.T&&pull.hw<=0)))pull.hj={T:hl.T,job:{L:hl.T.L,R:hl.T.R,sr:hl.sr,start:hl.start,offset:0,dur:hl.T.n/hl.sr,len:hl.T.n}}; // a new render takes over only after the old one faded out
       const hj=pull.hj,hOn=!!(hl&&hj&&hj.T===hl.T),hStep=1/(0.12*ctxSr);const gStep=1/(0.03*ctxSr);
       // 1.0.50: nom/count stay on during music Solo (only their own Mute silences them)
-      const nomOn=jobs.some(c=>c.guide&&!isSayStem(c.tr.stem)&&!c.tr.mute&&(c.tr.vol||0)>0);
+      const nomOn=jobs.some(c=>c.guide&&!isSayStem(c.tr.stem)&&c.tr.stem!=='__guidebed'&&!c.tr.mute&&(c.tr.vol||0)>0);
       const nb=nomOn?NOM_PREVIEW_BOOST:1,dk=nomOn&&!split?NOM_PREVIEW_DUCK:1;
       for(let i=0;i<N;i++){
         const t=base+(pull.frame+i)/ctxSr;
@@ -898,7 +911,7 @@ export function createStudio(ui){
             const vol=Math.max(0,(tr.vol||0)/100)*(cl.gain||1);
             const pan=clamp(tr.pan||0,-1,1);
             const pl=Math.cos((pan+1)*Math.PI/4),pr=Math.sin((pan+1)*Math.PI/4);
-            const kk=isSayStem(tr.stem)?1/nb:1; // 📣 lanes: heard at their file level (no +6 dB nom preview boost)
+            const kk=(isSayStem(tr.stem)||tr.stem==='__guidebed')?1/nb:1; // 📣 lanes + ไกด์ bed: heard at their file level (no +6 dB nom preview boost)
             const xL=sL*vol*pl*kk,xR=sR*vol*pr*kk;
             gL+=xL;gR+=xR;
             continue;
@@ -974,6 +987,7 @@ export function createStudio(ui){
       }
       pull.frame+=N;
     };
+    pull.mixBlock=mixBlock; // tests: the exact preview mix, block by block
     if(!useWl){
       sp.onaudioprocess=e=>{
         if(!state.playing||!pull.alive){pull.alive=false;return}
@@ -1499,14 +1513,24 @@ export function createStudio(ui){
   /** per-song lane level / mute (saved by the page next to the markers) */
   function getSayMix(){const o={};for(const w of Object.keys(SAY_TEXT)){const t=sayLaneOf(w);if(t)o[w]={v:+t.vol,m:!!t.mute};else if(state.sayMix&&state.sayMix[w])o[w]=state.sayMix[w]}return o}
   function setSayMix(m){state.sayMix=m&&typeof m==='object'?m:null;for(const w of Object.keys(SAY_TEXT)){const t=sayLaneOf(w),r=state.sayMix&&state.sayMix[w];if(t){t.vol=r&&r.v!=null?+r.v:100;t.mute=!!(r&&r.m)}}applyLiveMix();renderTracks();renderMixer()}
-  /** ทำดาต้า: one mono WAV per word that has at least one placement and whose lane is not muted — same length as the music/nom files */
-  function renderSayStems(total,pad,sr){
-    const out=[];
+  /** Data 1.0.68 (MUS-23): the gain a 📣 lane is heard at RELATIVE to the nom clicks in the preview mixer — the preview plays the
+   *  click lane at vol × NOM_PREVIEW_BOOST and a 📣 lane at its file level × vol, so the file keeps the very same balance. */
+  function sayRelGain(w){
+    const tr=sayLaneOf(w);if(tr&&tr.mute)return 0;const v=tr&&tr.vol!=null?(+tr.vol)/100:1;if(!(v>0))return 0;
+    const ck=state.tracks.find(t=>t.stem==='click'),ckOn=!!(ck&&!ck.mute&&(+ck.vol||0)>0);
+    const cv=ckOn?Math.max(0.05,(+ck.vol||100)/100):1;
+    return v/(cv*(ckOn?NOM_PREVIEW_BOOST:1))}
+  /** ทำดาต้า (1.0.68): the 📣 words are mixed INTO the nom click buffer like the spoken วัน ทู ทรี โฟร์ — no separate files.
+   *  Each lane's M and level apply (same balance as the preview). `pad` = song start in the file. Returns {w:count}. */
+  function mixSayInto(buf,pad){
+    const out={};if(!buf)return out;const sr=buf.sampleRate,total=buf.length/sr;
+    const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):null;
     for(const w of Object.keys(SAY_TEXT)){
-      const tr=sayLaneOf(w);if(tr&&tr.mute)continue;
       const n=state.markers.filter(m=>m.kind==='say'&&m.w===w&&SAY_VOICE[sayKey(m)]).length;if(!n)continue;
-      const buf=makeSayBuf(w,total,pad,sr,tr&&tr.vol!=null?(+tr.vol)/100:1);
-      out.push({w,label:SAY_TEXT[w],count:n,blob:bufToWavBlob(buf,{targetPeak:1e9,maxGain:1})});
+      const g=sayRelGain(w);if(!(g>0))continue;
+      const y=makeSayBuf(w,total,pad,sr,g).getChannelData(0);const k=Math.min(y.length,L.length);
+      for(let i=0;i<k;i++){const v=y[i];if(v){L[i]+=v;if(R&&R!==L)R[i]+=v}}
+      out[w]=n;
     }
     return out}
   /** ▶ one cue on its own (tap the chip) */
@@ -2899,17 +2923,38 @@ export function createStudio(ui){
   /** Mono sum of chosen stems (for the quiet guide bed on the nom side), regardless of mute. */
   async function renderStemsMono(keys,sr,padLead,totalDur){
     const set=new Set(keys||[]);
-    const trs=state.tracks.filter(t=>t.type==='audio'&&t.stem&&t.clips.length&&(set.has(t.stem)||set.has(t.fineOf)||set.has(FINE_CHILD[t.stem])));
+    let trs=state.tracks.filter(t=>t.type==='audio'&&t.stem&&!isAuxStem(t.stem)&&t.clips.length&&(set.has(t.stem)||set.has(t.fineOf)||set.has(FINE_CHILD[t.stem])));
+    // 1.0.68: a parent lane that is split into sub-lanes (ร้อง → นำ + คอรัส) is the same sound twice — keep the sub-lanes only
+    trs=trs.filter(t=>!trs.some(x=>x!==t&&x.fineOf&&x.fineOf===t.stem));
     if(!trs.length)return null;
     const length=Math.max(1,Math.ceil((totalDur||dur())*sr));
     const off=new OfflineAudioContext(1,length,sr);
     for(const tr of trs)for(const c of tr.clips){
       const buf=state.buffers.get(c.buf);if(!buf)continue;
       const src=off.createBufferSource();src.buffer=buf;src.connect(off.destination);
-      try{src.start(Math.max(0,+padLead||0),clamp(c.offset||0,0,Math.max(0,buf.duration-1e-4)))}catch(e){}
+      // 1.0.68: at the clip's own place on the timeline (pad + start), exactly like the music bed — not at the file start
+      let at=Math.max(0,+padLead||0)+(c.start||0),o=clamp(c.offset||0,0,Math.max(0,buf.duration-1e-4));if(at<0){o+=-at;at=0}
+      try{src.start(at,o)}catch(e){}
     }
     return await off.startRendering();
   }
+  /* Data 1.0.68 (MUS-23): ☑ ไกด์เบาฝั่งนอม is in the นอม ear of the ทำดาต้า file (stems chosen there, NOT following M — by design),
+     but the preview never played it, so the file had a singer in the nom ear the page never let you hear ("เสียงซ้อน").
+     The preview now plays the same guide bed on the nom side at the same level rule (−N dBFS RMS of the bed, like masterNom). */
+  function guideRecipe(){const g=state.recipe&&state.recipe.guide;return g&&g.on&&Array.isArray(g.stems)&&g.stems.length?g:null}
+  function guideKey(g){if(!g)return'';const set=new Set(g.stems);return g.stems.slice().sort().join(',')+'@'+(+g.db)+'#'+state.tracks.filter(t=>t.type==='audio'&&t.stem&&(set.has(t.stem)||set.has(t.fineOf)||set.has(FINE_CHILD[t.stem]))).map(t=>t.stem+':'+t.clips.map(c=>c.buf+'/'+(+c.start||0).toFixed(4)).join(';')).join('|')}
+  async function refreshGuideBed(){
+    const g=guideRecipe(),key=guideKey(g);
+    if(!g){const had=!!(state._gb&&state._gb.buf);state._gb=null;if(had&&state.playing)try{softReseed(playheadT())}catch(e){}return null}
+    if(state._gb&&state._gb.key===key)return state._gb.p||state._gb;
+    const job={key,buf:null,gain:0,p:null};state._gb=job;
+    job.p=(async()=>{const sr=nativeSr();const b=await renderStemsMono(g.stems,sr,0,dur());if(state._gb!==job)return null;
+      if(!b){state._gb=null;return null}
+      const x=b.getChannelData(0);let q=0;for(let i=0;i<x.length;i++)q+=x[i]*x[i];const rms=10*Math.log10(q/Math.max(1,x.length)+1e-20);
+      job.gain=Math.pow(10,((isFinite(+g.db)?+g.db:-28)-rms)/20);if(!isFinite(job.gain))job.gain=0;job.buf=b;job.p=null;
+      if(state.playing)try{softReseed(playheadT())}catch(e){}
+      return job})();
+    return job.p}
   /** Mastered dual-mono like the reference: music −11 LUFS (TP-safe limit), nom peaks −0.5 dBFS, optional guide bed. */
   function makeRefDualBlob(musicMonoBuf,nomBuf,side,opt){
     opt=opt||{};const sr=nomBuf.sampleRate;
@@ -3276,7 +3321,7 @@ export function createStudio(ui){
     copySelected,pasteClipboard,ensureMidiInst,MIDI_INST,scrubTo,
     syncGuideTracks,makeCountInBuf,makeClickBuf,loadCiVoices,setNomAudible,
     setNomPreview(b,d){if(b!=null)NOM_PREVIEW_BOOST=+b;if(d!=null)NOM_PREVIEW_DUCK=+d;return[NOM_PREVIEW_BOOST,NOM_PREVIEW_DUCK]},
-    addCount,toggleCountAt,moveCount,deleteCount,setMarkers,countSpans,addSay,moveSay,deleteSay,syncSayTracks,renderSayStems,getSayMix,setSayMix,isAuxStem,isSayStem,sayLaneOf,setSayWord,saySpans,snapSay,playSay,SAY_TEXT,sayVoices:()=>Object.fromEntries(Object.entries(SAY_VOICE).map(([k,b])=>[k,+b.duration.toFixed(3)])),snapClick,clickStep,tapDownbeat,tapNow,exportProjectFile,musicStart,renderStemsMono,makeRefDualBlob,autoEndT,
+    addCount,toggleCountAt,moveCount,deleteCount,setMarkers,countSpans,addSay,moveSay,deleteSay,syncSayTracks,mixSayInto,sayRelGain,refreshGuideBed,guideBedInfo:()=>state._gb?{key:state._gb.key,ready:!!state._gb.buf,gain:state._gb.gain}:null,getSayMix,setSayMix,isAuxStem,isSayStem,sayLaneOf,setSayWord,saySpans,snapSay,playSay,SAY_TEXT,sayVoices:()=>Object.fromEntries(Object.entries(SAY_VOICE).map(([k,b])=>[k,+b.duration.toFixed(3)])),snapClick,clickStep,tapDownbeat,tapNow,exportProjectFile,musicStart,renderStemsMono,makeRefDualBlob,autoEndT,
     async boot(){bind();
       try{warmWorklet()}catch(e){} // 1.0.38: audio-thread output ready before the first ▶
       // Preload spoken one–two–three–four for Data count-in
