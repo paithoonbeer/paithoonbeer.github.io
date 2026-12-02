@@ -17,6 +17,8 @@ Each file in this folder was trimmed, faded, loudness-normalized, and encoded as
 
 Count-in voice pads (`ci-one.mp3` … `ci-six.mp3`) were synthesized with **eSpeak NG** for on-beat scheduling in the app (not third-party recordings).
 
+Data 1.0.67 spoken section cues (`say-hook.mp3` “เข้าฮุก”, `say-verse.mp3` “เข้าเวิร์ส”, `say-solo.mp3` “เข้าโซโล่”; `-f` = female voice) were synthesized as text-to-speech with Microsoft neural Thai voices **th-TH-NiwatNeural** (male) and **th-TH-PremwadeeNeural** (female) through the `edge-tts` client, the same source as the MUS-6 chorus trial. They are not recordings of a person. Processing: 80 Hz high-pass, gentle 2:1 compression, trimmed to the spoken word (4 ms lead, 3 ms fade-in, 35 ms fade-out), peak −1 dBFS, 44.1 kHz mono MP3 128 kbps. Used only as short cue prompts on the nom channel.
+
 Rejected (license or type not acceptable):
 
 - Commons `Crash cymbal.ogg` — CC BY-SA / GFDL, not CC0

@@ -1,8 +1,8 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs} from './data-nom.js?v=1.0.61';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN} from './data-nom.js?v=1.0.67';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.66';
-import {mxKindFrom,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
+import {mxKindFrom as mxKindFrom0,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
 import {vocDefizzLR} from './vocdefizz.js?v=1.0.65';
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const COLS=['#e8a54b','#5b8def','#6fbf73','#d67bb8','#45c4d4','#c97b5a','#9b8af0','#d4c35a'];
@@ -42,8 +42,8 @@ export function createStudio(ui){
   function beatSec(){return 60/state.bpm}
   function snapT(t){if(!state.snap)return t;const g=beatSec()/4,o=((musicStart()+(+state.t0||0))%g+g)%g;return o+Math.round((t-o)/g)*g}
   function mark(){state.undo.push(snapshot());if(state.undo.length>40)state.undo.shift();state.redo.length=0;state.dirty=true}
-  function snapshot(){return JSON.stringify({title:state.title,bpm:state.bpm,markers:state.markers,tracks:state.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:undefined})),notes:t.notes.map(n=>({...n}))}))})}
-  function restore(j){const o=JSON.parse(j);state.title=o.title;state.bpm=o.bpm;state.tracks=o.tracks;state.markers=o.markers||[];renderAll()}
+  function snapshot(){return JSON.stringify({title:state.title,bpm:state.bpm,markers:state.markers,tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:undefined})),notes:t.notes.map(n=>({...n}))}))})}
+  function restore(j){const o=JSON.parse(j),sm=getSayMix();state.title=o.title;state.bpm=o.bpm;state.tracks=o.tracks;state.markers=o.markers||[];state.sayMix=sm;renderAll()}
   function undo(){if(!state.undo.length)return;state.redo.push(snapshot());restore(state.undo.pop())}
   function redo(){if(!state.redo.length)return;state.undo.push(snapshot());restore(state.redo.pop())}
 
@@ -626,7 +626,12 @@ export function createStudio(ui){
     }
   }
   // 1.0.50: นอม/นับเข้า = guide — Solo on a music lane must NOT silence them (DAW click stays on).
-  function isGuideStem(s){return s==='click'||s==='countin'}
+  /* 1.0.67: the three 📣 voice lanes (stem 'say-hook' / 'say-verse' / 'say-solo') behave like the นับเข้า lane:
+     mute + level only, not part of the song, not subtracted from the mix, never counted as music. */
+  function isSayStem(s){return typeof s==='string'&&s.startsWith('say-')}
+  function isAuxStem(s){return s==='click'||s==='countin'||s==='mix'||isSayStem(s)}
+  function isGuideStem(s){return s==='click'||s==='countin'||isSayStem(s)}
+  function mxKindFrom(s,n){return isSayStem(s)?'click':mxKindFrom0(s,n)}
   function musicSoloOn(){return state.tracks.some(t=>t.solo&&t.type==='audio'&&!isGuideStem(t.stem))}
   // Live mute/solo/vol — pull mixer reads tr.mute/vol/solo each quantum (no GainNode lag).
   function applyLiveMix(){
@@ -666,7 +671,7 @@ export function createStudio(ui){
     if(state.mixBuf){
       let mixStart=0;
       for(const tr of state.tracks){
-        if(tr.type!=='audio'||!tr.stem||tr.stem==='click'||tr.stem==='countin'||tr.stem==='mix')continue;
+        if(tr.type!=='audio'||!tr.stem||isAuxStem(tr.stem))continue;
         if(tr.clips[0]){mixStart=tr.clips[0].start||0;break}
       }
       const local=playT-mixStart;
@@ -709,7 +714,7 @@ export function createStudio(ui){
   }
   // Sample helper for pull mixer
   /* ---------- 1.0.35: clean mute (t317u) — "what you hear" render from the original mix by soft spectral masks ---------- */
-  function musicTracks(){return state.tracks.filter(t=>t.type==='audio'&&t.stem&&t.stem!=='click'&&t.stem!=='countin'&&t.stem!=='mix'&&t.clips.length).concat(ghostTracks())}
+  function musicTracks(){return state.tracks.filter(t=>t.type==='audio'&&t.stem&&!isAuxStem(t.stem)&&t.clips.length).concat(ghostTracks())}
   /** 1.0.38 (t326u): an AI lane deleted with ✕ is still inside the original mix that every bed starts from — it used to
    *  keep playing at full level and could never be muted again (M on every lane left it on). Its stem is kept as a
    *  hidden, permanently silent lane ("ghost") so preview, ทำดาต้า and mixdown subtract it. Undo brings the lane back. */
@@ -810,7 +815,7 @@ export function createStudio(ui){
       // Align with first music clip start (count-in offset)
       let mixStart=0;
       for(const tr of state.tracks){
-        if(tr.type!=='audio'||!tr.stem||tr.stem==='click'||tr.stem==='countin'||tr.stem==='mix')continue;
+        if(tr.type!=='audio'||!tr.stem||isAuxStem(tr.stem))continue;
         if(tr.clips[0]){mixStart=tr.clips[0].start||0;break}
       }
       jobs.push({
@@ -824,7 +829,7 @@ export function createStudio(ui){
       // Skip mix lane (display-only) — bed already uses mixBuf
       if(tr.stem==='mix')continue;
       // In mix-minus mode skip unmuted demucs stems as additive sources (they'd double/gap)
-      const isGuide=tr.stem==='click'||tr.stem==='countin';
+      const isGuide=isGuideStem(tr.stem);
       for(const c of tr.clips||[]){
         // Data 1.0.66 (MUS-21): the bed is the RAW mix, so a lane is taken out with its RAW stem. Subtracting the
         // 🎙 ตัดฟู่ copy left the muted lead's 8–12 kHz "s/ch" in the bed (mix − defizz(lead) = lead's fizz).
@@ -874,7 +879,7 @@ export function createStudio(ui){
       if(hl&&(!pull.hj||(pull.hj.T!==hl.T&&pull.hw<=0)))pull.hj={T:hl.T,job:{L:hl.T.L,R:hl.T.R,sr:hl.sr,start:hl.start,offset:0,dur:hl.T.n/hl.sr,len:hl.T.n}}; // a new render takes over only after the old one faded out
       const hj=pull.hj,hOn=!!(hl&&hj&&hj.T===hl.T),hStep=1/(0.12*ctxSr);const gStep=1/(0.03*ctxSr);
       // 1.0.50: nom/count stay on during music Solo (only their own Mute silences them)
-      const nomOn=jobs.some(c=>c.guide&&!c.tr.mute&&(c.tr.vol||0)>0);
+      const nomOn=jobs.some(c=>c.guide&&!isSayStem(c.tr.stem)&&!c.tr.mute&&(c.tr.vol||0)>0);
       const nb=nomOn?NOM_PREVIEW_BOOST:1,dk=nomOn&&!split?NOM_PREVIEW_DUCK:1;
       for(let i=0;i<N;i++){
         const t=base+(pull.frame+i)/ctxSr;
@@ -893,7 +898,8 @@ export function createStudio(ui){
             const vol=Math.max(0,(tr.vol||0)/100)*(cl.gain||1);
             const pan=clamp(tr.pan||0,-1,1);
             const pl=Math.cos((pan+1)*Math.PI/4),pr=Math.sin((pan+1)*Math.PI/4);
-            const xL=sL*vol*pl,xR=sR*vol*pr;
+            const kk=isSayStem(tr.stem)?1/nb:1; // 📣 lanes: heard at their file level (no +6 dB nom preview boost)
+            const xL=sL*vol*pl*kk,xR=sR*vol*pr*kk;
             gL+=xL;gR+=xR;
             continue;
           }
@@ -1236,10 +1242,11 @@ export function createStudio(ui){
 
   function deleteTrack(i){
     const tr=state.tracks[i];if(!tr)return;
+    if(isSayStem(tr.stem)){ui.toast?.('เลนเสียงพูดลบไม่ได้ — ลบที่ป้ายในเลนทีละจุด หรือกด M ปิดทั้งเลน',2600);return}
     if(!confirm('ลบแทร็ก "'+tr.name+'" ?'))return;
     mark();
     // 1.0.38: an AI lane is part of the original mix → keep it as a silent ghost (its buffers stay) instead of letting it play forever
-    const ghost=!!(state.mixBuf&&tr.type==='audio'&&tr.stem&&!['click','countin','mix'].includes(tr.stem)&&tr.clips.length);
+    const ghost=!!(state.mixBuf&&tr.type==='audio'&&tr.stem&&!isAuxStem(tr.stem)&&tr.clips.length);
     if(ghost){state.ghosts=(state.ghosts||[]).filter(g=>g.id!==tr.id);state.ghosts.push({id:tr.id,name:tr.name,stem:tr.stem,fineOf:tr.fineOf||null,type:'audio',mute:true,solo:false,vol:0,ghost:true,clips:tr.clips.map(c=>({...c,peaks:null}))})}
     // free buffers only used by this track's clips
     const keep=new Set();if(ghost)tr.clips.forEach(c=>keep.add(c.buf));
@@ -1395,7 +1402,7 @@ export function createStudio(ui){
      state.markers = [{id,kind:'count',t(song s, on a nom click),n:8|4,src:'manual'}]  (legacy 'section' still read by export) */
   function musicStart(){
     for(const tr of state.tracks){
-      if(tr.type!=='audio'||!tr.stem||tr.stem==='click'||tr.stem==='countin'||!tr.clips.length)continue;
+      if(tr.type!=='audio'||!tr.stem||isGuideStem(tr.stem)||!tr.clips.length)continue;
       return tr.clips[0].start||0;
     }
     return 0;
@@ -1415,7 +1422,7 @@ export function createStudio(ui){
   function countLen(m){return countSlots(+m?.n===4?4:8,countPaceOf(m))*clickStep()}
   function sortMarkers(){state.markers.sort((a,b)=>a.t-b.t)}
   function countAt(t){return state.markers.find(m=>m.kind==='count'&&t>=m.t-clickStep()*0.5&&t<m.t+countLen(m)-clickStep()*0.5)||null}
-  function changed(){state.dirty=true;sortMarkers();renderArrange();renderCountBlocks();ui.onMarkers?.(state.markers)}
+  function changed(){state.dirty=true;sortMarkers();const st=syncSayTracks();if(st){renderTracks();renderMixer()}applyLiveMix();renderArrange();renderCountBlocks();if(state._saySeed){state._saySeed=false;try{softReseed(playheadT())}catch(e){}}ui.onMarkers?.(state.markers)}
   /** Tap on the timeline (song time): remove the count under it, else add one starting on the nearest nom click. */
   function toggleCountAt(t,n,pace){
     const hit=countAt(t);mark();
@@ -1425,22 +1432,86 @@ export function createStudio(ui){
     state.markers.push(m);changed();return m;
   }
   function addCount(t,n,pace){const m={id:uid(),kind:'count',t:snapClick(t!=null?t:playheadT()-musicStart()),n:+n===4?4:8,pace:countPaceNorm(pace),src:'manual'};mark();state.markers.push(m);changed();return m}
-  function moveCount(id,t){const m=state.markers.find(x=>x.id===id);if(!m)return;mark();
+  function moveCount(id,t){const m=state.markers.find(x=>x.id===id);if(!m||m.kind==='say')return;mark();
     if(m.kind!=='count'){m.kind='count';m.n=8;if(!m.pace)m.pace=1} // legacy pin → real count group once it's moved
     m.t=snapClick(Math.max(0,t));
     state.markers=state.markers.filter(x=>x===m||!(x.kind==='count'&&Math.abs(x.t-m.t)<1e-3)); // dropped onto another → merge
     changed()}
   function deleteCount(id){mark();state.markers=state.markers.filter(x=>x.id!==id);changed()}
   function setMarkers(list){
-    state.markers=(list||[]).filter(m=>m&&m.kind!=='end'&&isFinite(+m.t)).map(m=>m.kind==='count'
+    state.markers=(list||[]).filter(m=>m&&m.kind!=='end'&&isFinite(+m.t)).map(m=>m.kind==='say'
+      ?{id:m.id||uid(),kind:'say',t:Math.max(0,+m.t),w:SAY_TEXT[m.w]?m.w:'hook',...(m.v==='f'?{v:'f'}:{}),src:m.src||'manual'}
+      :m.kind==='count'
       ?{id:m.id||uid(),kind:'count',t:+m.t,n:+m.n===4?4:8,pace:countPaceNorm(m.pace),src:m.src||'manual'}
       :{id:m.id||uid(),kind:'section',t:+m.t,src:m.src||'manual'}); // legacy 1.0.30 pin → 8-click count before it
-    sortMarkers();renderArrange();renderCountBlocks();
+    sortMarkers();if(syncSayTracks()){renderTracks();renderMixer()}renderArrange();renderCountBlocks();
   }
   /** count spans in song time (legacy 'section' = 8 clicks before its t) */
   function countSpans(){const st=clickStep();return state.markers.filter(m=>m.kind==='count'||m.kind==='section').map(m=>{
     const pace=countPaceOf(m),slots=countSlots(m.kind==='count'?(+m.n===4?4:8):8,pace);
     const start=m.kind==='count'?m.t:Math.max(0,m.t-slots*st);return{m,start,end:start+slots*st,n:m.kind==='count'?(+m.n===4?4:8):8,pace}})}
+  /* ---------- 📣 spoken cues (Data 1.0.67) — "เข้าฮุก / เข้าเวิร์ส / เข้าโซโล่" placed anywhere on the timeline.
+     state.markers += {id,kind:'say',t(song s, voice starts here),w:'hook'|'verse'|'solo',src:'manual'}
+     Mixed into the nom side (like the spoken count) by makeExportClickBuf → heard in ▶ and baked by ทำดาต้า. */
+  function sayKey(m){return m.w+(m.v==='f'?'-f':'')}
+  function sayDur(m){const b=SAY_VOICE[sayKey(m)];return b?b.duration:0.8}
+  /** snap: 'beat' (nom beat grid) · 'bar' (4 beats from beat 1) · 'free' (10 ms) */
+  function snapSay(t,mode){t=Math.max(0,+t||0);
+    if(mode==='free')return Math.round(t*100)/100;
+    const spb=60/(state.bpm||120)*(mode==='bar'?4:1),t0=saneT0(state.t0,state.bpm);
+    const k=Math.round((t-t0)/spb);let v=t0+k*spb;if(v<0)v+=spb;return Math.round(Math.max(0,v)*10000)/10000}
+    function addSay(t,w,mode,v){if(!SAY_TEXT[w])w='hook';
+    const m={id:uid(),kind:'say',t:snapSay(t!=null?t:playheadT()-musicStart(),mode||'beat'),w,src:'manual'};if(v==='f')m.v='f';
+    mark();state.markers=state.markers.filter(x=>!(x.kind==='say'&&Math.abs(x.t-m.t)<1e-3)); // same spot → replace
+    state.markers.push(m);changed();return m}
+  function moveSay(id,t,mode){const m=state.markers.find(x=>x.id===id&&x.kind==='say');if(!m)return;mark();
+    m.t=snapSay(t,mode||'beat');state.markers=state.markers.filter(x=>x===m||!(x.kind==='say'&&Math.abs(x.t-m.t)<1e-3));changed()}
+  function setSayWord(id,w){const m=state.markers.find(x=>x.id===id&&x.kind==='say');if(!m||!SAY_TEXT[w])return;mark();m.w=w;changed()}
+  function deleteSay(id){mark();state.markers=state.markers.filter(x=>x.id!==id);changed()}
+  function saySpans(){return state.markers.filter(m=>m.kind==='say').map(m=>({m,start:m.t,end:m.t+sayDur(m),w:m.w}))}
+  /* lanes: one real mixer lane per word (M · level · waveform) — rebuilt from the markers, never saved as audio */
+  const SAY_COLOR={hook:'#64d2ff',verse:'#b69cff',solo:'#ffb454'};
+  function sayLaneOf(w){return state.tracks.find(t=>t.stem==='say-'+w)}
+  function sayMusicDur(){let d=1;for(const tr of state.tracks){if(tr.type!=='audio'||!tr.stem||isAuxStem(tr.stem))continue;for(const c of tr.clips){const b=state.buffers.get(c.buf);d=Math.max(d,b?b.duration:c.dur||0)}}return d}
+  function hasSong(){return state.tracks.some(t=>t.type==='audio'&&t.stem&&!isAuxStem(t.stem)&&t.clips.length)}
+  /** mono cue track for one word: silence + the spoken word at every placement (song time + pad) */
+  function makeSayBuf(w,total,pad,sr,gain){
+    const n=Math.max(1,Math.ceil(total*sr)),L=new Float32Array(n),dummy=new Float32Array(1);
+    for(const m of state.markers){if(m.kind!=='say'||m.w!==w||!isFinite(+m.t))continue;
+      const at=Math.floor((pad+(+m.t))*sr);if(at<n)mixVoiceAt(L,dummy,at,sayKey(m),sr,SAY_GAIN*(gain==null?1:gain),SAY_VOICE)}
+    const b=ac().createBuffer(1,n,sr);b.copyToChannel(L,0);return b}
+  /** make the three lanes match the markers (cheap when nothing changed). Returns true when lanes were added/removed. */
+  function syncSayTracks(){
+    let structural=false;
+    if(!hasSong()){const keep=state.tracks.filter(t=>!isSayStem(t.stem));if(keep.length!==state.tracks.length){for(const t of state.tracks)if(isSayStem(t.stem))t.clips.forEach(c=>state.buffers.delete(c.buf));state.tracks=keep;structural=true}return structural}
+    const sr=nativeSr(),dur=sayMusicDur(),start=musicStart();
+    for(const w of Object.keys(SAY_TEXT)){
+      let tr=sayLaneOf(w);
+      if(!tr){tr=addAudioTrack(SAY_TEXT[w],SAY_COLOR[w]);tr.stem='say-'+w;tr.vol=state.sayMix&&state.sayMix[w]&&state.sayMix[w].v!=null?+state.sayMix[w].v:100;tr.mute=!!(state.sayMix&&state.sayMix[w]&&state.sayMix[w].m);structural=true}
+      const sig=[sr,dur.toFixed(3),start.toFixed(4),...state.markers.filter(m=>m.kind==='say'&&m.w===w).map(m=>sayKey(m)+':'+(+m.t).toFixed(4)),Object.keys(SAY_VOICE).sort().join(',')].join('|');
+      if(tr._saySig===sig&&tr.clips.length)continue;
+      tr.clips.forEach(c=>state.buffers.delete(c.buf));
+      const buf=makeSayBuf(w,dur,0,sr,1),id=putBuf(buf);
+      tr.clips=[{id:uid(),buf:id,start,offset:0,dur:buf.duration,gain:1,peaks:peaksOf(buf),name:SAY_TEXT[w]}];tr._saySig=sig;
+      if(state.playing)state._saySeed=true;
+    }
+    return structural}
+  /** per-song lane level / mute (saved by the page next to the markers) */
+  function getSayMix(){const o={};for(const w of Object.keys(SAY_TEXT)){const t=sayLaneOf(w);if(t)o[w]={v:+t.vol,m:!!t.mute};else if(state.sayMix&&state.sayMix[w])o[w]=state.sayMix[w]}return o}
+  function setSayMix(m){state.sayMix=m&&typeof m==='object'?m:null;for(const w of Object.keys(SAY_TEXT)){const t=sayLaneOf(w),r=state.sayMix&&state.sayMix[w];if(t){t.vol=r&&r.v!=null?+r.v:100;t.mute=!!(r&&r.m)}}applyLiveMix();renderTracks();renderMixer()}
+  /** ทำดาต้า: one mono WAV per word that has at least one placement and whose lane is not muted — same length as the music/nom files */
+  function renderSayStems(total,pad,sr){
+    const out=[];
+    for(const w of Object.keys(SAY_TEXT)){
+      const tr=sayLaneOf(w);if(tr&&tr.mute)continue;
+      const n=state.markers.filter(m=>m.kind==='say'&&m.w===w&&SAY_VOICE[sayKey(m)]).length;if(!n)continue;
+      const buf=makeSayBuf(w,total,pad,sr,tr&&tr.vol!=null?(+tr.vol)/100:1);
+      out.push({w,label:SAY_TEXT[w],count:n,blob:bufToWavBlob(buf,{targetPeak:1e9,maxGain:1})});
+    }
+    return out}
+  /** ▶ one cue on its own (tap the chip) */
+  async function playSay(w,v){try{await loadCiVoices();const b=SAY_VOICE[w+(v==='f'?'-f':'')]||SAY_VOICE[w];if(!b)return false;const a=ac();try{await a.resume()}catch(e){}
+    const s=a.createBufferSource(),g=a.createGain();g.gain.value=0.9;s.buffer=b;s.connect(g);g.connect(a.destination);s.start();return true}catch(e){return false}}
   function drawMarkers(g){
     g.font='bold 10px NotoThai,sans-serif';const ms=musicStart();
     for(const c of countSpans()){
@@ -1448,11 +1519,15 @@ export function createStudio(ui){
       g.fillStyle='rgba(255,214,10,.22)';g.fillRect(x,0,w,28);g.fillStyle='#ffd60a';g.fillRect(x,0,2,28);
       g.fillStyle='#ffd60a';g.fillText(c.n===4?'🗣 1234':'🗣 1·2·1234',x+5,24);
     }
+    for(const c of saySpans()){
+      const x=(ms+c.start)*state.pxPerSec,w=Math.max(6,(c.end-c.start)*state.pxPerSec);
+      g.fillStyle='rgba(100,210,255,.25)';g.fillRect(x,0,w,28);g.fillStyle='#64d2ff';g.fillRect(x,0,2,28);g.fillText('📣 '+SAY_TEXT[c.w],x+5,24);
+    }
   }
   function markerAtClientX(){return null}
   /* tap-to-align: a tap on beat 1 sets the nom phase (snapped to the nearest attack in the song ±80 ms) */
   function attackNear(tSong){
-    const buf=state.mixBuf||(()=>{for(const tr of state.tracks){if(tr.type!=='audio'||!tr.stem||tr.stem==='click'||tr.stem==='countin'||!tr.clips[0])continue;const b=state.buffers.get(tr.clips[0].buf);if(b)return b}return null})();
+    const buf=state.mixBuf||(()=>{for(const tr of state.tracks){if(tr.type!=='audio'||!tr.stem||isGuideStem(tr.stem)||!tr.clips[0])continue;const b=state.buffers.get(tr.clips[0].buf);if(b)return b}return null})();
     if(!buf)return tSong;
     const sr=buf.sampleRate,d=buf.getChannelData(0),h=Math.round(0.002*sr),w=Math.round(0.01*sr);
     const a=Math.max(0,Math.round((tSong-0.1)*sr)),z=Math.min(d.length-w,Math.round((tSong+0.1)*sr));
@@ -1470,7 +1545,7 @@ export function createStudio(ui){
   function tapNow(){const a=ac();const lat=(a.baseLatency||0)+(a.outputLatency||0)+2048/a.sampleRate;return tapDownbeat(Math.max(0,playheadT()-lat-musicStart()))}
 
   /* ---------- render UI ---------- */
-  function renderAll(){renderTracks();renderArrange();renderMixer();renderPiano();ui.onProject?.(state)}
+  function renderAll(){syncSayTracks();renderTracks();renderArrange();renderMixer();renderPiano();ui.onProject?.(state)}
 
   function renderTracks(){
     {const mc=typeof document!=='undefined'&&document.getElementById('btnMaxCut');if(mc){mc.classList.toggle('on',!!state.maxCut);mc.setAttribute('aria-pressed',state.maxCut?'true':'false')}
@@ -1481,11 +1556,12 @@ export function createStudio(ui){
       if(tr.fineTip)el.title=tr.fineTip;
       const fineTip=tr.stem==='drums'?'แยกละเอียด — กระเดื่อง สแนร์ ทอม ฉาบ':tr.stem==='guitar'?'แยกละเอียด — ริธึม / โซโล่ (ปิดโซโล่ด้วย M)':'แยกละเอียด — นำ / คอรัส (คุณภาพขึ้นกับเพลง)';
       const fine=isFineParent(tr)?`<button type="button" class="tb fine" data-fine="${i}" title="${fineTip}">✂</button>`:'';
-      el.innerHTML=`<div class="tn"><i style="background:${tr.color}"></i><input value="${escAttr(tr.name)}" data-rn="${i}">${fine}<b>${tr.type==='midi'?'MIDI':'AUD'}</b>
-          <button type="button" class="tb del" data-deltr="${i}" title="ลบแทร็กนี้">✕</button></div>
+      const say=isSayStem(tr.stem);if(say){el.classList.add('saylane');el.dataset.say=tr.stem.slice(4)}
+      el.innerHTML=`<div class="tn"><i style="background:${tr.color}"></i><input value="${escAttr(tr.name)}" data-rn="${i}"${say?' readonly aria-label="เสียงพูด '+escAttr(tr.name)+'"':''}>${fine}<b>${say?'📣':tr.type==='midi'?'MIDI':'AUD'}</b>
+          ${say?'':`<button type="button" class="tb del" data-deltr="${i}" title="ลบแทร็กนี้">✕</button>`}</div>
         <div class="tops">
-          <button type="button" class="tb ${tr.mute?'on':''}" data-m="${i}" title="${tr.stem==='click'?'ปิด/เปิดเสียงนอมตอนฟัง':'ปิดเครื่องนี้ (มีผลกับไฟล์ดาต้าด้วย)'}">M</button>
-          <button type="button" class="tb ${tr.solo?'on':''}" data-s="${i}" title="โซโล่เลนนี้ · นอม/นับเข้ายังดัง · ปิดเสียงเลนใช้ปุ่ม M">S</button>
+          <button type="button" class="tb ${tr.mute?'on':''}" data-m="${i}" title="${tr.stem==='click'?'ปิด/เปิดเสียงนอมตอนฟัง':say?'ปิดเสียงพูดเลนนี้ (ไม่ส่งช่องนี้ในไฟล์ดาต้า)':'ปิดเครื่องนี้ (มีผลกับไฟล์ดาต้าด้วย)'}">M</button>
+          ${say?'':`<button type="button" class="tb ${tr.solo?'on':''}" data-s="${i}" title="โซโล่เลนนี้ · นอม/นับเข้ายังดัง · ปิดเสียงเลนใช้ปุ่ม M">S</button>`}
           ${isMusicLane(tr)?`<button type="button" class="tb eqb ${(!eqFlat(tr.eq)||(tr.mute&&(state.maxCut||!eqFlat(tr.cut))))?'on':''}" data-eqo="${i}" title="${tr.mute?'ตัดเสียงที่หลงเหลือเพิ่ม (ต่ำ/กลาง/แหลม)':'EQ ต่ำ/กลาง/แหลม (ได้ทั้งตอนฟังและในไฟล์ดาต้า)'}">🎚</button>`:''}
         </div>`;
       box.appendChild(el);
@@ -1495,7 +1571,7 @@ export function createStudio(ui){
     if(state._eqOpen!=null)paintEqPop();
   }
   /* ---------- 1.0.37 (t320u): per-lane EQ popup — audible lane: tone EQ · muted lane: remove MORE of what is left, per band ---------- */
-  function isMusicLane(tr){return tr&&tr.type==='audio'&&tr.stem&&!['click','countin','mix'].includes(tr.stem)&&tr.clips.length}
+  function isMusicLane(tr){return tr&&tr.type==='audio'&&tr.stem&&!isAuxStem(tr.stem)&&tr.clips.length}
   const EQB=[['lo','🔈','ต่ำ'],['mid','🔉','กลาง'],['hi','🔊','แหลม']];
   function paintEqPop(){
     let pop=document.getElementById('eqPop');const tr=state.tracks.find(t=>t.id===state._eqOpen);
@@ -1523,13 +1599,14 @@ export function createStudio(ui){
   /** count blocks (+ automatic intro block) — cheap DOM-only, also while playing (1.0.32: blocks didn't show until ■) */
   function renderCountBlocks(){
     const lanes=$('lanes');if(!lanes)return;
-    lanes.querySelectorAll('.cblock,.cband').forEach(el=>el.remove());
+    lanes.querySelectorAll('.cblock,.cband,.sblock').forEach(el=>el.remove());
     // 1.0.32: faint full-height band over every lane — the nom lane is often scrolled out of view (blocks looked like "nothing happened")
     {const ms0=musicStart(),H=Math.max(lanes.scrollHeight,lanes.clientHeight);
      for(const c of countSpans()){const d=document.createElement('div');d.className='cband';d.style.left=((ms0+c.start)*state.pxPerSec)+'px';
        d.style.width=Math.max(8,(c.end-c.start)*state.pxPerSec)+'px';d.style.height=H+'px';d.dataset.mid=c.m.id;
        // 1.0.33: chip = drag handle (mouse + touch) · ✕ = remove
-       d.innerHTML=`<b class="cgrip" title="ลาก = ย้ายจุดนับ (ติดจังหวะนอม)">⠿ 🗣 ${c.n===4?'1 2 3 4':'1 · 2 · 1 2 3 4'}${countPaceLab(c.pace)?' · '+countPaceLab(c.pace):''}<i class="cdel" title="ลบจุดนับ" aria-label="ลบจุดนับ">✕</i></b>`;lanes.appendChild(d)}}
+       d.innerHTML=`<b class="cgrip" title="ลาก = ย้ายจุดนับ (ติดจังหวะนอม)">⠿ 🗣 ${c.n===4?'1 2 3 4':'1 · 2 · 1 2 3 4'}${countPaceLab(c.pace)?' · '+countPaceLab(c.pace):''}<i class="cdel" title="ลบจุดนับ" aria-label="ลบจุดนับ">✕</i></b>`;lanes.appendChild(d)}
+     }
     const els=lanes.querySelectorAll('.lane');if(!els.length)return;
     let ti=state.tracks.findIndex(t=>t.stem==='click');if(ti<0)ti=els.length-1;
     const lane=els[ti];if(!lane)return;
@@ -1552,6 +1629,13 @@ export function createStudio(ui){
       b.style.left=((ms+c.start)*state.pxPerSec)+'px';b.style.width=Math.max(8,(c.end-c.start)*state.pxPerSec)+'px';
       b.innerHTML=`<b>🗣 ${c.n===4?'one two three four':'one · two · one two three four'}${countPaceLab(c.pace)?' · '+countPaceLab(c.pace):''}</b>`;b.title='แตะ = ลบ · ลาก = ย้าย';
       lane.appendChild(b);
+    }
+    // 1.0.67 📣 spoken cues sit in their own word lane: chip = drag (tap = ฟัง) · ✕ = ลบ
+    for(const c of saySpans()){
+      const li=state.tracks.findIndex(t=>t.stem==='say-'+c.w),ln=li>=0?els[li]:null;if(!ln)continue;
+      const b=document.createElement('div');b.className='sblock';b.dataset.sid=c.m.id;
+      b.style.left=((ms+c.start)*state.pxPerSec)+'px';b.style.width=Math.max(8,(c.end-c.start)*state.pxPerSec)+'px';
+      b.innerHTML=`<b class="sgrip" title="แตะ = ฟัง · ลาก = ย้าย">⠿ ${SAY_TEXT[c.w]}${c.m.v==='f'?' ♀':''}<i class="sdel" title="ลบคำพูด" aria-label="ลบ ${SAY_TEXT[c.w]}">✕</i></b>`;ln.appendChild(b);
     }
   }
   function renderArrange(opt){
@@ -1590,7 +1674,7 @@ export function createStudio(ui){
     const ph=phKeep||document.createElement('div');ph.id='playhead';ph.className='playhead';
     lanes.appendChild(ph);
     state.tracks.forEach((tr,ti)=>{
-      const lane=document.createElement('div');lane.className='lane'+(state.sel.track===ti?' on':'');lane.dataset.ti=ti;
+      const lane=document.createElement('div');lane.className='lane'+(state.sel.track===ti?' on':'')+(isSayStem(tr.stem)?' saylane':'');lane.dataset.ti=ti;if(isSayStem(tr.stem))lane.dataset.say=tr.stem.slice(4);
       if(tr.type==='audio'){
         tr.clips.forEach(c=>{
           const x=c.start*state.pxPerSec,w=Math.max(4,c.dur*state.pxPerSec);
@@ -1601,8 +1685,8 @@ export function createStudio(ui){
           const wk=waveKey(c,tr.color,w),wu=waveImgCache.get(wk);
           if(wu){const im=new Image();im.className='cw';im.alt='';im.decoding='async';im.draggable=false;im.src=wu;cv.replaceWith(im)}
           const lab=document.createElement('span');lab.className='clab';lab.textContent=c.name||tr.name;clip.appendChild(lab);
-          const hL=document.createElement('i');hL.className='hndl L';clip.appendChild(hL);
-          const hR=document.createElement('i');hR.className='hndl R';clip.appendChild(hR);
+          if(!isSayStem(tr.stem)){const hL=document.createElement('i');hL.className='hndl L';clip.appendChild(hL);
+          const hR=document.createElement('i');hR.className='hndl R';clip.appendChild(hR)}
           lane.appendChild(clip);
           if(!wu)requestAnimationFrame(()=>{drawClipWave(cv,c,tr.color,1);waveToImg(cv,waveKey(c,tr.color,w))});
         });
@@ -1631,7 +1715,7 @@ export function createStudio(ui){
     let buf=state.mixBuf;
     if(!buf){
       for(const tr of state.tracks){
-        if(tr.type!=='audio'||!tr.clips[0]||tr.stem==='click'||tr.stem==='countin')continue;
+        if(tr.type!=='audio'||!tr.clips[0]||isGuideStem(tr.stem))continue;
         buf=state.buffers.get(tr.clips[0].buf);if(buf)break;
       }
     }
@@ -1798,7 +1882,8 @@ export function createStudio(ui){
     const tr=state.tracks[i];if(!tr)return;
     if(tr.stem==='click'&&ui.onNomMute){ui.onNomMute(!tr.mute);return}
     mark();tr.mute=!tr.mute;if(state.playOnly)state.playOnly=null;applyLiveMix();renderTracks();renderMixer();
-    if(tr.stem&&!['click','countin','mix'].includes(tr.stem))ui.onStemMute?.(tr.stem,tr.mute);
+    if(isSayStem(tr.stem))ui.onSayMix?.();
+    if(tr.stem&&!isAuxStem(tr.stem))ui.onStemMute?.(tr.stem,tr.mute);
   }
   /* events wiring */
   function bind(){
@@ -1965,7 +2050,7 @@ export function createStudio(ui){
           tr.vol=v;state.nomVol=v;state.dirty=true;applyLiveMix();
           try{localStorage.setItem('ssd-nomvol',String(v))}catch(e){}
           const nv=$('nomVol');if(nv)nv.value=String(v);
-        }else{tr.vol=v;state.dirty=true;applyLiveMix()}
+        }else{tr.vol=v;state.dirty=true;applyLiveMix();if(isSayStem(tr.stem))ui.onSayMix?.()}
         ui.onProject?.(state);
         const strip=e.target.closest('.strip');const lab=strip&&strip.querySelector('.fader-val');
         if(lab)lab.textContent=String(v|0);
@@ -2057,7 +2142,8 @@ export function createStudio(ui){
     };
     wrap.addEventListener('pointerdown',e=>{
       if(e.button!=null&&e.button!==0)return;
-      if(ui.countArmed?.()||ui.tapArmed?.())return;
+      if(ui.countArmed?.()||ui.tapArmed?.()||ui.sayArmed?.())return;
+      if(e.target&&(e.target.closest?.('.sgrip,.sblock,.sdel')))return;
       if(e.target&&(e.target.id==='playhead'||e.target.closest?.('#playhead'))){startPhDrag(e);return}
       // Click near the red line → scrub, never move the clip under it
       if(nearPlayhead(e.clientX)&&!e.target.closest('.hndl')){startPhDrag(e);return}
@@ -2070,6 +2156,7 @@ export function createStudio(ui){
         if(e.button!=null&&e.button!==0)return;
         if(ui.countArmed?.()){e.preventDefault();e.stopPropagation();const t=timeFromClientX(e.clientX)-musicStart();toggleCountAt(t,ui.countN?.()||8,ui.countPace?.()||1);return}
         if(ui.tapArmed?.()){e.preventDefault();e.stopPropagation();ui.onTapAt?.(tapDownbeat(timeFromClientX(e.clientX)-musicStart()));return}
+        if(ui.sayArmed?.()){e.preventDefault();e.stopPropagation();sayTap(timeFromClientX(e.clientX)-musicStart());return}
         startPhDrag(e);
       });
     }
@@ -2084,6 +2171,30 @@ export function createStudio(ui){
     // count groups: drag the 🗣 chip on any lane (or the block on the nom lane, or anywhere inside a band while 🗣 is on)
     // = move the whole 1-2-3-4 group, snapped live to the nom clicks · tap block/band in 🗣 mode = remove · ✕ = remove
     let cntSwallowClick=0;
+    // 1.0.67 📣 spoken cues: chip/block drag = move (snap per ui.saySnap) · tap = ฟังคำนั้น · ✕ = ลบ
+    const sayTap=(t,lw)=>{const w=SAY_TEXT[lw]?lw:(ui.sayWord?.()||'hook'),v=ui.sayVoice?.()||'m';if(SAY_TEXT[lw])ui.onSayLane?.(lw);const m=addSay(t,w,ui.saySnap?.()||'beat',v);playSay(w,v);ui.onSayAdded?.(m);return m};
+    wrap.addEventListener('pointerdown',e=>{
+      if(e.button!=null&&e.button!==0)return;
+      const tg=e.target;if(!tg.closest)return;
+      if(tg.closest('.sdel')){e.preventDefault();e.stopPropagation();cntSwallowClick=performance.now();
+        const id=tg.closest('.sblock')?.dataset.sid;if(id)deleteSay(id);return}
+      const grip=tg.closest('.sgrip'),sb=tg.closest('.sblock');
+      const id=sb?sb.dataset.sid:null;if(!id)return;
+      const m=state.markers.find(x=>x.id===id&&x.kind==='say');if(!m)return;
+      e.preventDefault();e.stopPropagation();
+      const pid=e.pointerId;try{(grip||sb).setPointerCapture?.(pid)}catch(_){}
+      const x0=e.clientX,sl0=wrap.scrollLeft,t0m=m.t,mode=ui.saySnap?.()||'beat';let moved=false,nt=t0m;
+      const live=[...$('lanes').querySelectorAll(`.sblock[data-sid="${id}"]`)];live.forEach(el=>el.classList.add('cdrag'));
+      const mv=ev=>{if(ev.pointerId!==pid)return;const dx=ev.clientX-x0+(wrap.scrollLeft-sl0);if(Math.abs(dx)>5)moved=true;if(!moved)return;
+        nt=snapSay(t0m+dx/state.pxPerSec,mode);const px=(nt-t0m)*state.pxPerSec;live.forEach(el=>{el.style.transform=`translateX(${px}px)`})};
+      const end=(ev,cancel)=>{if(ev.pointerId!==pid)return;removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',cc);
+        live.forEach(el=>{el.classList.remove('cdrag');el.style.transform=''});cntSwallowClick=performance.now();
+        if(cancel)return;
+        if(!moved){playSay(m.w,m.v);return}
+        if(Math.abs(nt-t0m)>1e-4)moveSay(id,nt,mode);else renderCountBlocks()};
+      const up=ev=>end(ev,false),cc=ev=>end(ev,true);
+      addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',cc);
+    },true);
     wrap.addEventListener('pointerdown',e=>{
       if(e.button!=null&&e.button!==0)return;
       const tg=e.target;
@@ -2115,7 +2226,8 @@ export function createStudio(ui){
     wrap.addEventListener('click',e=>{
       if(phDrag)return;
       if(performance.now()-cntSwallowClick<400)return; // the click that ends a count drag/tap must not add a new count
-      if(e.target.closest('.cblock'))return;
+      if(e.target.closest('.cblock,.sblock,.sgrip'))return;
+      if(ui.sayArmed?.()){sayTap(timeFromClientX(e.clientX)-musicStart(),e.target.closest?.('.lane')?.dataset.say);return}
       if(ui.countArmed?.()){toggleCountAt(timeFromClientX(e.clientX)-musicStart(),ui.countN?.()||8,ui.countPace?.()||1);return}
       if(ui.tapArmed?.()){ui.onTapAt?.(tapDownbeat(timeFromClientX(e.clientX)-musicStart()));return}
       if(e.target.closest('.clip,.hndl,.mblock,#playhead'))return;
@@ -2141,7 +2253,7 @@ export function createStudio(ui){
       if(phDrag)return;
       if(e.button!=null&&e.button!==0)return;
       if(e.target&&(e.target.id==='playhead'||e.target.closest?.('#playhead')))return;
-      if(ui.countArmed?.()||ui.tapArmed?.())return;
+      if(ui.countArmed?.()||ui.tapArmed?.()||ui.sayArmed?.())return;
       if(nearPlayhead(e.clientX)&&!e.target.closest('.hndl'))return;
       const h=e.target.closest('.hndl');const clipEl=e.target.closest('.clip');
       if(!clipEl)return;
@@ -2299,12 +2411,12 @@ export function createStudio(ui){
   async function saveProject(){
     const bufs={};
     // 1.0.32: Uint8Array (structured clone) — a plain number array of every byte blew up memory on long songs
-    const used=new Set();for(const t of state.tracks.concat(ghostTracks()))for(const c of t.clips||[])used.add(c.buf);
+    const used=new Set();for(const t of state.tracks.concat(ghostTracks()))if(!isSayStem(t.stem))for(const c of t.clips||[])used.add(c.buf); // 📣 lanes are rebuilt from the markers
     const RAW={targetPeak:1e9,maxGain:1}; // 1.0.35: store TRUE levels (peak-normalising every stem on save broke mix − stem after reload)
     for(const [id,buf] of state.buffers){if(used.has(id))bufs[id]=bufToWavU8(buf,RAW)} // skip stale click buffers from every nom rebuild (was saved too → 95 MB for 30 s)
     if(state.mixBuf)bufs.__mix=bufToWavU8(state.mixBuf,RAW);
-    const lanes=mixerRows(state.tracks);
-    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,mx13:{ab:state.mx13.ab?1:0,duck:state.mx13.duck?1:0,duckDb:state.mx13.duckDb},defizz:state.defizz!==false,master:state.masterVol!=null?state.masterVol:100,lanes,ghosts:ghostTracks(),tracks:state.tracks.map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),bufs,savedAt:Date.now()};
+    const lanes=mixerRows(state.tracks.filter(t=>!isSayStem(t.stem)));
+    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,mx13:{ab:state.mx13.ab?1:0,duck:state.mx13.duck?1:0,duckDb:state.mx13.duckDb},defizz:state.defizz!==false,master:state.masterVol!=null?state.masterVol:100,lanes,ghosts:ghostTracks(),tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),sayMix:getSayMix(),bufs,savedAt:Date.now()};
     const db=await idb();
     await new Promise((ok,no)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(proj,'current');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});
     state.dirty=false;ui.toast?.('บันทึกในเบราว์เซอร์แล้ว');
@@ -2329,10 +2441,10 @@ export function createStudio(ui){
     try{
       if(!state.mixBuf)return;
       const rows=[];
-      for(const tr of state.tracks){if(tr.type!=='audio'||!tr.stem||tr.stem==='click'||tr.stem==='countin'||tr.stem==='mix')continue;
+      for(const tr of state.tracks){if(tr.type!=='audio'||!tr.stem||isAuxStem(tr.stem))continue;
         for(const c of tr.clips){if(c.mixScale==null&&state.buffers.get(c.buf))rows.push({c,b:state.buffers.get(c.buf)})}}
       if(!rows.length)return;
-      const all=[];for(const tr of state.tracks){if(tr.type!=='audio'||!tr.stem||['click','countin','mix'].includes(tr.stem))continue;for(const c of tr.clips){const b=state.buffers.get(c.buf);if(b)all.push({c,b})}}
+      const all=[];for(const tr of state.tracks){if(tr.type!=='audio'||!tr.stem||isAuxStem(tr.stem))continue;for(const c of tr.clips){const b=state.buffers.get(c.buf);if(b)all.push({c,b})}}
       const mb=state.mixBuf,sr=mb.sampleRate,step=Math.max(4,Math.floor(mb.length/250000)),K=all.length;
       const mono=(b,i)=>{const a=b.getChannelData(0),r=b.numberOfChannels>1?b.getChannelData(1):a;return 0.5*(a[i]+r[i])};
       const AtA=Array.from({length:K},()=>new Float64Array(K)),Atb=new Float64Array(K),x=new Float64Array(K);
@@ -2360,7 +2472,7 @@ export function createStudio(ui){
         for(const [id,[o,l]] of Object.entries(proj.bufIndex||{}))proj.bufs[id]=new Uint8Array(ab,base+o,l)}
       else proj=JSON.parse(new TextDecoder().decode(new Uint8Array(ab)));
       if(!proj||typeof proj!=='object')throw new Error('ไฟล์ไม่ใช่โปรเจกต์ SetSod Data');
-      stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;
+      stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;
       const a=ac();
       for(const id of Object.keys(proj.bufs||{})){
         const raw=proj.bufs[id];
@@ -2483,7 +2595,7 @@ export function createStudio(ui){
     const set=new Set(muteKeys||[]),preserve=!!(opt&&opt.preserveFine),only=opt&&opt.only?new Set(opt.only):null;
     for(const tr of state.tracks){
       if(tr.type!=='audio')continue;
-      if(tr.stem==='click'||tr.stem==='countin'||tr.stem==='mix')continue;
+      if(isAuxStem(tr.stem))continue;
       if(only&&!only.has(tr.stem)&&!only.has(tr.fineOf))continue; // 1.0.37: one chip changed → only its lane (+ its sub-lanes)
       const byParent=!!(tr.fineOf&&(set.has(tr.fineOf)||set.has(FINE_CHILD[tr.stem])));
       if(tr.fineOf&&preserve&&!byParent)continue; // keep a locally muted sub-stem (kick etc.)
@@ -2844,7 +2956,7 @@ export function createStudio(ui){
       const spb=60/bpm,ciSec=ci*4*spb;
       let musicDur=1;
       for(const tr of state.tracks){
-        if(tr.type!=='audio'||!tr.stem||tr.stem==='click'||tr.stem==='countin')continue;
+        if(tr.type!=='audio'||!tr.stem||isGuideStem(tr.stem))continue;
         for(const c of tr.clips){
           const b=state.buffers.get(c.buf);
           musicDur=Math.max(musicDur,b?b.duration:c.dur||0);
@@ -2886,7 +2998,7 @@ export function createStudio(ui){
   function detectBeatGrid(){
     let buf=state.mixBuf||null;
     if(!buf){let best=null,bestR=-1;
-      for(const tr of state.tracks){if(tr.type!=='audio'||!tr.clips[0]||tr.stem==='click'||tr.stem==='countin')continue;
+      for(const tr of state.tracks){if(tr.type!=='audio'||!tr.clips[0]||isGuideStem(tr.stem))continue;
         const b=state.buffers.get(tr.clips[0].buf);if(!b)continue;const d=b.getChannelData(0);let q=0;for(let i=0;i<d.length;i+=97)q+=d[i]*d[i];if(q>bestR){bestR=q;best=b}}
       buf=best}
     if(!buf)return{bpm:state.bpm||120,t0:+state.t0||0,conf:0};
@@ -2968,27 +3080,30 @@ export function createStudio(ui){
   // Spoken one–two–three–four (same sfx as live SetSod). Lead-in so attack lands on the beat.
   const CI_WORDS=['one','two','three','four'];
   const CI_VOICE={};const CI_LEAD=0.001;let CI_LOAD=null; // voices are lead-trimmed at load (1 ms kept) — 1.0.31
+  const SAY_WORDS=Object.keys(SAY_TEXT).flatMap(w=>[w,w+'-f']);const SAY_VOICE={}; // 1.0.67 📣 sfx/say-<w>[-f].mp3 (Thai neural voice ชาย / -f หญิง, trimmed + normalised)
   function loadCiVoices(){
     if(CI_LOAD)return CI_LOAD;
     CI_LOAD=(async()=>{
       try{
         const a=ac();
-        await Promise.all(CI_WORDS.map(async w=>{
+        await Promise.all([...CI_WORDS,...SAY_WORDS.map(w=>'say:'+w)].map(async key=>{
           try{
-            const r=await fetch('sfx/ci-'+w+'.mp3');if(!r.ok)return;
+            const say=key.startsWith('say:'),w=say?key.slice(4):key,BANK=say?SAY_VOICE:CI_VOICE;
+            const r=await fetch(say?'sfx/say-'+w+'.mp3':'sfx/ci-'+w+'.mp3');if(!r.ok)return;
             const b=await a.decodeAudioData((await r.arrayBuffer()).slice(0));
             // 1.0.31: trim decoder priming / lead silence so the word attack lands on the nom click (Chromium kept ~13 ms of mp3 delay)
             const d0=b.getChannelData(0);let k=0;while(k<d0.length&&Math.abs(d0[k])<0.01)k++;k=Math.max(0,k-Math.round(0.001*b.sampleRate));
-            if(k>0&&k<d0.length-64){const nb=a.createBuffer(b.numberOfChannels,b.length-k,b.sampleRate);for(let c=0;c<b.numberOfChannels;c++)nb.getChannelData(c).set(b.getChannelData(c).subarray(k));CI_VOICE[w]=nb}else CI_VOICE[w]=b;
+            if(k>0&&k<d0.length-64){const nb=a.createBuffer(b.numberOfChannels,b.length-k,b.sampleRate);for(let c=0;c<b.numberOfChannels;c++)nb.getChannelData(c).set(b.getChannelData(c).subarray(k));BANK[w]=nb}else BANK[w]=b;
           }catch(e){}
         }));
       }catch(e){}
+      try{if(state.markers.some(m=>m.kind==='say')){syncSayTracks();applyLiveMix();renderArrange()}}catch(e){}
       return CI_VOICE;
     })();
     return CI_LOAD;
   }
-  function mixVoiceAt(L,R,at,word,sr,amp){
-    const src=CI_VOICE[word];if(!src)return false;
+  function mixVoiceAt(L,R,at,word,sr,amp,bank){
+    const src=(bank||CI_VOICE)[word];if(!src)return false;
     const s0=src.getChannelData(0),s1=src.numberOfChannels>1?src.getChannelData(1):s0;
     const lead=Math.floor(CI_LEAD*sr);
     const start=Math.max(0,at-lead);
@@ -3080,7 +3195,7 @@ export function createStudio(ui){
   function syncGuideTracks(opts){
     opts=opts||{};
     const bpm=Math.max(40,Math.min(240,+(opts.bpm!=null?opts.bpm:state.bpm)||120));
-    const t0=saneT0(Math.max(0,+(opts.t0!=null?opts.t0:state.t0)||0),bpm,(()=>{let m=0;for(const tr of state.tracks){if(tr.type!=='audio'||!tr.stem||tr.stem==='click'||tr.stem==='countin')continue;for(const c of tr.clips){const b=state.buffers.get(c.buf);m=Math.max(m,b?b.duration:(c.dur||0))}}return m})());
+    const t0=saneT0(Math.max(0,+(opts.t0!=null?opts.t0:state.t0)||0),bpm,(()=>{let m=0;for(const tr of state.tracks){if(tr.type!=='audio'||!tr.stem||isGuideStem(tr.stem))continue;for(const c of tr.clips){const b=state.buffers.get(c.buf);m=Math.max(m,b?b.duration:(c.dur||0))}}return m})());
     const ci=Math.max(0,Math.min(4,+(opts.ci!=null?opts.ci:0)|0));
     const feel=opts.feel||'normal',flourish=!!opts.flourish;
     const metroOn=opts.metroOn!=null?!!opts.metroOn:!!state.metro;
@@ -3106,7 +3221,7 @@ export function createStudio(ui){
     // Music stems after count-in; keep clip.dur = buffer.duration (never shrink)
     let musicDur=1;
     for(const tr of state.tracks){
-      if(tr.type!=='audio'||!tr.stem)continue;
+      if(tr.type!=='audio'||!tr.stem||isSayStem(tr.stem))continue;
       for(const c of tr.clips){
         const b=state.buffers.get(c.buf);
         if(b){c.dur=b.duration;musicDur=Math.max(musicDur,b.duration)}
@@ -3137,6 +3252,7 @@ export function createStudio(ui){
     const ct=addAudioTrack('เมโทรนอม / นอม', '#45c4d4');ct.stem='click';ct.vol=nomV;ct.mute=!metroOn;
     ct.clips.push({id:uid(),buf:cid,start:ciSec,offset:0,dur:click.duration,gain:1,peaks:peaksOf(click),name:'click'});
 
+    syncSayTracks();for(const tr of state.tracks)if(isSayStem(tr.stem))for(const c of tr.clips)c.start=ciSec;
     renderAll();
     // If transport was running, rebuild mixer against new guide clips (don't leave orphan jobs)
     if(state.playing||opts._wasPlaying){
@@ -3160,7 +3276,7 @@ export function createStudio(ui){
     copySelected,pasteClipboard,ensureMidiInst,MIDI_INST,scrubTo,
     syncGuideTracks,makeCountInBuf,makeClickBuf,loadCiVoices,setNomAudible,
     setNomPreview(b,d){if(b!=null)NOM_PREVIEW_BOOST=+b;if(d!=null)NOM_PREVIEW_DUCK=+d;return[NOM_PREVIEW_BOOST,NOM_PREVIEW_DUCK]},
-    addCount,toggleCountAt,moveCount,deleteCount,setMarkers,countSpans,snapClick,clickStep,tapDownbeat,tapNow,exportProjectFile,musicStart,renderStemsMono,makeRefDualBlob,autoEndT,
+    addCount,toggleCountAt,moveCount,deleteCount,setMarkers,countSpans,addSay,moveSay,deleteSay,syncSayTracks,renderSayStems,getSayMix,setSayMix,isAuxStem,isSayStem,sayLaneOf,setSayWord,saySpans,snapSay,playSay,SAY_TEXT,sayVoices:()=>Object.fromEntries(Object.entries(SAY_VOICE).map(([k,b])=>[k,+b.duration.toFixed(3)])),snapClick,clickStep,tapDownbeat,tapNow,exportProjectFile,musicStart,renderStemsMono,makeRefDualBlob,autoEndT,
     async boot(){bind();
       try{warmWorklet()}catch(e){} // 1.0.38: audio-thread output ready before the first ▶
       // Preload spoken one–two–three–four for Data count-in
@@ -3180,7 +3296,7 @@ export function createStudio(ui){
         const db=await idb();
         const proj=await new Promise((ok,no)=>{const tx=db.transaction('projects','readonly');const g=tx.objectStore('projects').get('current');g.onsuccess=()=>ok(g.result);g.onerror=()=>no(g.error)});
         if(proj&&proj.tracks&&proj.bufs){
-          stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;
+          stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;
           const a=ac();
           for(const id of Object.keys(proj.bufs||{})){
             const raw=proj.bufs[id];const u8=raw instanceof Uint8Array?raw:new Uint8Array(raw);

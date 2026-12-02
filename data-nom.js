@@ -41,6 +41,9 @@ export function clickGrid(t0,bpm,rate,endT){
 export function markerClickIdx(t,t0,bpm,rate){const step=60/bpm*(rate===2?2:1);return Math.round((t-t0)/step)}
 /** Which clicks carry a spoken word: Map clickIdx → word. markers: [{t,kind}] song-time. */
 export const COUNT4=['one','two','three','four'];
+/** Data 1.0.67 📣 spoken cues placed freely on the timeline (sfx/say-<key>.mp3), mixed on the nom side. */
+export const SAY_TEXT={hook:'เข้าฮุก',verse:'เข้าเวิร์ส',solo:'เข้าโซโล่'};
+export const SAY_GAIN=0.85; // voice peak stays under the nom clicks so the nom master (peak −0.5 dB) does not turn the clicks down
 /** Which clicks carry a spoken word: Map clickIdx → word.
     markers (song time): {kind:'count',t,n:8|4} = count STARTS on the click at t (1.0.31 count tool);
     legacy {kind:'section',t} = 8-click count ENDING right before t (1.0.30 pins); 'end' ignored. */
