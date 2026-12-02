@@ -15,6 +15,10 @@ var NEW=window.__SS_NEW||'https://setsodth.github.io';
 var T=NEW+location.pathname+location.search+location.hash;window.__SS_T=T;
 try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}catch(_){}
 var moved=false;try{moved=localStorage.getItem('ss-moved')==='1'}catch(_){}
+/* ?ssmove=1 = "move my data again": ignore the ss-moved flag (it is also set when the first visit found no data, e.g. a
+   Safari tab opened instead of the home-screen app that holds the songs) and show the tap overlay if this browser has data. */
+var again=/[?&]ssmove=1/.test(location.search);
+if(again){try{localStorage.removeItem('ss-moved');localStorage.removeItem('ss-moved-at')}catch(_){}moved=false;T=T.replace(/([?&])ssmove=1&?/,'$1').replace(/[?&]$/,'');window.__SS_T=T}
 if(moved||/[?&]ssgo=1/.test(location.search)){location.replace(T.replace(/([?&])ssgo=1&?/,'$1').replace(/[?&]$/,''));return}
 window.__SS_CHECK=1;
 })();

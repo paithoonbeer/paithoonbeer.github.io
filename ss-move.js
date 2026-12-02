@@ -111,6 +111,10 @@ async function restore(blob,onProgress){
     db.close();res.dbs.push(D.name);
   }
   try{localStorage.setItem('ss-migrated-from',JSON.stringify({from:man.from,at:man.at,done:Date.now(),records:res.records}))}catch(_){}
+  // v1.0.162: tell a SetSod page that is ALREADY open on this origin (it read storage at boot) to reload: kv marker (re-checked when the app returns
+  // to the front — WebKit does not always deliver storage events to backgrounded PWAs) + BroadcastChannel.
+  try{if(man.dbs&&man.dbs.some(D=>D.name==='beerplayer')){const db=await openDb('beerplayer');if(db.objectStoreNames.contains('kv')){const t=db.transaction('kv','readwrite');t.objectStore('kv').put({k:'ss-mig-mark',v:Date.now()});await new Promise(ok=>{t.oncomplete=ok;t.onerror=ok;t.onabort=ok})}db.close()}}catch(_){}
+  try{const bc=new BroadcastChannel('ss-move');bc.postMessage({t:'landed'});bc.close()}catch(_){}
   prog(res);return res;
 }
 async function hasData(){
