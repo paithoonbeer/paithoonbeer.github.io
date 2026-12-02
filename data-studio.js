@@ -1515,6 +1515,9 @@ export function createStudio(ui){
   function setSayMix(m){state.sayMix=m&&typeof m==='object'?m:null;for(const w of Object.keys(SAY_TEXT)){const t=sayLaneOf(w),r=state.sayMix&&state.sayMix[w];if(t){t.vol=r&&r.v!=null?+r.v:100;t.mute=!!(r&&r.m)}}applyLiveMix();renderTracks();renderMixer()}
   /** Data 1.0.68 (MUS-23): the gain a 📣 lane is heard at RELATIVE to the nom clicks in the preview mixer — the preview plays the
    *  click lane at vol × NOM_PREVIEW_BOOST and a 📣 lane at its file level × vol, so the file keeps the very same balance. */
+  /** 1.0.69: นับเข้า lane level relative to the click lane, as the preview plays them */
+  function ciRelGain(){const ci=state.tracks.find(t=>t.stem==='countin');if(!ci)return 1;if(ci.mute)return 0;
+    const ck=state.tracks.find(t=>t.stem==='click'),ckOn=!!(ck&&!ck.mute&&(+ck.vol||0)>0);return ((+ci.vol||0)/100)/(ckOn?Math.max(0.05,(+ck.vol||100)/100):1)}
   function sayRelGain(w){
     const tr=sayLaneOf(w);if(tr&&tr.mute)return 0;const v=tr&&tr.vol!=null?(+tr.vol)/100:1;if(!(v>0))return 0;
     const ck=state.tracks.find(t=>t.stem==='click'),ckOn=!!(ck&&!ck.mute&&(+ck.vol||0)>0);
@@ -2565,9 +2568,11 @@ export function createStudio(ui){
     {const s0=off.createBufferSource();s0.buffer=musicBuf;s0.connect(off.destination);s0.start(0)}
     const anySolo=state.tracks.some(t=>t.solo);
     for(const tr of state.tracks){
-      if(tr.type==='audio'&&tr.stem&&tr.stem!=='click'&&tr.stem!=='countin')continue; // already in musicBuf
+      if(tr.type==='audio'&&tr.stem&&!isGuideStem(tr.stem))continue; // already in musicBuf (1.0.69: 📣 lanes are guides → mixed here)
       if(tr.mute||(anySolo&&!tr.solo&&tr.type!=='audio'))continue;
-      const g=off.createGain();g.gain.value=tr.vol/100;g.connect(off.destination);
+      // 1.0.69: same balance as the preview — นอม/นับเข้า get the preview boost there, 📣 lanes do not
+      const nomOn=state.tracks.some(t=>(t.stem==='click'||t.stem==='countin')&&!t.mute&&(+t.vol||0)>0);
+      const g=off.createGain();g.gain.value=tr.vol/100/(isSayStem(tr.stem)&&nomOn?NOM_PREVIEW_BOOST:1);g.connect(off.destination);
       if(tr.type==='audio'){
         for(const c of tr.clips){
           const buf=state.buffers.get(c.buf);if(!buf)continue;
@@ -2598,12 +2603,19 @@ export function createStudio(ui){
       if(tgt!=null){const m=masterLinked(ch,sr,tgt,-1);for(let c=0;c<m.y.length;c++)rendered.getChannelData(c).set(m.y[c])}
     }catch(e){console.warn('mixdown master',e)}
     const wav=await bufToWavArray(rendered,{targetPeak:0.891,maxGain:1});
-    const blob=new Blob([new Uint8Array(wav)],{type:'audio/wav'});
+    const blob=new Blob([wavInfoTag(new Uint8Array(wav),'มิกซ์ดาวน์')],{type:'audio/wav'});window.__lastMixdown=blob;
     const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=(state.title||'mix')+'-mixdown.wav';a.click();
     setTimeout(()=>URL.revokeObjectURL(url),4000);
     ui.toast?.('มิกซ์ดาวน์เสร็จ · WAV 16-bit '+sr+' Hz');
   }
 
+  /** 1.0.69: append a RIFF LIST/INFO chunk (ISFT = "SetSod Data <DATAV> · <what>") so a file tells which Data version made it.
+   *  Appended after 'data' → every player / decodeAudioData / splitDualWav still reads the samples unchanged. */
+  function wavInfoTag(u8,what){
+    try{const txt=new TextEncoder().encode('SetSod Data '+(globalThis.__DATAV||'')+(what?' · '+what:'')+'\0');const pad=txt.length&1;
+      const sub=4+8+txt.length+pad,out=new Uint8Array(u8.length+(u8.length&1)+8+sub),dv=new DataView(out.buffer);out.set(u8,0);let o=u8.length+(u8.length&1);
+      const w=(t)=>{for(let i=0;i<4;i++)out[o++]=t.charCodeAt(i)};w('LIST');dv.setUint32(o,sub,true);o+=4;w('INFO');w('ISFT');dv.setUint32(o,txt.length+pad,true);o+=4;out.set(txt,o);
+      dv.setUint32(4,out.length-8,true);return out}catch(e){return u8}}
   // export stems for SetSod
   function exportStemFiles(){
     const files=[];
@@ -2822,19 +2834,12 @@ export function createStudio(ui){
     const n=Math.max(1,Math.ceil(total*sr));
     const L=new Float32Array(n),R=new Float32Array(n);
     const hasVoice=CI_WORDS.some(w=>CI_VOICE[w]);
-    // —— count-in (baked, pre-roll) — 1.0.48: pace 0.5/1/2/4 multiplies word spacing vs song beat
-    if(ciMode==='pre')for(let i=0;i<nWords;i++){
-      const at=Math.floor(i*beatSp*sr),b4=i%4,bar=Math.floor(i/4);
-      const word=CI_WORDS[b4];
-      let speak=true;
-      if(ci>=2&&bar===0&&(b4===1||b4===3)&&pace===1)speak=false; // half-time first bar on every-beat pace
-      let spoke=false;
-      if(speak&&hasVoice)spoke=mixVoiceAt(L,R,at,word,sr,b4===0?1.15:1.0);
-      if(speak||!hasVoice){
-        if(b4===0)hitAt(L,R,at,sr,2200,spoke?0.55:1.25,18);
-        else if(speak)hitAt(L,R,at,sr,1650,spoke?0.38:0.95,12);
-      }
-    }
+    // —— count-in (baked, pre-roll) — Data 1.0.69 (MUS-23b): the SAME generator as the นับเข้า lane the preview plays
+    //    (makeCountInBuf: words + ticks on every pace step), at the lane's level relative to the click lane (opt.ciGain).
+    //    The file used to bake its own variant (other levels, half-time first bar) and — worse — ทำดาต้า never passed the
+    //    pace, so with จังหวะนับ ½ the file counted twice as fast and its clicks started 2 beats early.
+    if(ciMode==='pre'&&nWords){const cib=makeCountInBuf(ci,bpm,sr,pace);if(cib){const g=opt.ciGain!=null?+opt.ciGain:1,a0=cib.getChannelData(0),a1=cib.numberOfChannels>1?cib.getChannelData(1):a0;
+      for(let i=0;i<a0.length&&i<n;i++){L[i]+=a0[i]*g;R[i]+=a1[i]*g}}}
     // —— song clicks (after any pre-roll), grid locked to music t0 ——
     const songBars=Math.ceil(Math.max(0,musicDur-t0)/(spb*4))+1;
     if(style==='ref'||style==='normal'){
@@ -2917,7 +2922,9 @@ export function createStudio(ui){
   }
   function previewNomOpt(){
     const o=state.nomOpt||{};
-    return{style:o.style==='ref'?'ref':'normal',rate:o.rate===2?2:1,accent:o.accent!==false,ciMode:o.ciMode==='pre'?'pre':'over',
+    // 1.0.69: the preview nom is the file's nom — same click style (ติก/บี๊บ/ร็อค/สามช่า/ช้า) and ลูกเล่น, not a plain audition click
+    const st=['ref','normal','rock','samcha','slow'].includes(o.style)?o.style:'normal';
+    return{style:st,flourish:!!o.flourish&&st!=='ref',rate:o.rate===2?2:1,accent:o.accent!==false,ciMode:o.ciMode==='pre'?'pre':'over',
       ci:o.ciMode==='over'?(o.ci|0):0,cues:!!o.cues,markers:state.markers,endT:o.endT,countPace:countPaceNorm(o.countPace)};
   }
   /** Mono sum of chosen stems (for the quiet guide bed on the nom side), regardless of mute. */
@@ -3321,7 +3328,7 @@ export function createStudio(ui){
     copySelected,pasteClipboard,ensureMidiInst,MIDI_INST,scrubTo,
     syncGuideTracks,makeCountInBuf,makeClickBuf,loadCiVoices,setNomAudible,
     setNomPreview(b,d){if(b!=null)NOM_PREVIEW_BOOST=+b;if(d!=null)NOM_PREVIEW_DUCK=+d;return[NOM_PREVIEW_BOOST,NOM_PREVIEW_DUCK]},
-    addCount,toggleCountAt,moveCount,deleteCount,setMarkers,countSpans,addSay,moveSay,deleteSay,syncSayTracks,mixSayInto,sayRelGain,refreshGuideBed,guideBedInfo:()=>state._gb?{key:state._gb.key,ready:!!state._gb.buf,gain:state._gb.gain}:null,getSayMix,setSayMix,isAuxStem,isSayStem,sayLaneOf,setSayWord,saySpans,snapSay,playSay,SAY_TEXT,sayVoices:()=>Object.fromEntries(Object.entries(SAY_VOICE).map(([k,b])=>[k,+b.duration.toFixed(3)])),snapClick,clickStep,tapDownbeat,tapNow,exportProjectFile,musicStart,renderStemsMono,makeRefDualBlob,autoEndT,
+    addCount,toggleCountAt,moveCount,deleteCount,setMarkers,countSpans,addSay,moveSay,deleteSay,syncSayTracks,mixSayInto,wavInfoTag,sayRelGain,ciRelGain,previewNomOpt,refreshGuideBed,guideBedInfo:()=>state._gb?{key:state._gb.key,ready:!!state._gb.buf,gain:state._gb.gain}:null,getSayMix,setSayMix,isAuxStem,isSayStem,sayLaneOf,setSayWord,saySpans,snapSay,playSay,SAY_TEXT,sayVoices:()=>Object.fromEntries(Object.entries(SAY_VOICE).map(([k,b])=>[k,+b.duration.toFixed(3)])),snapClick,clickStep,tapDownbeat,tapNow,exportProjectFile,musicStart,renderStemsMono,makeRefDualBlob,autoEndT,
     async boot(){bind();
       try{warmWorklet()}catch(e){} // 1.0.38: audio-thread output ready before the first ▶
       // Preload spoken one–two–three–four for Data count-in
