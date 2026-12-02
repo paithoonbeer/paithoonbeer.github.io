@@ -1,59 +1,107 @@
-<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>นโยบายความเป็นส่วนตัว · SetSod</title><meta name="theme-color" content="#0b0b0c">
-<style>body{margin:0;background:#0b0b0c;color:#e6e6e6;font:15px/1.7 system-ui,-apple-system,"Noto Sans Thai",sans-serif}main{max-width:720px;margin:0 auto;padding:28px 20px 60px}
-h1{font-size:22px;font-weight:600;margin:0 0 4px}h2{font-size:16px;font-weight:600;margin:28px 0 6px}p,li{color:#cfcfcf}.m{color:#8a8a8a;font-size:13px}a{color:#e6e6e6}
-table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}td,th{border-top:1px solid #262626;padding:8px 6px;text-align:left;vertical-align:top}th{color:#9a9a9a;font-weight:500}hr{border:0;border-top:1px solid #262626;margin:36px 0}.bk20{position:sticky;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:5;display:inline-flex;align-items:center;gap:4px;min-height:40px;margin:0 0 12px;background:linear-gradient(180deg,#3a3d45,#24262c);color:#e8e8ee;border:1px solid #000;border-radius:10px;padding:6px 14px 6px 10px;font:inherit;font-size:15px;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 2px 3px rgba(0,0,0,.6)}.bk20 b{font-size:22px;line-height:1;font-weight:400}</style></head>
-<body><main>
-<button type="button" id="bk20" class="bk20" aria-label="กลับ"><b>‹</b> กลับ</button>
-<h1>นโยบายความเป็นส่วนตัว</h1><div class="m">SetSod (เซ็ตสด) · ปรับปรุงล่าสุด 29 ตุลาคม 2569 · <a href="./">กลับไปที่แอป</a></div>
-
-<h2>สรุปสั้น ๆ</h2>
-<ul><li>ใช้แอปได้โดยไม่ต้องเข้าสู่ระบบ ไฟล์เพลงและการตั้งค่าเก็บอยู่ในเครื่องของคุณ</li>
-<li>เราเก็บข้อมูลบนคลาวด์ก็ต่อเมื่อคุณเข้าสู่ระบบและเลือกใช้ฟีเจอร์ที่ต้องใช้คลาวด์ (สำรองข้อมูล, วง, แชร์เซ็ตลิสต์)</li>
-<li>เราไม่ขายข้อมูล ไม่มีโฆษณา และไม่ใช้ข้อมูลของคุณเพื่อติดตามข้ามเว็บไซต์</li>
-<li>การแยก Stems ด้วย AI ทำงานในเครื่องของคุณทั้งหมด ไม่มีการอัปโหลดเพลง</li></ul>
-
-<h2>1. ข้อมูลที่เก็บในเครื่องของคุณ</h2>
-<p>ไฟล์เพลง ไฟล์ stems ภาพปก เซ็ตลิสต์ มาร์กเกอร์ คีย์/ความเร็ว มิกซ์ ธีม ภาษา และการตั้งค่าอื่น ๆ เก็บไว้ในเบราว์เซอร์ (IndexedDB, localStorage และแคชของแอป) ถ้าคุณล้างข้อมูลเว็บไซต์ ข้อมูลเหล่านี้จะหายไป</p>
-
-<h2>2. ข้อมูลบนคลาวด์ (Google Firebase) เมื่อคุณเข้าสู่ระบบ</h2>
-<table><tr><th>ข้อมูล</th><th>ใช้ทำอะไร</th></tr>
-<tr><td>บัญชี: อีเมล ชื่อที่แสดง และรหัสผู้ใช้ จาก Google หรือจากอีเมล/รหัสผ่าน (รหัสผ่านจัดการโดย Firebase Authentication เราไม่เห็นรหัสผ่าน)</td><td>เข้าสู่ระบบ แสดงชื่อในวง</td></tr>
-<tr><td>สำรองข้อมูล: เซ็ตลิสต์ ข้อมูลเพลง การตั้งค่า เวลาสำรองล่าสุด ชื่อรุ่นอุปกรณ์แบบย่อ (ไม่รวมไฟล์เสียง)</td><td>กู้คืนในเครื่องใหม่</td></tr>
-<tr><td>วง: ชื่อวง สมาชิกและบทบาท ชื่อที่แสดงของสมาชิก รหัสเชิญ (หมดอายุภายใน 15 วัน) เซ็ตลิสต์ของวง ข้อมูลเพลง (ชื่อเพลง ศิลปิน ชื่อไฟล์ ภาพปกขนาดเล็ก) รายการกิจกรรมในวง และรายการเพลงที่แต่ละคนมีในเครื่อง</td><td>ทำงานร่วมกันในวง</td></tr>
-<tr><td>ไฟล์เพลงของวง: เมื่อสมาชิกแชร์เพลงให้วง แอปจะย่อไฟล์เป็น MP3 แล้วเก็บแบ่งเป็นชิ้นใน Firestore เฉพาะสมาชิกของวงนั้นที่เปิดได้</td><td>ให้สมาชิกโหลดเพลงที่ใช้เล่นได้</td></tr>
-<tr><td>ลิงก์เซ็ตลิสต์และเซ็ตลิสต์สด: ใครก็ตามที่มีลิงก์หรือรหัสสามารถเปิดดูได้</td><td>แชร์เซ็ตลิสต์ให้คนอื่น</td></tr>
-<tr><td>สถิติการใช้งาน: ประเภทเหตุการณ์ (เช่น เข้าสู่ระบบ สร้างวง อัปเพลง ข้อผิดพลาด) วันเวลา เวอร์ชันแอป ประเภทอุปกรณ์ และรหัสผู้ใช้ รวมทั้งยอดรวมรายวัน</td><td>แก้บั๊กและปรับปรุงแอป เฉพาะผู้ดูแลระบบที่เห็น</td></tr>
-<tr><td>แพ็กเกจ: ประเภทแพ็กเกจ วันเริ่มทดลองใช้/วันหมดอายุ อีเมล และหมายเหตุการชำระเงิน</td><td>เปิดใช้ฟีเจอร์ Pro/Band</td></tr></table>
-
-<h2>3. Google Drive (ถ้าคุณอนุญาต)</h2>
-<p>เมื่อคุณเลือกเก็บเพลงของวงใน Google Drive แอปจะขอสิทธิ์ <code>drive.file</code> ซึ่งเข้าถึงได้เฉพาะไฟล์ที่แอปสร้างเอง (ในโฟลเดอร์ชื่อ "Beer Player" ใน Drive ของคุณ) แอปไม่เห็นไฟล์อื่นใน Drive ของคุณ คุณถอนสิทธิ์ได้ที่ myaccount.google.com › ความปลอดภัย › แอปของบุคคลที่สาม</p>
-
-<h2>4. บริการภายนอกที่แอปเชื่อมต่อ</h2>
-<ul><li>Google Firebase (โฮสติ้ง เข้าสู่ระบบ ฐานข้อมูล)</li><li>Google Drive (เฉพาะเมื่อคุณเปิดใช้)</li>
-<li>Hugging Face และ jsDelivr: ดาวน์โหลดโมเดลและไลบรารีสำหรับแยก Stems ด้วย AI (ครั้งแรกเท่านั้น) บริการเหล่านี้จะเห็นที่อยู่ IP ของคุณเหมือนการเปิดเว็บทั่วไป แต่จะไม่ได้รับไฟล์เพลง</li></ul>
-
-<h3>น้องเซ็ต (ผู้ช่วย AI ในแชท)</h3><p>เมื่อเปิดใช้ ข้อความที่คุณพิมพ์ในแชทกับทีมงาน (ไม่รวมอีเมลหรือข้อมูลบัญชีอื่น) จะถูกส่งไปยัง Google Gemini API เพื่อให้น้องเซ็ตตอบอัตโนมัติ เราใช้ Gemini แบบฟรี (free tier) ซึ่งตามเงื่อนไขของ Google ข้อมูลที่ส่งอาจถูกนำไปใช้ปรับปรุงผลิตภัณฑ์ของ Google และอาจมีผู้ตรวจสอบอ่านได้ — โปรดอย่าพิมพ์ข้อมูลส่วนตัว รหัสผ่าน หรือเลขบัญชีในแชท ถ้าต้องการคุยกับคน กดปุ่ม 👤 คุยกับแอดมิน ได้ทุกเมื่อ น้องเซ็ตไม่สามารถยืนยันการชำระเงินหรือคืนเงินได้</p>
-<h2>5. การชำระเงิน</h2><p>ตอนนี้รับชำระผ่าน PromptPay แบบโอนเอง เราเก็บเฉพาะข้อมูลที่จำเป็นต่อการเปิดใช้แพ็กเกจ (รหัสบัญชี แพ็กเกจที่ซื้อ ยอดเงิน เวลาโอน เลขอ้างอิง และรูปสลิปที่คุณแนบ — รูปสลิปเห็นได้เฉพาะคุณและผู้ดูแล ใช้เพื่อตรวจการชำระเงินเท่านั้น) ไม่มีการเก็บข้อมูลบัตร</p>
-
-<h2>6. ระยะเวลาเก็บ และการลบ</h2>
-<ul><li>ข้อมูลสำรองและข้อมูลวงจะเก็บไว้จนกว่าคุณจะลบ คุณลบวงหรือออกจากวงได้ในแอป</li>
-<li>สถิติการใช้งานผู้ดูแลระบบจะลบเป็นระยะ</li>
-<li>ถ้าต้องการลบบัญชีและข้อมูลทั้งหมด ให้อีเมลมาที่ <a href="mailto:paithooningrad@gmail.com">paithooningrad@gmail.com</a> เราจะดำเนินการภายใน 30 วัน</li></ul>
-
-<h2>7. สิทธิของคุณ</h2><p>ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA) คุณมีสิทธิขอเข้าถึง แก้ไข ลบ หรือขอสำเนาข้อมูลของคุณ และมีสิทธิถอนความยินยอม โดยติดต่อทางอีเมลข้างต้น</p>
-
-<h2>8. เด็ก</h2><p>แอปไม่ได้ออกแบบสำหรับเด็กอายุต่ำกว่า 13 ปี</p>
-<h2>9. การเปลี่ยนแปลง</h2><p>ถ้ามีการเปลี่ยนแปลงนโยบายนี้ เราจะแจ้งในแอปผ่านกระดิ่งแจ้งเตือน</p>
-
-<hr><h1 lang="en">Privacy policy (English summary)</h1>
-<p lang="en">SetSod works without an account. Audio files and settings stay in your browser. If you sign in, Firebase stores your account (email, name, ID), your backup (setlists and settings, no audio), band data (members, setlists, song info, and band audio as MP3 chunks visible to band members only), shared setlist links (anyone with the link), usage and error logs (admin only), and your plan status. Google Drive access is limited to files the app creates (<code>drive.file</code>). AI stem separation runs entirely on your device; the model is downloaded from Hugging Face and jsDelivr. We don't sell data or show ads. To delete your data, email paithooningrad@gmail.com.</p>
-<h2>ช่องทางติดต่อ</h2><p id="ct81">อีเมล <a href="mailto:paithooningrad@gmail.com">paithooningrad@gmail.com</a></p>
-<script>(async()=>{try{const emu=/^(localhost|127\.)/.test(location.hostname)&&new URLSearchParams(location.search).get('emu');
-const base=emu?'http://127.0.0.1:'+emu:'https://firestore.googleapis.com';
-const r=await fetch(base+'/v1/projects/puenduang/databases/(default)/documents/bp_cfg/contact');if(!r.ok)return;const f=(await r.json()).fields||{},s=k=>(f[k]&&f[k].stringValue)||'';
-const e=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),u=x=>/^https?:\/\//i.test(x)?x:'',L=[];const em=s('em')||'paithooningrad@gmail.com';L.push(['อีเมล',em,'mailto:'+em]);
-if(s('line'))L.push(['LINE',s('line'),u(s('line'))||'https://line.me/R/ti/p/'+encodeURIComponent(s('line').startsWith('@')?s('line'):'@'+s('line'))]);
-if(s('fb'))L.push(['Facebook',s('fb'),u(s('fb'))||'https://facebook.com/'+encodeURIComponent(s('fb'))]);if(s('tel'))L.push(['โทร',s('tel'),'tel:'+s('tel').replace(/[^0-9+]/g,'')]);
-for(const v of ((f.links&&f.links.arrayValue&&f.links.arrayValue.values)||[])){const m=(v.mapValue&&v.mapValue.fields)||{},l=m.l&&m.l.stringValue,h=m.u&&m.u.stringValue;if(l&&u(h||''))L.push([l,'',h])}
-document.getElementById('ct81').innerHTML=L.map(([l,v,h])=>e(l)+' <a href="'+e(h)+'" target="_blank" rel="noopener">'+e(v||h)+'</a>').join('<br>')}catch(x){}})()</script>
-</main><script>/*8420 back*/(function(){function bk(){var r=document.referrer;try{if(history.length>1&&r&&new URL(r).origin==location.origin){history.back();return}}catch(e){}location.href="./"}window.__bk20=bk;document.getElementById("bk20").onclick=bk;addEventListener("keydown",function(e){if(e.key=="Escape")bk()});var x0=null,y0=0;addEventListener("touchstart",function(e){var t=e.touches[0];x0=t.clientX<24?t.clientX:null;y0=t.clientY},{passive:true});addEventListener("touchend",function(e){if(x0==null)return;var t=e.changedTouches[0];if(t.clientX-x0>80&&Math.abs(t.clientY-y0)<60)bk();x0=null},{passive:true})})()</script></body></html>
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#000">
+<title>SetSod ย้ายไปที่ setsodth.github.io</title>
+<link rel="canonical" href="https://setsodth.github.io/privacy.html">
+<noscript><meta http-equiv="refresh" content="0;url=https://setsodth.github.io/privacy.html"></noscript>
+<script>
+/* SetSod legacy origin — generated by tools/legacy-site.py. Sends visitors to the same path/query/hash
+   on https://setsodth.github.io. If this browser still has SetSod data on THIS site, it packs it automatically and shows a full-screen
+   "tap anywhere" overlay; the first tap opens the new site and hands the data over, then it redirects.
+   (localStorage/IndexedDB do not cross origins.) With no data, or once moved, it redirects at once. */
+(function(){
+var NEW=window.__SS_NEW||'https://setsodth.github.io';
+var T=NEW+location.pathname+location.search+location.hash;window.__SS_T=T;
+try{if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}catch(_){}
+var moved=false;try{moved=localStorage.getItem('ss-moved')==='1'}catch(_){}
+if(moved||/[?&]ssgo=1/.test(location.search)){location.replace(T.replace(/([?&])ssgo=1&?/,'$1').replace(/[?&]$/,''));return}
+window.__SS_CHECK=1;
+})();
+</script>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#0b0e14;color:#e8ecf3;font:16px/1.55 system-ui,-apple-system,"Noto Sans Thai",sans-serif;display:flex;justify-content:center;padding:max(24px,env(safe-area-inset-top)) 16px 24px}
+.card{max-width:520px;width:100%;background:#151b27;border:1px solid #263048;border-radius:16px;padding:20px}
+h1{font-size:20px;margin:0 0 6px}.mut{opacity:.8;font-size:14px}.en{opacity:.55;font-size:12.5px}
+#ov{display:none;position:fixed;inset:0;z-index:99999;background:#0b0e14;color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+#ov .big{font-size:26px;font-weight:800;line-height:1.35;margin:0 0 10px;color:#f5b301}
+#ov .sub{font-size:15px;opacity:.85;max-width:420px;white-space:pre-line}
+#ov .pulse{font-size:56px;margin-bottom:14px;animation:pl 1.4s ease-in-out infinite}@keyframes pl{50%{transform:scale(1.12)}}
+#ov.busy{cursor:progress}#ov.busy .pulse{animation:none}
+#ov.err .big{color:#ff7b7b}#ov.ok .big{color:#5fd38d}
+#ov a,#ov button.lnk{margin-top:18px;color:#9fb0cc;background:none;border:0;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer;display:none}
+#ov.err a,#ov.err button.lnk{display:inline-block}
+</style></head>
+<body><main class="card">
+<h1>🏠 SetSod ย้ายบ้านแล้ว</h1>
+<div class="mut">เว็บใหม่: <b>setsodth.github.io</b><span id="gt"> — กำลังพาไป…</span></div>
+<div class="en">SetSod has moved to setsodth.github.io</div>
+<p class="en"><a id="a" style="color:#f5b301" href="https://setsodth.github.io/privacy.html">เปิด setsodth.github.io</a></p>
+</main>
+<div id="ov" role="button" tabindex="0" aria-live="polite">
+<div class="pulse" id="ic">👆</div>
+<div class="big" id="bg">แตะที่ใดก็ได้เพื่อย้ายไปเว็บใหม่</div>
+<div class="sub" id="st">กำลังตรวจข้อมูลในเครื่อง…</div>
+<button class="lnk" id="go" type="button">ข้ามไปเว็บใหม่โดยไม่ย้ายข้อมูล</button>
+</div>
+<script src="/ss-move.js"></script>
+<script>
+/* Zero-tap hand-over is impossible: paithoonbeer.github.io and setsodth.github.io are different SITES (github.io is on
+   the public-suffix list), so a hidden iframe/postMessage to the new origin gets PARTITIONED storage (its writes never
+   reach the new site's own localStorage/IndexedDB), and a popup needs a user gesture. So: detect + pack automatically,
+   then the FIRST tap/keypress anywhere opens the new site (popup) and the data goes across; then we redirect.
+   If the popup is blocked: the backup file is saved automatically and we go to setsodth.github.io/migrate.html. */
+(function(){
+if(!window.__SS_CHECK)return;
+var NEW=window.__SS_NEW||'https://setsodth.github.io',T=window.__SS_T;document.getElementById('a').href=T;
+var $=function(i){return document.getElementById(i)},ov=$('ov');
+function say(big,sub,cls,icon){$('bg').textContent=big;$('st').textContent=sub||'';ov.className=cls||'';if(icon)$('ic').textContent=icon}
+function leave(to){try{localStorage.setItem('ss-moved','1');localStorage.setItem('ss-moved-at',String(Date.now()))}catch(_){}location.replace(to||T)}
+if(!window.SSMove){location.replace(T);return}
+var packed=null,popup=null,ready=false,sent=false,started=false,finished=false,watch=0;
+SSMove.hasData().then(function(has){
+  if(!has){leave();return}
+  $('gt').textContent='';ov.style.display='flex';ov.focus&&ov.focus();
+  say('แตะที่ใดก็ได้เพื่อย้ายไปเว็บใหม่','เครื่องนี้มีข้อมูล SetSod ในเว็บเก่า (เพลงที่นำเข้า ลิสต์ ค่าที่ตั้งไว้ โปรเจกต์ Data)\nแตะ 1 ครั้งเพื่อย้ายไปเว็บใหม่ ข้อมูลเดิมจะไม่ถูกลบ','', '👆');
+  return SSMove.pack(function(p){if(!started)$('st').textContent='กำลังเตรียมข้อมูล… '+p.records+' รายการ · '+SSMove.fmt(p.bytes)+'\nแตะที่ใดก็ได้ได้เลย'}).then(function(r){
+    packed=r;if(started){progressText();trySend();maybeFallback()}
+    else{var s=r.summary;$('st').textContent='พบข้อมูล: ค่าที่ตั้งไว้ '+s.keys+' รายการ · ข้อมูลในเครื่อง '+s.records+' รายการ ('+SSMove.fmt(s.bytes)+')\nแตะ 1 ครั้งเพื่อย้ายไปเว็บใหม่ ข้อมูลเดิมจะไม่ถูกลบ'}});
+}).catch(function(e){say('อ่านข้อมูลในเครื่องไม่ได้',(e&&e.message||e)+'\nข้ามไปเว็บใหม่ แล้วเข้าสู่ระบบเพื่อกู้ข้อมูลจาก Cloud ได้','err','⚠️');ov.style.display='flex'});
+function progressText(){say('กำลังย้ายข้อมูล…',packed?'ส่งข้อมูลไปเว็บใหม่ อย่าปิดหน้านี้':'กำลังเตรียมข้อมูล อย่าปิดหน้านี้','busy','⏳')}
+function trySend(){if(!popup||!ready||!packed||sent||finished)return;sent=true;progressText();
+  try{popup.postMessage({type:'ss-mig-data',blob:packed.blob},NEW)}catch(e){fail(e.message||e)}}
+function saveFile(){ // automatic fallback: write the backup file, then open the import page on the new site
+  if(!packed)return;finished=true;
+  var a=document.createElement('a');a.href=URL.createObjectURL(packed.blob);a.download='SetSod-'+new Date().toISOString().slice(0,10)+'.setsod-move';
+  document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},60000);
+  try{localStorage.setItem('ss-backup-saved',String(Date.now()))}catch(_){}
+  say('บันทึกไฟล์สำรองแล้ว','เบราว์เซอร์บล็อกหน้าต่างใหม่ จึงบันทึกไฟล์ .setsod-move ให้อัตโนมัติ\nกำลังไปหน้านำเข้าบนเว็บใหม่ — เลือกไฟล์นั้นเพื่อนำเข้า','ok','💾');
+  setTimeout(function(){location.replace(NEW+'/migrate.html')},2500)}
+function maybeFallback(){if(started&&!popup&&packed&&!finished)saveFile()}
+function fail(m){clearInterval(watch);sent=false;ready=false;started=false;try{popup&&popup.close()}catch(_){}popup=null;
+  say('ย้ายไม่สำเร็จ',m+'\nแตะที่ใดก็ได้เพื่อลองอีกครั้ง','err','⚠️')}
+addEventListener('message',function(e){if(e.origin!==NEW||!e.data)return;var d=e.data;
+  if(d.type==='ss-mig-ready'){ready=true;trySend()}
+  else if(d.type==='ss-mig-done'){finished=true;clearInterval(watch);var r=d.res||{};say('ย้ายเสร็จแล้ว','ย้าย '+(r.records||0)+' รายการ · กำลังไปเว็บใหม่…','ok','✅');setTimeout(leave,900)}
+  else if(d.type==='ss-mig-fail')fail(d.msg||'');});
+function tap(ev){
+  if(started||finished||ov.style.display!=='flex')return;
+  if(ev&&ev.type==='keydown'&&!(ev.key==='Enter'||ev.key===' '))return;
+  if(ev&&ev.target&&ev.target.id==='go')return;
+  started=true;ready=false;sent=false;
+  // must be opened synchronously inside the gesture (popup blockers)
+  try{popup=window.open(NEW+'/migrate.html','ssmove')}catch(_){popup=null}
+  if(!popup){say('กำลังบันทึกไฟล์สำรอง…','','busy','💾');maybeFallback();return}
+  progressText();trySend();
+  var t0=Date.now();clearInterval(watch);
+  watch=setInterval(function(){
+    if(finished){clearInterval(watch);return}
+    if(popup&&popup.closed){clearInterval(watch);popup=null;if(!ready&&Date.now()-t0<4000)maybeFallback();else fail('หน้าต่างเว็บใหม่ถูกปิดก่อนย้ายเสร็จ')}
+    else if(!ready&&Date.now()-t0>180000)fail('เว็บใหม่ไม่ตอบกลับ')
+  },400)}
+ov.addEventListener('click',tap,true);ov.addEventListener('keydown',tap,true);
+$('go').onclick=function(ev){ev.stopPropagation();location.replace(T)};
+})();
+</script>
+</body></html>

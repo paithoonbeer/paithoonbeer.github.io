@@ -12,7 +12,7 @@ var GH=/(^|\.)(accounts\.google\.com|firebaseapp\.com|apis\.google\.com)$/;
 var wo=window.open;window.open=function(u){try{var h=new URL(u,location.href).hostname;if(GH.test(h)){window.__nd('blocked web sign-in window: '+h,1);return null}}catch(e){}return wo.apply(window,arguments)};
 
 // ===== in-app APK update (app only) =====
-var AU={url:'https://paithoonbeer.github.io/dl/apk.json',urls:['https://paithoonbeer.github.io/dl/apk.json','https://setsod.web.app/dl/apk.json'],last:0,info:null,pend:null,busy:0};window.__au=AU;
+var AU={url:'https://setsodth.github.io/dl/apk.json',urls:['https://setsodth.github.io/dl/apk.json','https://paithoonbeer.github.io/dl/apk.json','https://setsod.web.app/dl/apk.json'],last:0,info:null,pend:null,busy:0};window.__au=AU;
 function auP(){return C.Plugins.ApkUpdater}
 function auPlaying(){var b=document.body;if(!b)return false;if(b.dataset.ps==='playing')return true;try{if(typeof playing!=='undefined'&&playing)return true}catch(e){}return false}
 function auToast(m,ms){var old=document.getElementById('auToast');if(old)old.remove();var t=document.createElement('div');t.id='auToast';t.style.cssText='position:fixed;left:50%;top:calc(var(--op-safe-t, max(10px, env(safe-area-inset-top, 0px))) + 48px + 8px);transform:translateX(-50%);z-index:2147483646;background:#222;color:#fff;padding:10px 14px;border-radius:10px;font:15px sans-serif;max-width:90vw;box-shadow:0 4px 16px #0008';t.textContent=m;document.body.appendChild(t);setTimeout(function(){if(t.parentNode)t.remove()},ms||3000)}
