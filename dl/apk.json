@@ -1,6 +1,6 @@
 {
-  "build": 154,
-  "ver": "1.0.161",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b154-1.0.161/SetSod.apk",
-  "notes": "1.0.161: 🏠 เว็บ SetSod ย้ายไปที่ setsodth.github.io — เว็บเก่า paithoonbeer.github.io จะพาไปเว็บใหม่เอง และมีปุ่มย้ายข้อมูลในเครื่อง (เพลงที่นำเข้า ลิสต์ ค่าที่ตั้งไว้ โปรเจกต์ Data) ไปด้วย · แอป Android เช็กอัปเดตจากเว็บใหม่"
+  "build": 155,
+  "ver": "1.0.162",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b155-1.0.162/SetSod.apk",
+  "notes": "1.0.162: 🎵 กู้ข้อมูลจากคลาวด์แล้วเพลงหาย? ไฟล์เพลงไม่ได้อยู่บนคลาวด์ — แท็บบัญชีจะแสดงรายชื่อเพลงที่ยังต้องนำเข้า (ไม่หายไปแม้สำรองซ้ำ) และมีลิงก์ย้ายข้อมูลจากเว็บเก่า"
 }
