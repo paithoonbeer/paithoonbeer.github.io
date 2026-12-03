@@ -1595,7 +1595,7 @@ export function createStudio(ui){
     });
     const wrap=$('lanesWrap');if(wrap)box.scrollTop=wrap.scrollTop;
     paintFineStatus();
-    if(state._eqOpen!=null)paintEqPop();
+    if(state._eqOpen!=null)paintEqPop();    try{ui.onTracks?.(state)}catch(e){console.warn('onTracks',e)} // Data 1.0.70: 🎚 มุมมองสเต็ม follows every lane change
   }
   /* ---------- 1.0.37 (t320u): per-lane EQ popup — audible lane: tone EQ · muted lane: remove MORE of what is left, per band ---------- */
   function isMusicLane(tr){return tr&&tr.type==='audio'&&tr.stem&&!isAuxStem(tr.stem)&&tr.clips.length}
@@ -3317,12 +3317,56 @@ export function createStudio(ui){
   function syncToolsInit(){syncTools()}
 
   // public API
+
+  /* ---------- Data 1.0.70: helpers for 🎚 มุมมองสเต็ม (stem view) ----------
+   * laneAudioLR = the lane's own AI audio exactly as stored (clips placed on the song timeline, clip gain × mixScale —
+   * both 1 for a fresh split). No fader, EQ, de-fizz, normalise, limiter or dither, so the stem WAVs add back to the song.
+   * Nothing here touches what is heard: mute/solo still go through the 1.0.60+ mix × gain path (stem phase never added). */
+  function laneAudioLR(tr){
+    if(!tr||tr.type!=='audio'||!tr.clips||!tr.clips.length)return null;
+    const first=tr.clips.map(c=>state.buffers.get(c.buf)).find(Boolean);if(!first)return null;
+    const sr=first.sampleRate;let end=0;
+    for(const c of tr.clips)end=Math.max(end,(+c.start||0)+(+c.dur||0));
+    const n=Math.max(1,Math.round(end*sr)),L=new Float32Array(n),R=new Float32Array(n);
+    for(const c of tr.clips){
+      const b=state.buffers.get(c.buf);if(!b)continue;
+      const g=(c.gain!=null?+c.gain:1)*(c.mixScale!=null?+c.mixScale:1);
+      const bL=b.getChannelData(0),bR=b.numberOfChannels>1?b.getChannelData(1):bL;
+      const k=b.sampleRate/sr,o0=Math.round((+c.start||0)*sr),off=(+c.offset||0)*b.sampleRate,cnt=Math.round((+c.dur||0)*sr);
+      for(let i=0;i<cnt;i++){const j=o0+i;if(j<0||j>=n)continue;const q=Math.round(off+i*k);if(q<0||q>=bL.length)continue;
+        L[j]+=bL[q]*g;R[j]+=bR[q]*g}
+    }
+    return {L,R,sr};
+  }
+  /** peak / RMS of a lane in dBFS (true level, same audio as laneAudioLR) */
+  function laneLevel(tr){
+    let pk=0,ss=0,cnt=0;
+    for(const c of (tr&&tr.clips)||[]){const b=state.buffers.get(c.buf);if(!b)continue;
+      const g=Math.abs((c.gain!=null?+c.gain:1)*(c.mixScale!=null?+c.mixScale:1));
+      for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch);const st=Math.max(1,(d.length/400000)|0);
+        for(let i=0;i<d.length;i+=st){const v=Math.abs(d[i]*g);if(v>pk)pk=v;ss+=v*v;cnt++}}}
+    const db=x=>x>1e-9?20*Math.log10(x):-180;
+    return {peakDb:db(pk),rmsDb:db(Math.sqrt(ss/Math.max(1,cnt)))};
+  }
+  /** batch mute/solo for the stem view: rows [{id,mute?,solo?}] — same path as the lane M / S buttons (one undo step) */
+  function setLanesMS(rows){
+    const ch=[];
+    for(const r of rows||[]){const t=state.tracks.find(x=>x.id===r.id);if(!t||t.type!=='audio'||isGuideStem(t.stem)||t.stem==='click')continue;
+      const m=r.mute!=null?!!r.mute:!!t.mute,so=r.solo!=null?!!r.solo:!!t.solo;if(m!==!!t.mute||so!==!!t.solo)ch.push({t,m,so,mc:m!==!!t.mute})}
+    if(!ch.length)return 0;
+    mark();for(const c of ch){c.t.mute=c.m;c.t.solo=c.so}
+    if(state.playOnly)state.playOnly=null;
+    applyLiveMix();renderTracks();renderMixer();
+    for(const c of ch)if(c.mc&&c.t.stem&&!isAuxStem(c.t.stem))ui.onStemMute?.(c.t.stem,c.t.mute);
+    return ch.length;
+  }
   const api={
     state,newProject,loadStemChannels,importAudioToTrack,startPlay,stopPlay,seek,saveProject,mixdown,
     playTrack,applyLiveMix,addAudioTrack,addMidiTrack,deleteTrack,setTrackWaveZoom,setNomVol,setMasterVol,masterLin,monitor,applyMixer:applyMixerRows,mixerRows,
     masterInfo(){return{vol:state.masterVol!=null?+state.masterVol:100,gain:state._masterGain?+state._masterGain.gain.value:masterLin(),armed:!!state._masterGain,lim:MASTER_LIM.ratio,max:MASTER_MAX,thr:MASTER_LIM.threshold}},
     outputIn(){return ensureOutBus()},outputTap(){ensureOutBus();return state._master},
     renderAll,toggleRecord,getDur:dur,fmt,
+    laneAudioLR,laneLevel,setLanesMS,waveEnvelope,fineParent:isFineParent,FINE_PARTS:()=>Object.fromEntries(Object.entries(FINE).map(([k,v])=>[k,v.parts.map(p=>({key:p.key,name:p.name,color:p.color}))])),
     fineSplit,queueKaraoke,refreshLanes(){applyLiveMix();renderTracks();renderMixer()},setPush(on){state.push=!!on;return state.push},getPush:()=>!!state.push,setKeep(on){on=!!on;if(state.keep===on)return state.keep;state.keep=on;state._heard=null;scheduleHeard();return state.keep},getKeep:()=>!!state.keep,setDefizz,getDefizz:()=>state.defizz!==false,KEEP_CLARITY,glueInfo:()=>state._glue||null,applyStemMutes,renderTrackWav,renderMusicMono,splitDualWav,heardGain,ensureMixScales,ensureHeard,needsHeard,heardReady,setMaxCut,getMaxCut:()=>!!state.maxCut,setDeepClean,getDeepClean:()=>!!state.deepClean,mixerInfo:()=>{const p=state._pull;return{mode:p?(p.wl?'worklet':'scriptprocessor'):null,wlReady:!!(state._wl&&state._wl.ready),wlErr:state._wl?.err||null,under:p?.wl?p.wl.under:null,cuts:p?.wl?p.wl.cuts:null}},setUnmix(o){Object.assign(UNMIX,o||{});state._heard=null;scheduleHeard();return{...UNMIX}},makeDualMonoBlob,makeExportClickBuf,houseSound,
     makeClickWav,makeFlourishWav,bufToWavBlob,nativeSr,detectBeatGrid,relockBeat,nudgeNom,playheadT,
     copySelected,pasteClipboard,ensureMidiInst,MIDI_INST,scrubTo,
