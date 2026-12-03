@@ -1574,26 +1574,45 @@ export function createStudio(ui){
   /* ---------- render UI ---------- */
   function renderAll(){syncSayTracks();renderTracks();renderArrange();renderMixer();renderPiano();ui.onProject?.(state)}
 
+  /* Data 1.0.72 — one section: the stem cards ARE the timeline lane heads. Display order + card look come from the stem view
+   * (ui.laneOrder / ui.laneDeco); every lane keeps its real track index (data-i / data-ti), so all old handlers, the export
+   * and the mix (which walk state.tracks in its own order) are unchanged. */
+  function laneOrder(){const n=state.tracks.length;let o=null;try{o=ui.laneOrder?.(state.tracks)}catch(e){o=null}
+    if(!Array.isArray(o)||o.length!==n||new Set(o).size!==n||o.some(i=>!(i>=0&&i<n)))o=state.tracks.map((_,i)=>i);return o}
+  function laneDeco(tr,i){try{return ui.laneDeco?.(tr,i)||null}catch(e){return null}}
+  function laneCls(tr,ti){const dc=laneDeco(tr,ti)||{};return 'lane'+(state.sel.track===ti?' on':'')+(isSayStem(tr.stem)?' saylane':'')+(dc.cls?' '+dc.cls:'')}
+  function laneEl(ti){const l=$('lanes');return l?l.querySelector(`.lane[data-ti="${ti}"]`):null}
+  /** playhead + count bands follow the real lane heights (cards, compact sub-lanes, short cue rows) */
+  function fitLanes(){const lanes=$('lanes'),ph=$('playhead');if(!lanes)return;
+    lanes.querySelectorAll('.cband').forEach(el=>el.remove());
+    if(ph){ph.style.height='0px';ph.style.height=Math.max(LANE_H,lanes.scrollHeight)+'px'}
+    renderCountBlocks()}
+  /** re-style lanes in place (no DOM wipe — safe while playing) after a stem-view change such as ส่วนย่อย ▾/▴ */
+  function restyleLanes(){renderTracks();fitLanes();const wrap=$('lanesWrap'),box=$('trackHeads');if(wrap&&box)box.scrollTop=wrap.scrollTop}
   function renderTracks(){
     {const mc=typeof document!=='undefined'&&document.getElementById('btnMaxCut');if(mc){mc.classList.toggle('on',!!state.maxCut);mc.setAttribute('aria-pressed',state.maxCut?'true':'false')}
      const dc=typeof document!=='undefined'&&document.getElementById('btnDeepClean');if(dc){dc.classList.toggle('on',!!state.deepClean);dc.setAttribute('aria-pressed',state.deepClean?'true':'false')}}
     const box=$('trackHeads');if(!box)return;box.innerHTML='';
-    state.tracks.forEach((tr,i)=>{
-      const el=document.createElement('div');el.className='thead'+(state.sel.track===i?' on':'')+(tr.fineOf?' fine':'');el.dataset.i=i;if(tr.stem)el.dataset.stem=tr.stem;
+    laneOrder().forEach(i=>{const tr=state.tracks[i],dc=laneDeco(tr,i)||{};
+      if(dc.gh)box.insertAdjacentHTML('beforeend',dc.gh); // Data 1.0.72: group header row (same height as its strip in the lanes)
+      const el=document.createElement('div');el.className='thead'+(state.sel.track===i?' on':'')+(tr.fineOf?' fine':'')+(dc.cls?' '+dc.cls:'');el.dataset.i=i;if(tr.stem)el.dataset.stem=tr.stem;if(dc.c)el.style.setProperty('--c',dc.c);
       if(tr.fineTip)el.title=tr.fineTip;
       const fineTip=tr.stem==='drums'?'แยกละเอียด — กระเดื่อง สแนร์ ทอม ฉาบ':tr.stem==='guitar'?'แยกละเอียด — ริธึม / โซโล่ (ปิดโซโล่ด้วย M)':'แยกละเอียด — นำ / คอรัส (คุณภาพขึ้นกับเพลง)';
       const fine=isFineParent(tr)?`<button type="button" class="tb fine" data-fine="${i}" title="${fineTip}">✂</button>`:'';
       const say=isSayStem(tr.stem);if(say){el.classList.add('saylane');el.dataset.say=tr.stem.slice(4)}
-      el.innerHTML=`<div class="tn"><i style="background:${tr.color}"></i><input value="${escAttr(tr.name)}" data-rn="${i}"${say?' readonly aria-label="เสียงพูด '+escAttr(tr.name)+'"':''}>${fine}<b>${say?'📣':tr.type==='midi'?'MIDI':'AUD'}</b>
+      el.innerHTML=`<div class="tn">${dc.ico||''}<i style="background:${tr.color}"></i><input value="${escAttr(tr.name)}" data-rn="${i}"${say?' readonly aria-label="เสียงพูด '+escAttr(tr.name)+'"':''}>${fine}<b>${say?'📣':tr.type==='midi'?'MIDI':'AUD'}</b>
           ${say?'':`<button type="button" class="tb del" data-deltr="${i}" title="ลบแทร็กนี้">✕</button>`}</div>
         <div class="tops">
           <button type="button" class="tb ${tr.mute?'on':''}" data-m="${i}" title="${tr.stem==='click'?'ปิด/เปิดเสียงนอมตอนฟัง':say?'ปิดเสียงพูดเลนนี้ (ไม่ส่งช่องนี้ในไฟล์ดาต้า)':'ปิดเครื่องนี้ (มีผลกับไฟล์ดาต้าด้วย)'}">M</button>
           ${say?'':`<button type="button" class="tb ${tr.solo?'on':''}" data-s="${i}" title="โซโล่เลนนี้ · นอม/นับเข้ายังดัง · ปิดเสียงเลนใช้ปุ่ม M">S</button>`}
-          ${isMusicLane(tr)?`<button type="button" class="tb eqb ${(!eqFlat(tr.eq)||(tr.mute&&(state.maxCut||!eqFlat(tr.cut))))?'on':''}" data-eqo="${i}" title="${tr.mute?'ตัดเสียงที่หลงเหลือเพิ่ม (ต่ำ/กลาง/แหลม)':'EQ ต่ำ/กลาง/แหลม (ได้ทั้งตอนฟังและในไฟล์ดาต้า)'}">🎚</button>`:''}
+          ${isMusicLane(tr)?`<button type="button" class="tb eqb ${(!eqFlat(tr.eq)||(tr.mute&&(state.maxCut||!eqFlat(tr.cut))))?'on':''}" data-eqo="${i}" title="${tr.mute?'ตัดเสียงที่หลงเหลือเพิ่ม (ต่ำ/กลาง/แหลม)':'EQ ต่ำ/กลาง/แหลม (ได้ทั้งตอนฟังและในไฟล์ดาต้า)'}">🎚</button>`:''}${dc.post||''}
         </div>`;
       box.appendChild(el);
     });
     const wrap=$('lanesWrap');if(wrap)box.scrollTop=wrap.scrollTop;
+    // 1.0.72: card state (muted / compact) on the lanes too — in place, no rebuild (safe while playing)
+    {const lanes=$('lanes');let moved=false;if(lanes)lanes.querySelectorAll('.lane[data-ti]').forEach(el=>{const ti=+el.dataset.ti,t=state.tracks[ti];if(!t)return;const c=laneCls(t,ti);
+      if(c!==el.className){if(c.includes(' svc')!==el.className.includes(' svc'))moved=true;el.className=c}});if(moved)fitLanes()}
     paintFineStatus();
     if(state._eqOpen!=null)paintEqPop();    try{ui.onTracks?.(state)}catch(e){console.warn('onTracks',e)} // Data 1.0.70: 🎚 มุมมองสเต็ม follows every lane change
   }
@@ -1635,8 +1654,8 @@ export function createStudio(ui){
        d.innerHTML=`<b class="cgrip" title="ลาก = ย้ายจุดนับ (ติดจังหวะนอม)">⠿ 🗣 ${c.n===4?'1 2 3 4':'1 · 2 · 1 2 3 4'}${countPaceLab(c.pace)?' · '+countPaceLab(c.pace):''}<i class="cdel" title="ลบจุดนับ" aria-label="ลบจุดนับ">✕</i></b>`;lanes.appendChild(d)}
      }
     const els=lanes.querySelectorAll('.lane');if(!els.length)return;
-    let ti=state.tracks.findIndex(t=>t.stem==='click');if(ti<0)ti=els.length-1;
-    const lane=els[ti];if(!lane)return;
+    let ti=state.tracks.findIndex(t=>t.stem==='click');
+    const lane=ti>=0?laneEl(ti):els[els.length-1];if(!lane)return; // 1.0.72: lanes are in card order → look up by data-ti
     const ms=musicStart(),no=state.nomOpt||{},st=clickStep(),t0=saneT0(state.t0,state.bpm),pace=countPaceNorm(no.countPace);
     if((+no.ci||0)>0&&state.tracks.some(t=>t.stem==='click'||t.stem==='countin')){
       const pre=no.ciMode==='pre';
@@ -1659,7 +1678,7 @@ export function createStudio(ui){
     }
     // 1.0.67 📣 spoken cues sit in their own word lane: chip = drag (tap = ฟัง) · ✕ = ลบ
     for(const c of saySpans()){
-      const li=state.tracks.findIndex(t=>t.stem==='say-'+c.w),ln=li>=0?els[li]:null;if(!ln)continue;
+      const li=state.tracks.findIndex(t=>t.stem==='say-'+c.w),ln=li>=0?laneEl(li):null;if(!ln)continue;
       const b=document.createElement('div');b.className='sblock';b.dataset.sid=c.m.id;
       b.style.left=((ms+c.start)*state.pxPerSec)+'px';b.style.width=Math.max(8,(c.end-c.start)*state.pxPerSec)+'px';
       b.innerHTML=`<b class="sgrip" title="แตะ = ฟัง · ลาก = ย้าย">⠿ ${SAY_TEXT[c.w]}${c.m.v==='f'?' ♀':''}<i class="sdel" title="ลบคำพูด" aria-label="ลบ ${SAY_TEXT[c.w]}">✕</i></b>`;ln.appendChild(b);
@@ -1671,7 +1690,7 @@ export function createStudio(ui){
     if(state.playing&&!opt.force){
       try{
         const lanes=$('lanes');
-        if(lanes)lanes.querySelectorAll('.lane').forEach((el,i)=>el.classList.toggle('on',state.sel.track===i));
+        if(lanes)lanes.querySelectorAll('.lane').forEach(el=>el.classList.toggle('on',state.sel.track===+el.dataset.ti));
         renderMasterWave();
       }catch(e){}
       return;
@@ -1700,8 +1719,9 @@ export function createStudio(ui){
     // Playhead lives inside .lanes so it scrolls with tracks and spans full height
     const ph=phKeep||document.createElement('div');ph.id='playhead';ph.className='playhead';
     lanes.appendChild(ph);
-    state.tracks.forEach((tr,ti)=>{
-      const lane=document.createElement('div');lane.className='lane'+(state.sel.track===ti?' on':'')+(isSayStem(tr.stem)?' saylane':'');lane.dataset.ti=ti;if(isSayStem(tr.stem))lane.dataset.say=tr.stem.slice(4);
+    laneOrder().forEach(ti=>{const tr=state.tracks[ti],dc=laneDeco(tr,ti)||{};
+      if(dc.gl)lanes.insertAdjacentHTML('beforeend',dc.gl); // Data 1.0.72: group strip, same height as its header
+      const lane=document.createElement('div');lane.className=laneCls(tr,ti);lane.dataset.ti=ti;if(tr.stem)lane.dataset.stem=tr.stem;if(isSayStem(tr.stem))lane.dataset.say=tr.stem.slice(4);
       if(tr.type==='audio'){
         tr.clips.forEach(c=>{
           const x=c.start*state.pxPerSec,w=Math.max(4,c.dur*state.pxPerSec);
@@ -1728,9 +1748,7 @@ export function createStudio(ui){
       }
       lanes.appendChild(lane);
     });
-    renderCountBlocks();
-    const totalH=Math.max(LANE_H,state.tracks.length*LANE_H);
-    ph.style.height=totalH+'px';
+    fitLanes(); // 1.0.72: real heights (was tracks × 120 px) — also draws the count/cue blocks
     renderPlayhead(playheadT());
     renderMasterWave();
   }
@@ -2039,7 +2057,7 @@ export function createStudio(ui){
         renderTracks();
         try{
           const lanes=$('lanes');
-          if(lanes)lanes.querySelectorAll('.lane').forEach((el,i)=>el.classList.toggle('on',state.sel.track===i));
+          if(lanes)lanes.querySelectorAll('.lane').forEach(el=>el.classList.toggle('on',state.sel.track===+el.dataset.ti));
         }catch(e){}
         renderPiano();
       }
@@ -2290,7 +2308,8 @@ export function createStudio(ui){
       const mode=h?h.classList.contains('L')?'L':'R':'move';
       mark(); // snapshot before drag/trim so undo can revert
       drag={ti,cid,mode,x0:e.clientX,start0:clip.start,dur0:clip.dur,off0:clip.offset,moved:false};
-      clipEl.setPointerCapture(e.pointerId);
+      // 1.0.72: renderArrange() above rebuilt the lane → capture on the live clip element (the old one is detached → InvalidStateError)
+      {const live=$('lanes').querySelector('.clip[data-ti="'+ti+'"][data-cid="'+cid+'"]')||clipEl;try{live.setPointerCapture(e.pointerId)}catch(_){}}
     });
     wrap.addEventListener('pointermove',e=>{
       if(phDrag||!drag)return;
@@ -2312,9 +2331,11 @@ export function createStudio(ui){
       }
       renderArrange();
     });
-    wrap.addEventListener('pointerup',()=>{
+    wrap.addEventListener('pointerup',e=>{
       if(!drag)return;
       const moved=drag.moved;
+      // 1.0.72: the stem cards' waveforms ARE the clips → a tap on a waveform (no drag, not a trim handle, not ✂ tool) seeks there
+      if(!moved&&drag.mode==='move'&&state.tool!=='split'&&e&&e.clientX!=null&&!phDrag)scrubTo(timeFromClientX(e.clientX));
       // if never moved, drop the empty undo snapshot
       if(!moved&&state.undo.length)state.undo.pop();
       else state.dirty=true;
@@ -3366,7 +3387,7 @@ export function createStudio(ui){
     masterInfo(){return{vol:state.masterVol!=null?+state.masterVol:100,gain:state._masterGain?+state._masterGain.gain.value:masterLin(),armed:!!state._masterGain,lim:MASTER_LIM.ratio,max:MASTER_MAX,thr:MASTER_LIM.threshold}},
     outputIn(){return ensureOutBus()},outputTap(){ensureOutBus();return state._master},
     renderAll,toggleRecord,getDur:dur,fmt,
-    laneAudioLR,laneLevel,setLanesMS,waveEnvelope,fineParent:isFineParent,FINE_PARTS:()=>Object.fromEntries(Object.entries(FINE).map(([k,v])=>[k,v.parts.map(p=>({key:p.key,name:p.name,color:p.color}))])),
+    laneAudioLR,laneLevel,setLanesMS,restyleLanes,fitLanes,laneOrder,renderTracks,renderArrange,waveEnvelope,fineParent:isFineParent,FINE_PARTS:()=>Object.fromEntries(Object.entries(FINE).map(([k,v])=>[k,v.parts.map(p=>({key:p.key,name:p.name,color:p.color}))])),
     fineSplit,queueKaraoke,refreshLanes(){applyLiveMix();renderTracks();renderMixer()},setPush(on){state.push=!!on;return state.push},getPush:()=>!!state.push,setKeep(on){on=!!on;if(state.keep===on)return state.keep;state.keep=on;state._heard=null;scheduleHeard();return state.keep},getKeep:()=>!!state.keep,setDefizz,getDefizz:()=>state.defizz!==false,KEEP_CLARITY,glueInfo:()=>state._glue||null,applyStemMutes,renderTrackWav,renderMusicMono,splitDualWav,heardGain,ensureMixScales,ensureHeard,needsHeard,heardReady,setMaxCut,getMaxCut:()=>!!state.maxCut,setDeepClean,getDeepClean:()=>!!state.deepClean,mixerInfo:()=>{const p=state._pull;return{mode:p?(p.wl?'worklet':'scriptprocessor'):null,wlReady:!!(state._wl&&state._wl.ready),wlErr:state._wl?.err||null,under:p?.wl?p.wl.under:null,cuts:p?.wl?p.wl.cuts:null}},setUnmix(o){Object.assign(UNMIX,o||{});state._heard=null;scheduleHeard();return{...UNMIX}},makeDualMonoBlob,makeExportClickBuf,houseSound,
     makeClickWav,makeFlourishWav,bufToWavBlob,nativeSr,detectBeatGrid,relockBeat,nudgeNom,playheadT,
     copySelected,pasteClipboard,ensureMidiInst,MIDI_INST,scrubTo,
