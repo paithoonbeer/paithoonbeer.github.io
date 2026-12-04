@@ -74,7 +74,7 @@ const LD=p=>p.includes('/')?F.doc(db,...p.split('/')):F.doc(db,'live',p);
 // v1.52 live shared setlists: live/{id} = {v:1,n,o,s:{songKey:str},t}. Anyone with the id may get/create/update (team trust); no list/delete (see rules).
 export async function liveCreate(id,{n,o,s}){await TO(init(),8000);await TO(F.setDoc(LD(id),{v:1,n,o,s,t:F.serverTimestamp()}),10000)}
 export async function liveSub(id,cb,err){await TO(init(),8000);return F.onSnapshot(LD(id),{includeMetadataChanges:true},snap=>cb(snap.exists()?snap.data():null,snap.metadata),err)}
-export async function liveUpd(id,{o,set,del}){await init();const a=[];for(const k in set)a.push(new F.FieldPath('s',k),set[k]);for(const k of del||[])a.push(new F.FieldPath('s',k),F.deleteField());if(o)a.push('o',o);a.push('t',F.serverTimestamp());
+export async function liveUpd(id,{o,set,del,n}){await init();const a=[];for(const k in (set||{}))a.push(new F.FieldPath('s',k),set[k]);for(const k of del||[])a.push(new F.FieldPath('s',k),F.deleteField());if(o)a.push('o',o);if(n!=null&&n!=='')a.push('n',String(n).slice(0,80));a.push('t',F.serverTimestamp());
  return F.updateDoc(LD(id),a[0],a[1],...a.slice(2))}
 export async function liveNet(on){if(!db)return;try{if(on){await F.disableNetwork(db);await F.enableNetwork(db)}}catch(e){}}
 // ---- v1.53 bands (family-style): bands/{b} {name,owner,members:{uid:role},mu:[uid],names:{uid:name},ji,t}; invites/{code}; bands/{b}/lists/{id} (live format) ----
