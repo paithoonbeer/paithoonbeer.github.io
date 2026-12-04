@@ -46,12 +46,15 @@ export function createStudio(ui){
   function beatSec(){return 60/state.bpm}
   function snapT(t){if(!state.snap)return t;const g=beatSec()/4,o=((musicStart()+(+state.t0||0))%g+g)%g;return o+Math.round((t-o)/g)*g}
   function mark(){state.undo.push(snapshot());if(state.undo.length>40)state.undo.shift();state.redo.length=0;state.dirty=true}
-  function snapshot(){return JSON.stringify({title:state.title,bpm:state.bpm,t0:state.t0,tempo:state.tempo,mixId:state.mixId,markers:state.markers,ghosts:(state.ghosts||[]).map(g=>({...g,clips:(g.clips||[]).map(c=>({...c,peaks:undefined}))})),tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:undefined})),notes:t.notes.map(n=>({...n}))}))})}
+  function snapshot(){return JSON.stringify({title:state.title,bpm:state.bpm,t0:state.t0,tempo:state.tempo,mixId:state.mixId,songs:state.songs||[],markers:state.markers,ghosts:(state.ghosts||[]).map(g=>({...g,clips:(g.clips||[]).map(c=>({...c,peaks:undefined}))})),tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:undefined})),notes:t.notes.map(n=>({...n}))}))})}
   function restore(j){const o=JSON.parse(j),sm=getSayMix(),was=arrSig(),wasP=state.playing,at=wasP?playheadT():0;
-    state.title=o.title;state.bpm=o.bpm;if(o.t0!=null)state.t0=o.t0;state.tracks=o.tracks;
+    state.title=o.title;state.bpm=o.bpm;if(o.t0!=null)state.t0=o.t0;state.tracks=o.tracks;if(Array.isArray(o.songs)){state.songs=o.songs;ui.onSongs?.()}
+    if(o.mixId&&!state.mixStore.has(o.mixId)){const b=fromPrefix('mix:'+o.mixId);if(b)state.mixStore.set(o.mixId,b)}
+    for(const t of state.tracks.concat(o.ghosts||[]))for(const c of t.clips||[])if(!isGuideStem(t.stem))needBuf(c.buf);
     if(o.tempo){state.tempo={...o.tempo};if(o.mixId&&state.mixStore.has(o.mixId)){state.mixId=o.mixId;state.mixBuf=state.mixStore.get(o.mixId)}ui.onTempo?.({phase:'set',...tempoInfo()})}state.markers=o.markers||[];if(Array.isArray(o.ghosts))state.ghosts=o.ghosts;state.sayMix=sm;
     for(const t of state.tracks.concat(state.ghosts||[]))for(const c of t.clips||[])if(!c.peaks){const b=state.buffers.get(c.buf);if(b)c.peaks=peaksOf(b)}
-    clampSec();renderAll();if(arrSig()!==was){ui.onMarkers?.(state.markers);if(wasP&&state.playing)try{softReseed(at)}catch(e){}}}
+    const guideGone=state.tracks.some(t=>(t.stem==='click'||t.stem==='countin')&&t.clips.some(c=>!state.buffers.has(c.buf)));
+    clampSec();renderAll();if(arrSig()!==was||guideGone){ui.onMarkers?.(state.markers);if(wasP&&state.playing)try{softReseed(at)}catch(e){}}}
   function undo(){if(!state.undo.length)return;state.redo.push(snapshot());restore(state.undo.pop())}
   function redo(){if(!state.redo.length)return;state.undo.push(snapshot());restore(state.redo.pop())}
 
@@ -244,6 +247,7 @@ export function createStudio(ui){
         t.clips.push({id:uid(),buf:id,start:0,offset:0,dur:b.duration,gain:1,peaks:peaksOf(b),name:row.key,mixScale:1}); // AI stems sum to the mix at unit gain
       }
     });
+    state.songs=[{id:uid(),title:state.title,src0:0,dur:state.mixBuf?state.mixBuf.duration:(state.tracks.find(t=>t.clips[0])?.clips[0].dur||0),bpm:null,t0:null}]; // Data 1.0.79
     renderAll();
     refreshDefizzAll();
   }
@@ -1461,7 +1465,14 @@ export function createStudio(ui){
   function barSec(){return 4*beatSec()} // 4/4
   function gridO(){return musicStart()+(+state.t0||0)}
   function musicEndT(){let e=0;for(const t of musicTracks())for(const c of t.clips)e=Math.max(e,(+c.start||0)+(+c.dur||0));return e}
-  function snapBarT(t,mode){return snapBar(t,gridO(),barSec(),mode)}
+  /** Data 1.0.79: the bar grid of the song under t (each song keeps its own BPM); song starts are snap points too */
+  function gridAt(t){const sg=songSegs();if(!sg)return{o:gridO(),bar:barSec(),a:-Infinity,starts:[]};const ms=musicStart();let s=sg[0];for(const x of sg)if(t>=ms+x.T-1e-6)s=x;
+    return{o:ms+s.T+s.t0,bar:240/s.bpm,a:s===sg[0]?-Infinity:ms+s.T,starts:sg.map(x=>ms+x.T).concat([musicEndT()])}} // song starts + the set's end snap too
+  function snapBarT(t,mode){const g=gridAt(t);let r=snapBar(t,g.o,g.bar,mode);if(!g.starts.length)return r;
+    if(r<g.a)r=g.a;const c=[r,...g.starts];
+    if(mode==='floor')return Math.max(...c.filter(x=>x<=t+1e-6));if(mode==='ceil')return Math.min(...c.filter(x=>x>=t-1e-6).concat([r]));
+    return c.reduce((p,q)=>Math.abs(q-t)<Math.abs(p-t)?q:p,r)}
+  function barAt(t){return gridAt(t).bar}
   function secLimit(){const o=gridO(),e=musicEndT();return{o,e:Math.max(o+barSec(),snapBarT(e,'ceil'))}}
   function barNo(t){return 1+Math.round((t-gridO())/barSec())}
   function clampSec(){const q=state.secSel;if(!q)return;const L=secLimit(),a=Math.max(L.o,q.a),b=Math.min(L.e,q.b);state.secSel=b-a>1e-3?{a,b}:null;paintSec()}
@@ -1469,7 +1480,7 @@ export function createStudio(ui){
     if(a==null||!hasSong()){state.secSel=null;paintSec();return null}
     if(b==null)b=a;
     let x=snapBarT(Math.min(a,b),'round'),y=snapBarT(Math.max(a,b),'round');
-    if(y-x<1e-3){x=snapBarT(Math.min(a,b),'floor');y=x+barSec()}
+    if(y-x<1e-3){x=snapBarT(Math.min(a,b),'floor');y=x+barAt(x+1e-3)}
     const L=secLimit();x=Math.max(L.o,x);y=Math.min(L.e,y);
     state.secSel=y-x>1e-3?{a:x,b:y}:null;paintSec();return state.secSel;
   }
@@ -1478,7 +1489,7 @@ export function createStudio(ui){
     const pts=[...new Set((state.markers||[]).map(m=>(+m.t||0)+ms))].sort((p,q)=>p-q);
     let a=L.o,b=L.e;for(const p of pts){if(p<=t+1e-6)a=Math.max(a,p);else{b=Math.min(b,p);break}}
     a=snapBarT(a,'round');b=snapBarT(b,'round');
-    if(b-a<barSec()-1e-6){a=snapBarT(t,'floor');b=a+barSec()}
+    if(b-a<barAt(t)-1e-6){a=snapBarT(t,'floor');b=a+barAt(a+1e-3)}
     return selectSection(a,b);
   }
   function paintSec(){
@@ -1526,7 +1537,7 @@ export function createStudio(ui){
       else if(kind==='move'){const P2=P>=B-1e-6?P-L:P;state.secSel={a:P2,b:P2+L}}
     }
     state.sel.clip=null;state.dirty=true;
-    const nb=Math.round(L/barSec());
+    const nb=Math.round(L/barAt(state.secSel?state.secSel.a+1e-3:musicStart()));
     ui.toast?.(kind==='split'?'✂ ผ่าทุกเลนแล้ว '+cuts.length+' จุด':kind==='delete'?'🗑 ลบท่อนแล้ว ('+nb+' ห้อง) · ↶ ย้อนได้':kind==='dup'?'⧉ ทำซ้ำท่อนแล้ว ('+nb+' ห้อง)':'⇥ ย้ายท่อนแล้ว ('+nb+' ห้อง)');
     changed(); // markers → 📣 lanes, guides (นอม/นับเข้า) rebuilt for the new length via ui.onMarkers
     renderAll();paintSec();
@@ -1534,13 +1545,142 @@ export function createStudio(ui){
     return true;
   }
 
+
+  /* ---------- Data 1.0.79: several songs in one project (medley / set) ----------
+   * Each added song is split on its own (own 💾 cache entry) and APPENDED to every lane's buffer and to the original mix,
+   * so a lane is still one buffer that lines up 1:1 with one mix: the 1.0.77 bed / sum rules, the clean render, section
+   * tools and the 1.0.78 tempo stretch all keep working unchanged. state.songs = [{title,src0,dur,bpm,t0}] in source time
+   * at 1× (song 1's grid is state.bpm / state.t0). The นอม grid follows each song's own BPM (tempo map) — preview and
+   * ทำดาต้า — with one count-in at the start and the 📣 cues on the shared timeline. */
+  const SONG_MEM_WARN=1.5e9;
+  /** ↶ past an added song: the pre-song buffers are exact prefixes of the joined ones, so they are not kept — rebuilt on demand */
+  function fromPrefix(key){const q=state.prefixOf&&state.prefixOf.get(key);if(!q||!q.buf)return null;const b=q.buf,n=Math.min(q.n,b.length),out=ac().createBuffer(b.numberOfChannels,Math.max(1,n),b.sampleRate);
+    for(let c=0;c<b.numberOfChannels;c++)out.copyToChannel(b.getChannelData(c).subarray(0,n),c);state.prefixOf.delete(key);return out}
+  function needBuf(id){if(state.buffers.has(id))return state.buffers.get(id);const b=fromPrefix(id);if(b)state.buffers.set(id,b);return b||null}
+  function songList(){return state.songs||[]}
+  function multiSong(){return songList().length>1}
+  function audioBytes(){let n=0;const seen=new Set();for(const [k,b] of state.buffers){if(!b||seen.has(b))continue;seen.add(b);n+=b.length*b.numberOfChannels*4}
+    for(const b of state.mixStore.values())if(b&&!seen.has(b)){seen.add(b);n+=b.length*b.numberOfChannels*4}if(state.mixBuf&&!seen.has(state.mixBuf))n+=state.mixBuf.length*state.mixBuf.numberOfChannels*4;return n}
+  /** bytes after adding a song of `sec` seconds (stems + mix, the joined copies, undo keeps the old ones) */
+  function songMemEstimate(sec,nStems){const per=Math.round((+sec||0)*44100)*2*4,lanes=Math.max(1,nStems||7);const cur=audioBytes();
+    const joined=(state.mixBuf?state.mixBuf.length*2*4:0)*(lanes+1)/1;return{now:cur,after:cur+per*(lanes+1)*2+joined,warn:cur+per*(lanes+1)*2+joined>SONG_MEM_WARN,limit:SONG_MEM_WARN}}
+  /** source time of the current lane buffers → song time, through the first music lane (follows section edits) */
+  function songSrcToT(src){
+    const tr=musicTracks()[0];if(!tr)return null;const ms=musicStart();let best=null;
+    for(const c of tr.clips){const o=+c.offset||0,d=+c.dur||0;if(src>=o-1e-6&&src<o+d-1e-6)return (+c.start||0)+(src-o)-ms;if(o>src&&(!best||o<+best.offset))best=c}
+    return best?(+best.start||0)-ms:null;
+  }
+  /** song-time grid segments [{k,T,bpm,t0,title}] (t0 = first beat after the song's start), sorted; null for one song */
+  function songSegs(){
+    const L=songList();if(L.length<2)return null;const R=state.tempo.R||1;
+    const out=[];L.forEach((s,k)=>{const T=songSrcToT((+s.src0||0)/R);if(T==null)return;
+      const bpm=k===0?+state.bpm||120:(+s.bpm||+state.bpm/R||120)*R,t0=k===0?(+state.t0||0):(+s.t0||0)/R;
+      out.push({k,T:Math.max(0,T),bpm,t0,title:s.title})});
+    out.sort((a,b)=>a.T-b.T);return out.length>1?out:null;
+  }
+  /** one grid buffer over the whole arrangement: make(segDur,bpm,t0,first,a,b) renders each song's part (first one with
+   *  the `lead` pre-roll count-in); parts are spliced at the song starts (≤ 3 ms fade at each splice) */
+  function mapGrid(musicDur,sr,lead,make){
+    const sg=songSegs(),n=Math.max(1,Math.ceil((lead+musicDur)*sr)),L=new Float32Array(n),R=new Float32Array(n),F=Math.round(0.003*sr);
+    sg.forEach((s,i)=>{const a=i===0?0:s.T,b=i+1<sg.length?sg[i+1].T:musicDur;if(b<=a+1e-3)return;
+      const buf=make(b-a,s.bpm,Math.max(0,s.T-a+s.t0),i===0,a,b);if(!buf)return;
+      const x0=buf.getChannelData(0),x1=buf.numberOfChannels>1?buf.getChannelData(1):x0;
+      const off=i===0?0:Math.round((lead+a)*sr),cnt=Math.min(x0.length,(i===0?Math.round((lead+b)*sr):Math.round((b-a)*sr)),n-off);
+      for(let j=0;j<cnt;j++){const g=(i>0&&j<F)?j/F:(i+1<sg.length&&cnt-j<F)?(cnt-j)/F:1;L[off+j]+=x0[j]*g;R[off+j]+=x1[j]*g}});
+    return floatToBuf(L,R,sr);
+  }
+  function concatLR(a,b,gapN,nA){ // a (cut / padded to nA samples) + gap + b → AudioBuffer (stereo)
+    const sr=(a||b).sampleRate,nB=b?b.length:0,N=nA+gapN+nB,out=ac().createBuffer(2,Math.max(1,N),sr);
+    for(let c=0;c<2;c++){const y=out.getChannelData(c);
+      if(a){const x=a.getChannelData(Math.min(c,a.numberOfChannels-1));y.set(x.length>nA?x.subarray(0,nA):x,0)}
+      if(b){const x=b.getChannelData(Math.min(c,b.numberOfChannels-1));y.set(x,nA+gapN)}}
+    return out;
+  }
+  /** ➕ append a split song at the end of the arrangement. {title,src,channels,sampleRate,mix,gap} → {ok,k,T} */
+  function appendSong({title,src,channels,sampleRate,mix,gap,hash}){
+    if(!hasSong()||!state.mixBuf)return{ok:false,why:'ยังไม่มีเพลงแรก'};
+    if((state.tempo.R||1)!==1||(state.tempo.semi||0)!==0)return{ok:false,why:'กด 1× (กลับความเร็ว/คีย์เดิม) ก่อนเพิ่มเพลง — แล้วค่อยเปลี่ยนความเร็วทั้งชุดทีหลัง'};
+    if(state._tmpJob)return{ok:false,why:'กำลังยืดเสียงอยู่'};
+    const sr=state.mixBuf.sampleRate;if((sampleRate||44100)!==sr)return{ok:false,why:'sample rate ไม่ตรง'};
+    stopPlay();
+    const by={};src.forEach((s,i)=>{by[s]=channels[i]});
+    const has=k=>by[k]&&by[k].L&&by[k].L.length;
+    const sumLR=(...xs)=>{const v=xs.filter(Boolean);if(!v.length)return null;const n=Math.max(...v.map(x=>x.L.length)),L=new Float32Array(n),R=new Float32Array(n);
+      for(const x of v){const r=x.R||x.L;for(let i=0;i<x.L.length;i++){L[i]+=x.L[i];R[i]+=r[i]}}return{L,R}};
+    // the new song's audio per project lane (vocals ⇄ lead/backing when the two splits differ; missing stems = silence)
+    const laneSrc=key=>{
+      if(key==='keys')return has('piano')?by.piano:null;
+      if(key==='vocals')return has('vocals')?by.vocals:sumLR(has('lead')?by.lead:null,has('backing')?by.backing:null);
+      if(key==='lead')return has('lead')?by.lead:(has('vocals')?by.vocals:null);
+      if(key==='backing')return has('backing')?by.backing:null;
+      return has(key)?by[key]:null};
+    const mR=mix.R&&mix.R.length===mix.L.length?mix.R:mix.L,mixB=bufFromLR(mix.L,mR,sr),nB=mixB.length;
+    const nA=state.mixBuf.length,gapN=Math.max(0,Math.round((+gap||0)*sr));
+    // keep the pre-song mix reachable for ↶ (namespace move: '__mix0…' of the old song → '__mixA<id>…')
+    const M0=String(state.mixId||'__mix0').split('~t')[0];
+    if(!state.mixStore.has(M0)){state.mixStore.set(M0,state.mixBuf)}state.mixId=M0;
+    mark();
+    if(M0==='__mix0'){const nk='__mixA'+uid();
+      for(const k of [...state.mixStore.keys()])if(k.startsWith('__mix0')){state.mixStore.set(nk+k.slice(6),state.mixStore.get(k));state.mixStore.delete(k)}
+      const fx=j=>j.split('"__mix0').join('"'+nk);state.undo=state.undo.map(fx);state.redo=state.redo.map(fx)}
+    const endT=musicEndT(),ms=musicStart(),newMix=concatLR(state.mixBuf,mixB,gapN,nA);
+    const lanes=state.tracks.filter(t=>t.type==='audio'&&t.stem&&!isAuxStem(t.stem)&&t.clips.length).concat((state.ghosts||[]).filter(g=>g&&g.clips&&g.clips.length));
+    const made=new Map(),olds=new Map();
+    for(const t of lanes){
+      const old=state.buffers.get(t.clips[0].buf);
+      const key=t.fineOf?null:t.stem; // 🎛 fine sub-lanes: the new song has no sub-split → silence there (its part plays in the mix bed)
+      const memo=t.clips[0].buf+'|'+key;let id=made.get(memo);
+      if(!id){const s=key?laneSrc(key):null;const b=s?bufFromLR(s.L,s.R||s.L,sr):null;
+        id=putBuf(concatLR(old,b&&b.length>=nB?b:(b?concatLR(b,null,0,nB):null),gapN,nA));made.set(memo,id);if(old)olds.set(t.clips[0].buf,{old,id})}
+      const nb=state.buffers.get(id),edited=t.clips.length>1||t.clips.some(c=>c.ed||+c.offset>0);
+      if(!edited){const c=t.clips[0];c.buf=id;c.dur=nb.duration;c.peaks=peaksOf(nb)}
+      else{for(const c of t.clips){c.buf=id;c.peaks=null}
+        t.clips.push({id:uid(),buf:id,start:endT+gapN/sr,offset:(nA+gapN)/sr,dur:nB/sr,gain:t.clips[0].gain||1,name:t.stem,mixScale:t.clips[0].mixScale!=null?t.clips[0].mixScale:1,ed:1});
+        for(const c of t.clips)c.peaks=peaksOf(nb)}
+    }
+    // memory: drop the pre-song copies (prefixes of the joined buffers) — ↶ rebuilds them from the joined ones when needed
+    {const live=new Set();for(const t of state.tracks.concat(state.ghosts||[]))for(const c of t.clips||[])live.add(c.buf);
+     const swap=(from,to)=>{for(const q of state.prefixOf.values())if(q.buf===from)q.buf=to};
+     for(const [oid,{old,id}] of olds){const nb=state.buffers.get(id);swap(old,nb);if(!live.has(oid)&&!state.tmpOrig.has(oid)){state.buffers.delete(oid);state.prefixOf.set(oid,{buf:nb,n:nA})}}
+     const oldMix=state.mixBuf;swap(oldMix,newMix);for(const [k,b] of [...state.mixStore])if(b===oldMix&&!k.includes('~t')){state.mixStore.delete(k);state.prefixOf.set('mix:'+k,{buf:newMix,n:nA})}}
+    state.mixStore.set('__mix0',newMix);state.mixId='__mix0';state.mixBuf=newMix;
+    if(!state.songs||!state.songs.length)state.songs=[{id:uid(),title:state.title,src0:0,dur:nA/sr,bpm:null,t0:null}];
+    const k=state.songs.length;state.songs.push({id:uid(),title:title||('เพลง '+(k+1)),src0:(nA+gapN)/sr,dur:nB/sr,bpm:null,t0:null,hash:hash||null});
+    state._heard=null;state.secSel=null;state.dirty=true;
+    try{refreshDefizzAll()}catch(e){}
+    renderAll();ui.onSongs?.();
+    return{ok:true,k,T:songSrcToT(state.songs[k].src0)};
+  }
+  /** beat grid of one song from its own part of the original mix (1× source) */
+  function detectSongRange(k){
+    const s=songList()[k],mb=state.mixBuf;if(!s||!mb)return null;const R=state.tempo.R||1,sr=mb.sampleRate;
+    const i0=Math.max(0,Math.round((+s.src0||0)/R*sr)),i1=Math.min(mb.length,i0+Math.round((+s.dur||0)/R*sr));if(i1-i0<sr*2)return null;
+    const L=mb.getChannelData(0),Rr=mb.numberOfChannels>1?mb.getChannelData(1):L,m=new Float32Array(i1-i0);for(let i=0;i<m.length;i++)m[i]=0.5*(L[i0+i]+Rr[i0+i]);
+    const r=detectBeat(m,sr);return{bpm:r.bpm,t0:r.t0,conf:r.conf};
+  }
+  function detectSongBeat(k){
+    const r=detectSongRange(k);if(!r)return null;const R=state.tempo.R||1;
+    if(k===0){state.bpm=r.bpm;state.t0=r.t0}else{const s=state.songs[k];s.bpm=r.bpm/R;s.t0=r.t0*R}
+    state.dirty=true;ui.onSongs?.();return r;
+  }
+  function setSongGrid(k,bpm,t0){const s=songList()[k];if(!s)return false;const R=state.tempo.R||1;mark();
+    if(k===0){if(bpm)state.bpm=+bpm;if(t0!=null)state.t0=+t0}else{if(bpm)s.bpm=+bpm/R;if(t0!=null)s.t0=+t0*R}
+    state.dirty=true;ui.onSongs?.();return true}
+  /** songs as the UI shows them: song-time start / end, BPM and t0 at the current tempo */
+  function songsInfo(){const L=songList(),R=state.tempo.R||1,me=musicEndT()-musicStart();
+    const rows=L.map((s,k)=>({k,title:s.title,T:songSrcToT((+s.src0||0)/R),srcDur:(+s.dur||0)/R,bpm:k===0?+state.bpm:(s.bpm?s.bpm*R:null),t0:k===0?+state.t0:(s.t0!=null?s.t0/R:null)}));
+    const pos=rows.filter(r=>r.T!=null).sort((a,b)=>a.T-b.T);pos.forEach((r,i)=>{r.end=i+1<pos.length?pos[i+1].T:me;r.order=i});
+    return rows}
+  function selectSong(k){const r=songsInfo().find(x=>x.k===k);if(!r||r.T==null)return null;const ms=musicStart();return selectSection(ms+r.T,ms+r.end)}
+  /** export meta: tempo map [{t,b,t0}] (song time) when the songs have their own tempo */
+  function songTempoMap(){const sg=songSegs();return sg?sg.map(s=>({t:+s.T.toFixed(4),b:+s.bpm.toFixed(3),t0:+s.t0.toFixed(4)})):null}
   /* ---------- Data 1.0.78: tempo without pitch change + optional key shift (Signalsmith Stretch, MIT) ----------
    * Every change re-bounces from the ORIGINAL buffers at the total ratio (quality never compounds; 1× = originals,
    * no processing). Clip geometry (incl. 1.0.77 section edits), markers and t0 scale around the music start; นอม,
    * นับเข้า and 📣 lanes are regenerated at the new BPM by ui.onMarkers → refreshGuides. The original mix is bounced
    * too so the 1.0.77 bed / sum rules keep working. Stretched audio is never written to the 💾 stem cache. */
   const TEMPO_SAFE=[0.75,1.33],TEMPO_SETS=3;
-  function resetTempo0(){state.tempo={R:1,semi:0};state.tmpSets=[];state.tmpOrig=new Map();state.mixStore=new Map();state.mixId=null}
+  function resetTempo0(){state.songs=[];state.prefixOf=new Map();state.tempo={R:1,semi:0};state.tmpSets=[];state.tmpOrig=new Map();state.mixStore=new Map();state.mixId=null}
   function tempoInfo(){const R=state.tempo.R||1;return{ratio:R,semi:state.tempo.semi||0,bpm:state.bpm,origBpm:state.bpm/R,busy:!!state._tmpJob,safe:R>=TEMPO_SAFE[0]-1e-9&&R<=TEMPO_SAFE[1]+1e-9}}
   const tKey=(id,R,semi)=>id+'~t'+R.toFixed(5)+'k'+semi;
   let tmpPool=[];
@@ -1587,11 +1727,12 @@ export function createStudio(ui){
     const was=state.playing,at=playheadT();if(was){state.offset=at;stopPlay()}
     // what to bounce: every original buffer used by a music / plain audio lane (+ ghosts) and the original mix
     const origOf=id=>state.tmpOrig.get(id)||id;
-    if(!state.mixStore.has('__mix0')&&state.mixBuf){state.mixStore.set('__mix0',state.mixBuf);state.mixId='__mix0'}
+    const M0=String(state.mixId||'__mix0').split('~t')[0];
+    if(!state.mixStore.has(M0)&&state.mixBuf){state.mixStore.set(M0,state.mixBuf);state.mixId=M0}
     const need=new Map(),plain=R===1&&semi===0;
-    for(const t of tmpTracks())for(const c of t.clips){const o=origOf(c.buf),b=state.buffers.get(o);if(!b)continue;const k=plain?o:tKey(o,R,semi);if(!plain&&!state.buffers.has(k))need.set(k,{key:k,buf:b,o})}
-    const mk0=state.mixStore.get('__mix0'),mixKey=plain?'__mix0':tKey('__mix0',R,semi);
-    if(mk0&&!state.mixStore.has(mixKey))need.set(mixKey,{key:mixKey,buf:mk0,o:'__mix0',mix:true});
+    for(const t of tmpTracks())for(const c of t.clips){const o=origOf(c.buf),b=needBuf(o);if(!b)continue;const k=plain?o:tKey(o,R,semi);if(!plain&&!state.buffers.has(k))need.set(k,{key:k,buf:b,o})}
+    const mk0=state.mixStore.get(M0),mixKey=plain?M0:tKey(M0,R,semi);
+    if(mk0&&!state.mixStore.has(mixKey))need.set(mixKey,{key:mixKey,buf:mk0,o:M0,mix:true});
     const job={cancelled:false};state._tmpJob=job;ui.onTempo?.({phase:'run',p:0,n:need.size});
     let out;
     try{out=await bounceAll([...need.values()],R,semi,job)}
@@ -1613,7 +1754,7 @@ export function createStudio(ui){
     // keep memory bounded: originals + what the current state / undo / redo can still reach
     {const live=new Set();for(const t of tmpTracks())for(const c of t.clips)live.add(c.buf);const snaps=state.undo.concat(state.redo);
      for(const k of [...state.buffers.keys()])if(state.tmpOrig.has(k)&&!live.has(k)&&!snaps.some(j=>j.includes('"'+k+'"'))){state.buffers.delete(k);state.tmpOrig.delete(k)}
-     for(const k of [...state.mixStore.keys()])if(k!=='__mix0'&&k!==mixKey&&!snaps.some(j=>j.includes('"'+k+'"')))state.mixStore.delete(k)}
+     for(const k of [...state.mixStore.keys()])if(k!==M0&&k!==mixKey&&!snaps.some(j=>j.includes('"'+k+'"')))state.mixStore.delete(k)}
     // at most TEMPO_SETS stretched tempo/key versions stay in memory (a 4-min 7-stem song ≈ 0.6 GB per version);
     // undo steps that need an older version are dropped — the originals always stay, so 1× still works
     if(!plain){const suf=tKey('',R,semi);state.tmpSets=(state.tmpSets||[]).filter(x=>x!==suf);state.tmpSets.push(suf)}
@@ -2392,7 +2533,7 @@ export function createStudio(ui){
       const t0=timeFromClientX(e.clientX),pid=e.pointerId,x0=e.clientX;let moved=false;
       const mv=ev=>{if(ev.pointerId!==pid)return;if(Math.abs(ev.clientX-x0)>4)moved=true;if(moved)selectSection(t0,timeFromClientX(ev.clientX))};
       const up=ev=>{if(ev.pointerId!==pid)return;removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);secSwallow=performance.now();
-        if(!moved){const a=snapBarT(t0,'floor');selectSection(a,a+barSec())}};
+        if(!moved){const a=snapBarT(t0,'floor');selectSection(a,a+barAt(a+1e-3))}};
       addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up);
     },true);
     wrap.addEventListener('click',e=>{if(state.secArm||performance.now()-secSwallow<400){e.preventDefault();e.stopImmediatePropagation()}},true);
@@ -2711,7 +2852,7 @@ export function createStudio(ui){
     for(const [id,buf] of state.buffers){if(used.has(id))bufs[id]=bufToWavU8(buf,RAW)} // skip stale click buffers from every nom rebuild (was saved too → 95 MB for 30 s)
     if(state.mixBuf)bufs.__mix=bufToWavU8(state.mixBuf,RAW);
     const lanes=mixerRows(state.tracks.filter(t=>!isSayStem(t.stem)));
-    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,mx13:{ab:state.mx13.ab?1:0,duck:state.mx13.duck?1:0,duckDb:state.mx13.duckDb},defizz:state.defizz!==false,master:state.masterVol!=null?state.masterVol:100,lanes,ghosts:ghostTracks(),xf:state.xfMs,tempo:state.tempo&&(state.tempo.R!==1||state.tempo.semi)?{r:state.tempo.R,semi:state.tempo.semi}:null,tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),sayMix:getSayMix(),bufs,savedAt:Date.now()};
+    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,mx13:{ab:state.mx13.ab?1:0,duck:state.mx13.duck?1:0,duckDb:state.mx13.duckDb},defizz:state.defizz!==false,master:state.masterVol!=null?state.masterVol:100,lanes,ghosts:ghostTracks(),xf:state.xfMs,songs:state.songs&&state.songs.length>1?state.songs:undefined,tempo:state.tempo&&(state.tempo.R!==1||state.tempo.semi)?{r:state.tempo.R,semi:state.tempo.semi}:null,tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),sayMix:getSayMix(),bufs,savedAt:Date.now()};
     const db=await idb();
     await new Promise((ok,no)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(proj,'current');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});
     state.dirty=false;ui.toast?.('บันทึกในเบราว์เซอร์แล้ว');
@@ -2767,7 +2908,7 @@ export function createStudio(ui){
         for(const [id,[o,l]] of Object.entries(proj.bufIndex||{}))proj.bufs[id]=new Uint8Array(ab,base+o,l)}
       else proj=JSON.parse(new TextDecoder().decode(new Uint8Array(ab)));
       if(!proj||typeof proj!=='object')throw new Error('ไฟล์ไม่ใช่โปรเจกต์ SetSod Data');
-      stopPlay();state.buffers.clear();state.mixBuf=null;resetTempo0();state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;if(proj.xf!=null)state.xfMs=xfNorm(proj.xf);state.secSel=null;
+      stopPlay();state.buffers.clear();state.mixBuf=null;resetTempo0();state.songs=Array.isArray(proj.songs)?proj.songs:[];state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;if(proj.xf!=null)state.xfMs=xfNorm(proj.xf);state.secSel=null;
       const a=ac();
       for(const id of Object.keys(proj.bufs||{})){
         const raw=proj.bufs[id];
@@ -3183,6 +3324,14 @@ export function createStudio(ui){
    */
   function makeExportClickBuf(musicDur,bpm,sr,opt){
     opt=opt||{};sr=sr||nativeSr();bpm=Math.max(40,Math.min(240,+bpm||120));
+    if(!opt._seg&&songSegs()){ // Data 1.0.79: tempo map — each song's own grid, count-in once at the start
+      const ciMode=opt.ciMode==='over'?'over':'pre',ci=Math.max(0,Math.min(4,+(opt.ci||0)|0)),pace=countPaceNorm(opt.countPace),sg0=songSegs()[0];
+      const lead=ciMode==='pre'?ci*4*(60/sg0.bpm)*pace:0;
+      const buf=mapGrid(+musicDur||1,sr,lead,(d,b,t0,first,a,e)=>makeExportClickBuf(d,b,sr,{...opt,_seg:1,t0,ci:first?opt.ci:0,
+        endT:opt.endT!=null&&isFinite(opt.endT)?Math.max(0,+opt.endT-a):undefined,
+        markers:(opt.markers||[]).filter(m=>+m.t>=a-1e-6&&+m.t<e).map(m=>({...m,t:+m.t-a}))}).buf);
+      return{buf,ciSec:lead,totalDur:lead+Math.max(0.5,+musicDur||1),sr,tm:songTempoMap()};
+    }
     const ciMode=opt.ciMode==='over'?'over':'pre';
     const ci=Math.max(0,Math.min(4,+(opt.ci||0)|0));
     const style=opt.style||'normal',flourish=!!opt.flourish,t0=Math.max(0,+opt.t0||0);
@@ -3417,6 +3566,7 @@ export function createStudio(ui){
   // Source = original mix (always present after AI split), else the loudest music track.
   function detectBeatGrid(){
     let buf=state.mixBuf||null;
+    if(buf&&(state.songs||[]).length>1){const r=detectSongRange(0);if(r)return{bpm:r.bpm,t0:r.t0,conf:r.conf}}
     if(!buf){let best=null,bestR=-1;
       for(const tr of state.tracks){if(tr.type!=='audio'||!tr.clips[0]||isGuideStem(tr.stem))continue;
         const b=state.buffers.get(tr.clips[0].buf);if(!b)continue;const d=b.getChannelData(0);let q=0;for(let i=0;i<d.length;i+=97)q+=d[i]*d[i];if(q>bestR){bestR=q;best=b}}
@@ -3558,6 +3708,7 @@ export function createStudio(ui){
   // Build click AudioBuffer on beat grid (same rules as makeClickWav)
   function makeClickBuf(durSec,bpm,sr,opt){
     opt=opt||{};sr=sr||nativeSr();bpm=Math.max(40,Math.min(240,+bpm||120));
+    if(!opt._seg&&songSegs())return mapGrid(+durSec||1,sr,0,(d,b,t0)=>makeClickBuf(d,b,sr,{...opt,_seg:1,t0})); // Data 1.0.79
     const style=opt.style||'normal',flourish=!!opt.flourish,t0=Math.max(0,+opt.t0||0);
     const n=Math.max(1,Math.ceil((durSec||1)*sr));
     const L=new Float32Array(n),R=new Float32Array(n);
@@ -3633,10 +3784,12 @@ export function createStudio(ui){
     const oldPad=musicStart();
     state.bpm=bpm;state.t0=t0;
     const sr=nativeSr();
-    const spb=60/bpm,ciSec=ci*4*spb*pace;
+    const spb=60/bpm,ciBpm=(songSegs()||[{bpm}])[0].bpm,ciSec=ci*4*(60/ciBpm)*pace; // 1.0.79: count-in at the tempo of the first song on the timeline
 
     // Drop previous guide tracks (keep the count-in fader if the user moved it)
     const prevCiVol=(()=>{const t=state.tracks.find(x=>x.stem==='countin');return t&&t.vol!=null?+t.vol:110})();
+    const oldGuide=new Set();for(const t of state.tracks)if(t.stem==='click'||t.stem==='countin')for(const c of t.clips)oldGuide.add(c.buf);
+    for(const id of oldGuide)state.buffers.delete(id); // 1.0.79: rebuilt below; ↶ to a state that used them rebuilds the guides too
     state.tracks=state.tracks.filter(t=>t.stem!=='click'&&t.stem!=='countin');
 
     // Music stems after count-in; keep clip.dur = buffer.duration (never shrink)
@@ -3660,7 +3813,7 @@ export function createStudio(ui){
     }
 
     if(ci>0){
-      const cib=makeCountInBuf(ci,bpm,sr,pace);
+      const cib=makeCountInBuf(ci,ciBpm,sr,pace);
       if(cib){
         const id=putBuf(cib);
         const t=addAudioTrack('นับเข้า', '#ffd60a');t.stem='countin';t.vol=prevCiVol;t.mute=false;
@@ -3750,7 +3903,8 @@ export function createStudio(ui){
     sectionSplit:t=>sectionOp('split',t),sectionDelete:()=>sectionOp('delete'),sectionDuplicate:()=>sectionOp('dup'),sectionMove:P=>sectionOp('move',P),
     setXfade,getXfade:()=>state.xfMs,arrMode:()=>arrState().mode,bedSegs,laneFades:tr=>[...laneFades(tr).entries()].map(([c,f])=>({id:c.id,...f})),
     barGrid:()=>({o:gridO(),bar:barSec(),end:musicEndT()}),musicEndT,undo,redo,
-    applyTempo,resetTempo,cancelTempo,tempoInfo,splitAt,deleteSelected,
+    applyTempo,resetTempo,cancelTempo,tempoInfo,
+    appendSong,songsInfo,songSegs,detectSongBeat,setSongGrid,selectSong,songTempoMap,songMemEstimate,audioBytes,hasSong,multiSong,splitAt,deleteSelected,
     syncGuideTracks,makeCountInBuf,makeClickBuf,loadCiVoices,setNomAudible,
     setNomPreview(b,d){if(b!=null)NOM_PREVIEW_BOOST=+b;if(d!=null)NOM_PREVIEW_DUCK=+d;return[NOM_PREVIEW_BOOST,NOM_PREVIEW_DUCK]},
     addCount,toggleCountAt,moveCount,deleteCount,setMarkers,countSpans,addSay,moveSay,deleteSay,syncSayTracks,mixSayInto,wavInfoTag,sayRelGain,ciRelGain,previewNomOpt,refreshGuideBed,guideBedInfo:()=>state._gb?{key:state._gb.key,ready:!!state._gb.buf,gain:state._gb.gain}:null,getSayMix,setSayMix,isAuxStem,isSayStem,sayLaneOf,setSayWord,saySpans,snapSay,playSay,SAY_TEXT,sayVoices:()=>Object.fromEntries(Object.entries(SAY_VOICE).map(([k,b])=>[k,+b.duration.toFixed(3)])),snapClick,clickStep,tapDownbeat,tapNow,exportProjectFile,musicStart,renderStemsMono,makeRefDualBlob,autoEndT,
@@ -3773,7 +3927,7 @@ export function createStudio(ui){
         const db=await idb();
         const proj=await new Promise((ok,no)=>{const tx=db.transaction('projects','readonly');const g=tx.objectStore('projects').get('current');g.onsuccess=()=>ok(g.result);g.onerror=()=>no(g.error)});
         if(proj&&proj.tracks&&proj.bufs){
-          stopPlay();state.buffers.clear();state.mixBuf=null;resetTempo0();state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;if(proj.xf!=null)state.xfMs=xfNorm(proj.xf);state.secSel=null;
+          stopPlay();state.buffers.clear();state.mixBuf=null;resetTempo0();state.songs=Array.isArray(proj.songs)?proj.songs:[];state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;if(proj.xf!=null)state.xfMs=xfNorm(proj.xf);state.secSel=null;
           const a=ac();
           for(const id of Object.keys(proj.bufs||{})){
             const raw=proj.bufs[id];const u8=raw instanceof Uint8Array?raw:new Uint8Array(raw);
