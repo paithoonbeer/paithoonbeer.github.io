@@ -2638,7 +2638,9 @@ export function createStudio(ui){
     return {music:cut(music),nom:nom?cut(nom):nom,end,keep,trimmed:true}}
 
     async function mixdown(){
-    ui.toast?.('กำลังมิกซ์ดาวน์…');
+    const fmtEl=typeof document!=='undefined'?document.getElementById('rOutFmt'):null;
+    const monoFmt=(fmtEl&&fmtEl.value==='mono')||((state.recipe&&state.recipe.outFmt)==='mono');
+    ui.toast?.(monoFmt?'มิกซ์ดาวน์เป็นสเตอริโอรวมสำหรับฟังเสมอ · ไฟล์โมโนแยกกด ทำดาต้า':'กำลังมิกซ์ดาวน์…');
     const sr=nativeSr();
     let length=Math.ceil(dur()*sr)||sr;
     // 1.0.33: music = exactly what is heard (mix − muted stems, solo, volume) — summing AI lanes ≠ the song
