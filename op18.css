@@ -995,6 +995,33 @@ body.op18.live.sheet-open #left #hd .chips button{
   font-size:13px;
   padding:3px 10px;
 }/*v1.0.124: 4 folder chips stay one compact row*/
+/* v1.0.168: #seg moved out of #hd (Studio pin). Live library sheet keeps search → tempo → chips. */
+body.op18.live.sheet-open #left header{
+  display:contents;
+}
+body.op18.live.sheet-open #left #hd{order:1}
+body.op18.live.sheet-open #left #seg{
+  order:2;
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  width:100% !important;
+  min-width:0;
+  margin:0 14px 0 !important;
+  box-sizing:border-box;
+}
+body.op18.live.sheet-open #left #seg button{
+  min-width:0;
+  min-height:36px;
+  font-size:13px;
+  padding:4px 6px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+body.op18.live.sheet-open #left #main,
+body.op18.live.sheet-open #left #main.op-libscroll{order:3}
+body.op18.live.sheet-open #left #qb{order:1}
+
 body.op18.live.sheet-open #left #main,
 body.op18.live.sheet-open #left #main.op-libscroll{
   flex:1 1 auto !important;
