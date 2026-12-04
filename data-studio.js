@@ -1604,7 +1604,7 @@ export function createStudio(ui){
           ${say?'':`<button type="button" class="tb del" data-deltr="${i}" title="ลบแทร็กนี้">✕</button>`}</div>
         <div class="tops">
           <button type="button" class="tb ${tr.mute?'on':''}" data-m="${i}" title="${tr.stem==='click'?'ปิด/เปิดเสียงนอมตอนฟัง':say?'ปิดเสียงพูดเลนนี้ (ไม่ส่งช่องนี้ในไฟล์ดาต้า)':'ปิดเครื่องนี้ (มีผลกับไฟล์ดาต้าด้วย)'}">M</button>
-          ${say?'':`<button type="button" class="tb ${tr.solo?'on':''}" data-s="${i}" title="โซโล่เลนนี้ · นอม/นับเข้ายังดัง · ปิดเสียงเลนใช้ปุ่ม M">S</button>`}
+          ${say?`<label class="lvl" title="ระดับเสียงพูด ${escAttr(tr.name)} · ${+tr.vol||0}% (ค่าเดียวกับเฟเดอร์มิกเซอร์ · ไฟล์ดาต้าได้ตามนี้ · แตะสองครั้ง = 100%)"><span aria-hidden="true">🔉</span><input type="range" class="lvr" min="0" max="200" step="1" value="${+tr.vol||0}" data-lvl="${i}" aria-label="ระดับเสียงพูด ${escAttr(tr.name)}"></label>`:`<button type="button" class="tb ${tr.solo?'on':''}" data-s="${i}" title="โซโล่เลนนี้ · นอม/นับเข้ายังดัง · ปิดเสียงเลนใช้ปุ่ม M">S</button>`}
           ${isMusicLane(tr)?`<button type="button" class="tb eqb ${(!eqFlat(tr.eq)||(tr.mute&&(state.maxCut||!eqFlat(tr.cut))))?'on':''}" data-eqo="${i}" title="${tr.mute?'ตัดเสียงที่หลงเหลือเพิ่ม (ต่ำ/กลาง/แหลม)':'EQ ต่ำ/กลาง/แหลม (ได้ทั้งตอนฟังและในไฟล์ดาต้า)'}">🎚</button>`:''}${dc.post||''}
         </div>`;
       box.appendChild(el);
@@ -2086,6 +2086,14 @@ export function createStudio(ui){
     }
     $('trackHeads').onchange=e=>{const rn=e.target.closest('[data-rn]');if(rn){state.tracks[+rn.dataset.rn].name=rn.value;renderMixer()}};
 
+    /* Data 1.0.74: level slider on the 📣 cue-lane heads — the SAME tr.vol the mixer fader edits (and the nom-channel mix reads) */
+    {const th=$('trackHeads');
+     const setLvl=(el,v)=>{const ti=+el.dataset.lvl,tr=state.tracks[ti];if(!tr||!isSayStem(tr.stem))return;v=Math.max(0,Math.min(200,Math.round(+v)));
+       tr.vol=v;state.dirty=true;applyLiveMix();ui.onSayMix?.();ui.onProject?.(state);
+       const lb=el.closest('.lvl');if(lb)lb.title=lb.title.replace(/· \d+%/,'· '+v+'%');
+       const f=document.querySelector('#mixer .fader[data-vol="'+ti+'"]');if(f){f.value=String(v);const lab=f.closest('.strip')?.querySelector('.fader-val');if(lab)lab.textContent=String(v)+(tr.mute?' ·ปิด':'')}};
+     th.addEventListener('input',e=>{const r=e.target.closest('input[data-lvl]');if(r)setLvl(r,r.value)});
+     th.addEventListener('dblclick',e=>{const r=e.target.closest('input[data-lvl]');if(r){r.value='100';setLvl(r,100)}})}
     $('mixer').oninput=e=>{
       const i=+e.target.dataset.i;
       if(e.target.dataset.vol!=null){
@@ -2097,6 +2105,7 @@ export function createStudio(ui){
           const nv=$('nomVol');if(nv)nv.value=String(v);
         }else{tr.vol=v;state.dirty=true;applyLiveMix();if(isSayStem(tr.stem))ui.onSayMix?.()}
         ui.onProject?.(state);
+        {const hs=document.querySelector('#trackHeads input[data-lvl="'+ti+'"]');if(hs&&isSayStem(tr.stem)){hs.value=String(v);const lb=hs.closest('.lvl');if(lb)lb.title=lb.title.replace(/· \d+%/,'· '+(v|0)+'%')}}
         const strip=e.target.closest('.strip');const lab=strip&&strip.querySelector('.fader-val');
         if(lab)lab.textContent=String(v|0);
       }
@@ -2579,15 +2588,69 @@ export function createStudio(ui){
     return Array.from(new Uint8Array(encodeWavPCM16(ch,buf.sampleRate,opt)));
   }
 
-  async function mixdown(){
+
+  /* Data 1.0.74: export edges. The 1.0.73 mixdown of a real song had (1) a one-sample jump from silence
+   * to −0.8 at the music in-point (z≈30 click) and (2) the นอม tick bus still running after the music fade.
+   *  · 4 ms cosine fade-in on the music bus at every hard start (digital silence → a loud sample), and on
+   *    any other hard start of the same kind. The rest of the audio is unchanged.
+   *  · 2 ms fade-in at sample 0 of the count-in / nom bus (and the mixdown file) so "1" isn't hard-trimmed.
+   *  · When "หยุดนอมเมื่อเพลงจบ" is on: stop the nom/click/count/cue bus at the music fade-end, trim the
+   *    file to that plus a short natural tail, fade the tail out. Count-in at the start and 📣 cues during
+   *    the song stay. */
+  const EDGE_IN=0.004,EDGE_CI=0.002,EDGE_OUT=0.040,EDGE_TAIL=0.250;
+  function eachCh(buf,fn){if(!buf)return;if(buf.getChannelData){for(let c=0;c<buf.numberOfChannels;c++)fn(buf.getChannelData(c),c)}else if(Array.isArray(buf))buf.forEach((x,i)=>fn(x,i));else fn(buf,0)}
+  function fadeRamp(ch,i0,n,dir){if(!ch||!(n>0))return;i0=Math.max(0,i0|0);n=Math.min(n|0,ch.length-i0);if(n<=0)return;
+    for(let k=0;k<n;k++)ch[i0+k]*=0.5-0.5*Math.cos(Math.PI*(dir==='in'?(k+0.5)/n:(n-k-0.5)/n))}
+  function hardStarts(ch,sr){
+    const quiet=Math.max(1,Math.round(0.002*sr)),eps=0.008,loud=0.05,out=[],skip=Math.max(0,Math.round(EDGE_IN*sr)-1);
+    if(!ch||ch.length<quiet+2)return out;let run=0;
+    for(let i=0;i<ch.length;i++){const a=ch[i]<0?-ch[i]:ch[i];if(a<eps)run++;else{if(run>=quiet&&a>=loud)out.push(i-run<2?0:i);run=0;if(a>=loud)i+=skip}}
+    return out}
+  function fadeHardStarts(buf,sr,ms,inT){sr=sr||(buf&&buf.sampleRate)||nativeSr();const n=Math.max(1,Math.round((ms||EDGE_IN)*sr));
+    const hits=new Set();if(inT!=null&&isFinite(+inT)&&+inT>=0)hits.add(Math.round(+inT*sr));
+    eachCh(buf,ch=>{hardStarts(ch,sr).forEach(i=>hits.add(i))});
+    eachCh(buf,ch=>{for(const i of hits)fadeRamp(ch,i,n,'in')});return buf}
+  function fadeFileStart(buf,sr,ms){sr=sr||(buf&&buf.sampleRate)||nativeSr();const n=Math.max(1,Math.round((ms||EDGE_CI)*sr));eachCh(buf,ch=>fadeRamp(ch,0,n,'in'));return buf}
+  /** last time (sec) an 80 ms window is above −40 dBFS, after skipSec (the music fade-end). */
+  function musicEndSec(buf,sr,skipSec){
+    sr=sr||(buf&&buf.sampleRate)||nativeSr();const chs=[];eachCh(buf,ch=>chs.push(ch));if(!chs.length)return 0;
+    const n=chs[0].length,win=Math.max(1,Math.floor(0.08*sr)),hop=Math.max(1,Math.floor(0.04*sr)),thr=Math.pow(10,-40/20);
+    let last=Math.max(0,+skipSec||0);const i0=Math.floor(last*sr);
+    for(let s=i0;s+win<=n;s+=hop){let q=0,c=0;for(const ch of chs)for(let i=s;i<s+win;i+=4){q+=ch[i]*ch[i];c++}if(c&&Math.sqrt(q/c)>thr)last=(s+win)/sr}
+    return last}
+  /** zero nom after the music fade-end, trim every channel to fade-end + tail, fade the last EDGE_OUT. */
+  function trimExportTail(music,nom,sr,opt){
+    opt=opt||{};sr=sr||(music&&music.sampleRate)||nativeSr();
+    const skip=+opt.skipSec||0,tail=opt.tail!=null?+opt.tail:EDGE_TAIL,fade=opt.fade!=null?+opt.fade:EDGE_OUT;
+    const n0=(music&&music.getChannelData)?music.length:(Array.isArray(music)?(music[0]&&music[0].length)||0:(music&&music.length)||0),end=musicEndSec(music,sr,skip);
+    if(!(end>skip+0.25)||!(n0>0))return {music,nom,end,keep:n0/sr,trimmed:false};
+    const keep=Math.min(n0/sr,end+tail),nKeep=Math.max(1,Math.ceil(keep*sr)),iStop=Math.max(0,Math.floor(end*sr));
+    if(nom)eachCh(nom,ch=>{for(let i=iStop;i<ch.length;i++)ch[i]=0});
+    const cut=buf=>{
+      if(!buf)return buf;
+      if(buf.getChannelData){const nb=ac().createBuffer(buf.numberOfChannels,nKeep,sr);
+        for(let c=0;c<buf.numberOfChannels;c++)nb.getChannelData(c).set(buf.getChannelData(c).subarray(0,Math.min(buf.length,nKeep)));
+        const nf=Math.max(1,Math.round(fade*sr));eachCh(nb,ch=>fadeRamp(ch,Math.max(0,nKeep-nf),nf,'out'));return nb}
+      const list=Array.isArray(buf)?buf:[buf];
+      const out=list.map(ch=>{const d=new Float32Array(nKeep);if(ch)d.set(ch.subarray(0,Math.min(ch.length,nKeep)));return d});
+      const nf=Math.max(1,Math.round(fade*sr));out.forEach(ch=>fadeRamp(ch,Math.max(0,nKeep-nf),nf,'out'));
+      return Array.isArray(buf)?out:out[0]};
+    return {music:cut(music),nom:nom?cut(nom):nom,end,keep,trimmed:true}}
+
+    async function mixdown(){
     ui.toast?.('กำลังมิกซ์ดาวน์…');
     const sr=nativeSr();
-    const length=Math.ceil(dur()*sr)||sr;
+    let length=Math.ceil(dur()*sr)||sr;
     // 1.0.33: music = exactly what is heard (mix − muted stems, solo, volume) — summing AI lanes ≠ the song
     const musicBuf=await renderMusicMono(null,sr,0,length/sr,2);
+    fadeHardStarts(musicBuf,sr,EDGE_IN,musicStart()); // 1.0.74: 4 ms fade-in at the in-point (and any other hard start)
+    const endAuto=(state.recipe&&state.recipe.endAuto)!==false;
+    const musEnd=musicEndSec(musicBuf,sr,musicStart());
+    if(endAuto&&musEnd>0.5)length=Math.min(length,Math.max(1,Math.ceil((musEnd+EDGE_TAIL)*sr)));
     const off=new OfflineAudioContext(2,length,sr);
     {const s0=off.createBufferSource();s0.buffer=musicBuf;s0.connect(off.destination);s0.start(0)}
     const anySolo=state.tracks.some(t=>t.solo);
+    const nomCap=endAuto&&musEnd>0.5?musEnd:Infinity; // 1.0.74: stop นอม/นับเข้า/📣 at the music fade-end
     for(const tr of state.tracks){
       if(tr.type==='audio'&&tr.stem&&!isGuideStem(tr.stem))continue; // already in musicBuf (1.0.69: 📣 lanes are guides → mixed here)
       if(tr.mute||(anySolo&&!tr.solo&&tr.type!=='audio'))continue;
@@ -2601,8 +2664,9 @@ export function createStudio(ui){
           src.connect(cg);cg.connect(g);
           const maxOff=Math.max(0,buf.duration-1e-4);
           const off0=clamp(c.offset||0,0,maxOff);
-          const dur0=Math.min(Math.max(0.001,c.dur||0),Math.max(0.001,buf.duration-off0));
-          try{src.start(c.start,off0,dur0)}catch(e){}
+          let dur0=Math.min(Math.max(0.001,c.dur||0),Math.max(0.001,buf.duration-off0));
+          const st=c.start||0;if(st>=nomCap)continue;if(isFinite(nomCap))dur0=Math.max(0.001,Math.min(dur0,nomCap-st));
+          try{src.start(st,off0,dur0)}catch(e){}
         }
       }else{
         for(const n of tr.notes){
@@ -2623,7 +2687,10 @@ export function createStudio(ui){
       if((loudEl&&!loudEl.checked)||(!loudEl&&state.recipe&&state.recipe.loud===false))tgt=null;
       if(tgt!=null){const m=masterLinked(ch,sr,tgt,-1);for(let c=0;c<m.y.length;c++)rendered.getChannelData(c).set(m.y[c])}
     }catch(e){console.warn('mixdown master',e)}
-    const wav=await bufToWavArray(rendered,{targetPeak:0.891,maxGain:1});
+    let outBuf=rendered;
+    if(endAuto&&musEnd>0.5){const tr=trimExportTail(outBuf,null,sr,{skipSec:musicStart()});if(tr.trimmed)outBuf=tr.music}
+    fadeFileStart(outBuf,sr); // 1.0.74: 2 ms ramp so the first count-in / file start isn't a hard edge
+    const wav=await bufToWavArray(outBuf,{targetPeak:0.891,maxGain:1});
     const blob=new Blob([wavInfoTag(new Uint8Array(wav),'มิกซ์ดาวน์')],{type:'audio/wav'});window.__lastMixdown=blob;
     const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=(state.title||'mix')+'-mixdown.wav';a.click();
     setTimeout(()=>URL.revokeObjectURL(url),4000);
@@ -2836,7 +2903,10 @@ export function createStudio(ui){
       const mv=i<m.length?m[i]:0, cv=i<ck.length?ck[i]:0;
       if(nomRight){outL[i]=mv;outR[i]=cv}else{outL[i]=cv;outR[i]=mv}
     }
-    const buf=ac().createBuffer(2,n,sr);buf.copyToChannel(outL,0);buf.copyToChannel(outR,1);
+    fadeHardStarts(side!=='L'?[outL]:[outR],sr,EDGE_IN,opt.lead);fadeFileStart(side!=='L'?[outR]:[outL],sr);
+    let buf=ac().createBuffer(2,n,sr);buf.copyToChannel(outL,0);buf.copyToChannel(outR,1);
+    if(opt.trimEnd!==false){const mus=side!=='L'?outL:outR,nom=side!=='L'?outR:outL;const tr=trimExportTail([mus],[nom],sr,{skipSec:opt.lead||0});
+      if(tr.trimmed){buf=ac().createBuffer(2,tr.music[0].length,sr);if(side!=='L'){buf.copyToChannel(tr.music[0],0);buf.copyToChannel(tr.nom[0],1)}else{buf.copyToChannel(tr.nom[0],0);buf.copyToChannel(tr.music[0],1)}}}
     return bufToWavBlob(buf,{targetPeak:opt.targetPeak!=null?opt.targetPeak:0.95,maxGain:opt.maxGain!=null?opt.maxGain:1.5});
   }
 
@@ -2990,12 +3060,15 @@ export function createStudio(ui){
     const n=Math.max(musicMonoBuf.length,nomBuf.length);
     const pad=x=>{if(!x)return null;if(x.length===n)return x;const o=new Float32Array(n);o.set(x.subarray(0,Math.min(n,x.length)));return o};
     const music=pad(mono(musicMonoBuf)),nom=pad(mono(nomBuf)),guide=opt.guideBuf?pad(mono(opt.guideBuf)):null;
+    fadeHardStarts([music],sr,EDGE_IN,opt.lead);fadeFileStart([nom],sr);if(guide)fadeFileStart([guide],sr);
     // 1.0.55 🏠 house sound on the music side only (nom/click untouched); target −12 LUFS, never above the −11 cap, TP ≤ −1 dBTP
     let hs=null,musicIn=music;
     if(opt.house){hs=houseSound(new Float32Array(music),sr,{glue:opt.houseGlue!==false,clamp:opt.houseGlue!==false});musicIn=hs.y}
     const mm=opt.loud!==false?masterMusic(musicIn,sr,(opt.lufs===-14||opt.lufs===-10||opt.lufs===-12)?opt.lufs:-12,opt.tpDb!=null?opt.tpDb:-1):{y:musicIn,grDb:0,lufs:null};
     const nm=masterNom(nom,sr,opt.clickPeakDb!=null?opt.clickPeakDb:-0.5,guide,opt.guideDb!=null?opt.guideDb:-28);
-    const chans=side==='L'?[nm,mm.y]:[mm.y,nm];
+    let musicOut=mm.y,nomOut=nm;
+    if(opt.trimEnd!==false){const tr=trimExportTail([musicOut],[nomOut],sr,{skipSec:opt.lead||0});if(tr.trimmed){musicOut=tr.music[0];nomOut=tr.nom[0]}}
+    const chans=side==='L'?[nomOut,musicOut]:[musicOut,nomOut];
     const blob=new Blob([wav16(chans,sr)],{type:'audio/wav'});
     return{blob,report:{lufs:mm.lufs,grDb:mm.grDb,musicPeak:peakAbs(mm.y),nomPeak:peakAbs(nm),sr,house:hs?hs.glue:null}};
   }
@@ -3205,6 +3278,7 @@ export function createStudio(ui){
       if(b4===0)hitAt(L,R,at,sr,2100,spoke?0.28:1.0,16);
       else hitAt(L,R,at,sr,1550,spoke?0.16:0.7,11);
     }
+    fadeRamp(L,0,Math.max(1,Math.round(EDGE_CI*sr)),'in');fadeRamp(R,0,Math.max(1,Math.round(EDGE_CI*sr)),'in');
     return floatToBuf(L,R,sr);
   }
   // Build click AudioBuffer on beat grid (same rules as makeClickWav)
@@ -3388,7 +3462,7 @@ export function createStudio(ui){
     outputIn(){return ensureOutBus()},outputTap(){ensureOutBus();return state._master},
     renderAll,toggleRecord,getDur:dur,fmt,
     laneAudioLR,laneLevel,setLanesMS,restyleLanes,fitLanes,laneOrder,renderTracks,renderArrange,waveEnvelope,fineParent:isFineParent,FINE_PARTS:()=>Object.fromEntries(Object.entries(FINE).map(([k,v])=>[k,v.parts.map(p=>({key:p.key,name:p.name,color:p.color}))])),
-    fineSplit,queueKaraoke,refreshLanes(){applyLiveMix();renderTracks();renderMixer()},setPush(on){state.push=!!on;return state.push},getPush:()=>!!state.push,setKeep(on){on=!!on;if(state.keep===on)return state.keep;state.keep=on;state._heard=null;scheduleHeard();return state.keep},getKeep:()=>!!state.keep,setDefizz,getDefizz:()=>state.defizz!==false,KEEP_CLARITY,glueInfo:()=>state._glue||null,applyStemMutes,renderTrackWav,renderMusicMono,splitDualWav,heardGain,ensureMixScales,ensureHeard,needsHeard,heardReady,setMaxCut,getMaxCut:()=>!!state.maxCut,setDeepClean,getDeepClean:()=>!!state.deepClean,mixerInfo:()=>{const p=state._pull;return{mode:p?(p.wl?'worklet':'scriptprocessor'):null,wlReady:!!(state._wl&&state._wl.ready),wlErr:state._wl?.err||null,under:p?.wl?p.wl.under:null,cuts:p?.wl?p.wl.cuts:null}},setUnmix(o){Object.assign(UNMIX,o||{});state._heard=null;scheduleHeard();return{...UNMIX}},makeDualMonoBlob,makeExportClickBuf,houseSound,
+    fineSplit,queueKaraoke,refreshLanes(){applyLiveMix();renderTracks();renderMixer()},setPush(on){state.push=!!on;return state.push},getPush:()=>!!state.push,setKeep(on){on=!!on;if(state.keep===on)return state.keep;state.keep=on;state._heard=null;scheduleHeard();return state.keep},getKeep:()=>!!state.keep,setDefizz,getDefizz:()=>state.defizz!==false,KEEP_CLARITY,glueInfo:()=>state._glue||null,applyStemMutes,renderTrackWav,renderMusicMono,fadeHardStarts,fadeFileStart,musicEndSec,trimExportTail,splitDualWav,heardGain,ensureMixScales,ensureHeard,needsHeard,heardReady,setMaxCut,getMaxCut:()=>!!state.maxCut,setDeepClean,getDeepClean:()=>!!state.deepClean,mixerInfo:()=>{const p=state._pull;return{mode:p?(p.wl?'worklet':'scriptprocessor'):null,wlReady:!!(state._wl&&state._wl.ready),wlErr:state._wl?.err||null,under:p?.wl?p.wl.under:null,cuts:p?.wl?p.wl.cuts:null}},setUnmix(o){Object.assign(UNMIX,o||{});state._heard=null;scheduleHeard();return{...UNMIX}},makeDualMonoBlob,makeExportClickBuf,houseSound,
     makeClickWav,makeFlourishWav,bufToWavBlob,nativeSr,detectBeatGrid,relockBeat,nudgeNom,playheadT,
     copySelected,pasteClipboard,ensureMidiInst,MIDI_INST,scrubTo,
     syncGuideTracks,makeCountInBuf,makeClickBuf,loadCiVoices,setNomAudible,
