@@ -28,6 +28,7 @@ export function createStudio(ui){
     markers:[],recipe:null,nomOpt:null,keep:false,
     mx13:{ab:1,duck:1,duckDb:DUCK.db},
     defizz:true,
+    tempo:{R:1,semi:0},tmpOrig:new Map(),mixStore:new Map(),mixId:null, // Data 1.0.78 tempo/key: ratio vs the originals
     xfMs:XF_DEF,secSel:null,secArm:false // Data 1.0.77: join crossfade (ms) · selected section {a,b} timeline s
   };
   try{if(localStorage.getItem('ssd-defizz')==='0')state.defizz=false}catch(e){}
@@ -45,9 +46,10 @@ export function createStudio(ui){
   function beatSec(){return 60/state.bpm}
   function snapT(t){if(!state.snap)return t;const g=beatSec()/4,o=((musicStart()+(+state.t0||0))%g+g)%g;return o+Math.round((t-o)/g)*g}
   function mark(){state.undo.push(snapshot());if(state.undo.length>40)state.undo.shift();state.redo.length=0;state.dirty=true}
-  function snapshot(){return JSON.stringify({title:state.title,bpm:state.bpm,markers:state.markers,ghosts:(state.ghosts||[]).map(g=>({...g,clips:(g.clips||[]).map(c=>({...c,peaks:undefined}))})),tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:undefined})),notes:t.notes.map(n=>({...n}))}))})}
+  function snapshot(){return JSON.stringify({title:state.title,bpm:state.bpm,t0:state.t0,tempo:state.tempo,mixId:state.mixId,markers:state.markers,ghosts:(state.ghosts||[]).map(g=>({...g,clips:(g.clips||[]).map(c=>({...c,peaks:undefined}))})),tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:undefined})),notes:t.notes.map(n=>({...n}))}))})}
   function restore(j){const o=JSON.parse(j),sm=getSayMix(),was=arrSig(),wasP=state.playing,at=wasP?playheadT():0;
-    state.title=o.title;state.bpm=o.bpm;state.tracks=o.tracks;state.markers=o.markers||[];if(Array.isArray(o.ghosts))state.ghosts=o.ghosts;state.sayMix=sm;
+    state.title=o.title;state.bpm=o.bpm;if(o.t0!=null)state.t0=o.t0;state.tracks=o.tracks;
+    if(o.tempo){state.tempo={...o.tempo};if(o.mixId&&state.mixStore.has(o.mixId)){state.mixId=o.mixId;state.mixBuf=state.mixStore.get(o.mixId)}ui.onTempo?.({phase:'set',...tempoInfo()})}state.markers=o.markers||[];if(Array.isArray(o.ghosts))state.ghosts=o.ghosts;state.sayMix=sm;
     for(const t of state.tracks.concat(state.ghosts||[]))for(const c of t.clips||[])if(!c.peaks){const b=state.buffers.get(c.buf);if(b)c.peaks=peaksOf(b)}
     clampSec();renderAll();if(arrSig()!==was){ui.onMarkers?.(state.markers);if(wasP&&state.playing)try{softReseed(at)}catch(e){}}}
   function undo(){if(!state.undo.length)return;state.redo.push(snapshot());restore(state.undo.pop())}
@@ -216,7 +218,7 @@ export function createStudio(ui){
     // "mix − muted stem" subtract the wrong amount → drums/vocals stayed in (inverted) and the file sounded doubled.
     const sr=sampleRate||44100;
     // Keep original mix — mix-minus muted stems beats summing demucs parts for clean beds
-    state.mixBuf=null;state.ghosts=[];
+    state.mixBuf=null;resetTempo0();state.ghosts=[];
     try{
       if(mix&&mix.L){
         const R=mix.R&&mix.R.length===mix.L.length?mix.R:mix.L;
@@ -1531,6 +1533,105 @@ export function createStudio(ui){
     if(was)try{startPlay(clamp(at,0,Math.max(0,dur()-0.1)))}catch(e){}
     return true;
   }
+
+  /* ---------- Data 1.0.78: tempo without pitch change + optional key shift (Signalsmith Stretch, MIT) ----------
+   * Every change re-bounces from the ORIGINAL buffers at the total ratio (quality never compounds; 1× = originals,
+   * no processing). Clip geometry (incl. 1.0.77 section edits), markers and t0 scale around the music start; นอม,
+   * นับเข้า and 📣 lanes are regenerated at the new BPM by ui.onMarkers → refreshGuides. The original mix is bounced
+   * too so the 1.0.77 bed / sum rules keep working. Stretched audio is never written to the 💾 stem cache. */
+  const TEMPO_SAFE=[0.75,1.33],TEMPO_SETS=3;
+  function resetTempo0(){state.tempo={R:1,semi:0};state.tmpSets=[];state.tmpOrig=new Map();state.mixStore=new Map();state.mixId=null}
+  function tempoInfo(){const R=state.tempo.R||1;return{ratio:R,semi:state.tempo.semi||0,bpm:state.bpm,origBpm:state.bpm/R,busy:!!state._tmpJob,safe:R>=TEMPO_SAFE[0]-1e-9&&R<=TEMPO_SAFE[1]+1e-9}}
+  const tKey=(id,R,semi)=>id+'~t'+R.toFixed(5)+'k'+semi;
+  let tmpPool=[];
+  function tmpWorkers(){
+    const n=Math.max(1,Math.min(3,((typeof navigator!=='undefined'&&navigator.hardwareConcurrency)||4)-1));
+    while(tmpPool.length<n)tmpPool.push(new Worker(new URL('./data-stretch-worker.js?v=1.0.78',import.meta.url),{type:'module'}));
+    return tmpPool;
+  }
+  function killTmpWorkers(){for(const w of tmpPool)try{w.terminate()}catch(e){}tmpPool=[]}
+  /** bounce [{key,buf}] in parallel workers → Map key→AudioBuffer (null when cancelled) */
+  function bounceAll(items,R,semi,job){
+    return new Promise((ok,no)=>{
+      const res=new Map(),ws=tmpWorkers(),tot=items.reduce((a,x)=>a+x.buf.length*x.buf.numberOfChannels,0)||1,prog=new Map();let next=0,done=0,seq=0;
+      const report=()=>{let a=0;for(const [k,v] of prog)a+=v;ui.onTempo?.({phase:'run',p:Math.min(0.99,a/tot)})};
+      job.cancel=()=>{killTmpWorkers();ok(null)};
+      if(!items.length){ok(res);return}
+      const feed=w=>{
+        if(job.cancelled)return;
+        if(next>=items.length)return;
+        const it=items[next++],id=++seq,b=it.buf,sr=b.sampleRate;
+        const chans=[];for(let c=0;c<b.numberOfChannels;c++)chans.push(Float32Array.from(b.getChannelData(c)));
+        const sz=b.length*b.numberOfChannels;
+        w.onmessage=e=>{const d=e.data;if(d.id!==id)return;
+          if(d.err){killTmpWorkers();no(new Error(d.err));return}
+          if(d.p!=null&&!d.done){prog.set(it.key,d.p*sz);report();return}
+          if(d.done){const nb=ac().createBuffer(d.out.length,d.out[0].length,sr);d.out.forEach((x,c)=>nb.copyToChannel(x,c));res.set(it.key,nb);prog.set(it.key,sz);report();
+            if(++done===items.length){ok(res);return}feed(w)}};
+        w.onerror=e=>{killTmpWorkers();no(new Error(e.message||'worker error'))};
+        w.postMessage({id,chans,sr,rate:R,semi},chans.map(x=>x.buffer));
+      };
+      ws.forEach(feed);
+    });
+  }
+  function tmpTracks(){return state.tracks.filter(t=>t.type==='audio'&&!isAuxStem(t.stem)&&t.clips&&t.clips.length).concat((state.ghosts||[]).filter(g=>g&&g.clips&&g.clips.length))}
+  /** change the song's tempo (target BPM of the nom grid) and/or key (semitones vs the original key) */
+  async function applyTempo(targetBpm,semi){
+    if(state._tmpJob){ui.toast?.('กำลังยืดเสียงอยู่ — รอสักครู่หรือกด ✕');return false}
+    if(!hasSong()){ui.toast?.('ยังไม่มีเพลง — แยก AI ก่อน');return false}
+    const R0=state.tempo.R||1,s0=state.tempo.semi||0,orig=state.bpm/R0;
+    targetBpm=clamp(+targetBpm||state.bpm,20,400);semi=clamp(Math.round(+semi||0),-12,12);
+    let R=targetBpm/orig;if(Math.abs(R-1)<1e-4)R=1;R=Math.round(R*1e5)/1e5;
+    if(Math.abs(R-R0)<1e-6&&semi===s0){ui.toast?.('ความเร็ว/คีย์เท่าเดิม');return false}
+    if(R<TEMPO_SAFE[0]||R>TEMPO_SAFE[1])ui.toast?.('⚠️ ยืด/หดเกิน 0.75–1.33× คุณภาพเสียงอาจลดลง (ยังทำให้ได้)',4200);
+    const was=state.playing,at=playheadT();if(was){state.offset=at;stopPlay()}
+    // what to bounce: every original buffer used by a music / plain audio lane (+ ghosts) and the original mix
+    const origOf=id=>state.tmpOrig.get(id)||id;
+    if(!state.mixStore.has('__mix0')&&state.mixBuf){state.mixStore.set('__mix0',state.mixBuf);state.mixId='__mix0'}
+    const need=new Map(),plain=R===1&&semi===0;
+    for(const t of tmpTracks())for(const c of t.clips){const o=origOf(c.buf),b=state.buffers.get(o);if(!b)continue;const k=plain?o:tKey(o,R,semi);if(!plain&&!state.buffers.has(k))need.set(k,{key:k,buf:b,o})}
+    const mk0=state.mixStore.get('__mix0'),mixKey=plain?'__mix0':tKey('__mix0',R,semi);
+    if(mk0&&!state.mixStore.has(mixKey))need.set(mixKey,{key:mixKey,buf:mk0,o:'__mix0',mix:true});
+    const job={cancelled:false};state._tmpJob=job;ui.onTempo?.({phase:'run',p:0,n:need.size});
+    let out;
+    try{out=await bounceAll([...need.values()],R,semi,job)}
+    catch(e){state._tmpJob=null;ui.onTempo?.({phase:'err',msg:String(e.message||e)});ui.toast?.('❌ ยืดเสียงไม่สำเร็จ: '+(e.message||e));return false}
+    if(!out||job.cancelled){state._tmpJob=null;ui.onTempo?.({phase:'cancel',...tempoInfo()});ui.toast?.('ยกเลิกการยืดเสียง — ยังเป็นความเร็วเดิม');return false}
+    mark();
+    for(const [k,b] of out){const it=need.get(k);if(it.mix)state.mixStore.set(k,b);else{state.buffers.set(k,b);state.tmpOrig.set(k,it.o)}}
+    // geometry: song time × R0/R around the music start (clips keep their 1.0.77 section edits)
+    const ms=musicStart(),f=R0/R;
+    for(const t of tmpTracks())for(const c of t.clips){
+      const o=origOf(c.buf),k=plain?o:tKey(o,R,semi);
+      c.start=ms+((+c.start||0)-ms)*f;c.offset=(+c.offset||0)*f;c.dur=(+c.dur||0)*f;c.buf=k;c.peaks=null;
+      const b=state.buffers.get(k);if(b){c.peaks=peaksOf(b);if(c.offset+c.dur>b.duration)c.dur=Math.max(0.001,b.duration-c.offset)}
+    }
+    for(const m of state.markers||[])m.t=Math.max(0,+((+m.t||0)*f).toFixed(6));
+    state.bpm=Math.round(state.bpm/f*1000)/1000;state.t0=(+state.t0||0)*f;
+    state.mixId=mixKey;if(state.mixStore.has(mixKey))state.mixBuf=state.mixStore.get(mixKey);
+    state.tempo={R,semi};state._heard=null;state.secSel=null;
+    // keep memory bounded: originals + what the current state / undo / redo can still reach
+    {const live=new Set();for(const t of tmpTracks())for(const c of t.clips)live.add(c.buf);const snaps=state.undo.concat(state.redo);
+     for(const k of [...state.buffers.keys()])if(state.tmpOrig.has(k)&&!live.has(k)&&!snaps.some(j=>j.includes('"'+k+'"'))){state.buffers.delete(k);state.tmpOrig.delete(k)}
+     for(const k of [...state.mixStore.keys()])if(k!=='__mix0'&&k!==mixKey&&!snaps.some(j=>j.includes('"'+k+'"')))state.mixStore.delete(k)}
+    // at most TEMPO_SETS stretched tempo/key versions stay in memory (a 4-min 7-stem song ≈ 0.6 GB per version);
+    // undo steps that need an older version are dropped — the originals always stay, so 1× still works
+    if(!plain){const suf=tKey('',R,semi);state.tmpSets=(state.tmpSets||[]).filter(x=>x!==suf);state.tmpSets.push(suf)}
+    while((state.tmpSets||[]).length>TEMPO_SETS){const old=state.tmpSets.shift();
+      for(const k of [...state.buffers.keys()])if(state.tmpOrig.has(k)&&k.endsWith(old)){state.buffers.delete(k);state.tmpOrig.delete(k)}
+      for(const k of [...state.mixStore.keys()])if(k.endsWith(old))state.mixStore.delete(k);
+      const keep=j=>!j.includes(old+'"');state.undo=state.undo.filter(keep);state.redo=state.redo.filter(keep)}
+    try{await refreshDefizzAll()}catch(e){}
+    state._tmpJob=null;state.dirty=true;
+    ui.onTempo?.({phase:'done',...tempoInfo()});
+    changed(); // markers → 📣 lanes; guides (นอม / นับเข้า) regenerated at the new BPM via ui.onMarkers
+    renderAll();
+    ui.toast?.(R===1&&semi===0?'กลับความเร็วและคีย์เดิมแล้ว (1×)':'⏩ '+state.bpm.toFixed(2).replace(/\.?0+$/,'')+' BPM ('+Math.round(R*100)+'%)'+(semi?' · คีย์ '+(semi>0?'+':'')+semi:'')+' · ↶ ย้อนได้ · 1× กลับเดิม');
+    if(was)try{startPlay(clamp(ms+(at-ms)*f,0,Math.max(0,dur()-0.1)))}catch(e){}
+    return true;
+  }
+  function cancelTempo(){const j=state._tmpJob;if(!j)return false;j.cancelled=true;j.cancel?.();return true}
+  function resetTempo(){const R=state.tempo.R||1;return applyTempo(state.bpm/R,0)}
   function setXfade(ms){state.xfMs=xfNorm(ms);try{localStorage.setItem('ssd-xfade',String(state.xfMs))}catch(e){}state.dirty=true;if(state.playing)try{softReseed(playheadT())}catch(e){}return state.xfMs}
 
   /* ---------- counts (Data 1.0.31) — replace 1.0.30 section/end pins ----------
@@ -2580,7 +2681,7 @@ export function createStudio(ui){
   }
 
   function newProject(){state.secSel=null;
-    stopPlay();state.tracks=[];state.buffers.clear();state.mixBuf=null;state.ghosts=[];state.title='Untitled';state.bpm=120;state.t0=0;state.offset=0;state.dirty=false;state.markers=[];
+    stopPlay();state.tracks=[];state.buffers.clear();state.mixBuf=null;resetTempo0();state.ghosts=[];state.title='Untitled';state.bpm=120;state.t0=0;state.offset=0;state.dirty=false;state.markers=[];
     state.undo.length=0;state.redo.length=0;state.sel={track:0,clip:null,notes:[]};state.playOnly=null;state._heard=null;
     state.maxCut=false;state.deepClean=false;state.keep=false;state.push=false;state.recipe=null;
     state.mx13={ab:1,duck:1,duckDb:DUCK.db};
@@ -2610,7 +2711,7 @@ export function createStudio(ui){
     for(const [id,buf] of state.buffers){if(used.has(id))bufs[id]=bufToWavU8(buf,RAW)} // skip stale click buffers from every nom rebuild (was saved too → 95 MB for 30 s)
     if(state.mixBuf)bufs.__mix=bufToWavU8(state.mixBuf,RAW);
     const lanes=mixerRows(state.tracks.filter(t=>!isSayStem(t.stem)));
-    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,mx13:{ab:state.mx13.ab?1:0,duck:state.mx13.duck?1:0,duckDb:state.mx13.duckDb},defizz:state.defizz!==false,master:state.masterVol!=null?state.masterVol:100,lanes,ghosts:ghostTracks(),xf:state.xfMs,tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),sayMix:getSayMix(),bufs,savedAt:Date.now()};
+    const proj={v:1,beatV:132,lvl:1,title:state.title,bpm:state.bpm,t0:saneT0(state.t0,state.bpm),markers:state.markers||[],recipe:state.recipe||null,maxCut:!!state.maxCut,deepClean:!!state.deepClean,mx13:{ab:state.mx13.ab?1:0,duck:state.mx13.duck?1:0,duckDb:state.mx13.duckDb},defizz:state.defizz!==false,master:state.masterVol!=null?state.masterVol:100,lanes,ghosts:ghostTracks(),xf:state.xfMs,tempo:state.tempo&&(state.tempo.R!==1||state.tempo.semi)?{r:state.tempo.R,semi:state.tempo.semi}:null,tracks:state.tracks.filter(t=>!isSayStem(t.stem)).map(t=>({...t,clips:t.clips.map(c=>({...c,peaks:null}))})),sayMix:getSayMix(),bufs,savedAt:Date.now()};
     const db=await idb();
     await new Promise((ok,no)=>{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(proj,'current');tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});
     state.dirty=false;ui.toast?.('บันทึกในเบราว์เซอร์แล้ว');
@@ -2666,7 +2767,7 @@ export function createStudio(ui){
         for(const [id,[o,l]] of Object.entries(proj.bufIndex||{}))proj.bufs[id]=new Uint8Array(ab,base+o,l)}
       else proj=JSON.parse(new TextDecoder().decode(new Uint8Array(ab)));
       if(!proj||typeof proj!=='object')throw new Error('ไฟล์ไม่ใช่โปรเจกต์ SetSod Data');
-      stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;if(proj.xf!=null)state.xfMs=xfNorm(proj.xf);state.secSel=null;
+      stopPlay();state.buffers.clear();state.mixBuf=null;resetTempo0();state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;if(proj.xf!=null)state.xfMs=xfNorm(proj.xf);state.secSel=null;
       const a=ac();
       for(const id of Object.keys(proj.bufs||{})){
         const raw=proj.bufs[id];
@@ -3648,7 +3749,8 @@ export function createStudio(ui){
     selectSection,selectBetweenMarkers,getSection:()=>state.secSel?{...state.secSel}:null,setSecArm,secArmed:()=>!!state.secArm,
     sectionSplit:t=>sectionOp('split',t),sectionDelete:()=>sectionOp('delete'),sectionDuplicate:()=>sectionOp('dup'),sectionMove:P=>sectionOp('move',P),
     setXfade,getXfade:()=>state.xfMs,arrMode:()=>arrState().mode,bedSegs,laneFades:tr=>[...laneFades(tr).entries()].map(([c,f])=>({id:c.id,...f})),
-    barGrid:()=>({o:gridO(),bar:barSec(),end:musicEndT()}),musicEndT,undo,redo,splitAt,deleteSelected,
+    barGrid:()=>({o:gridO(),bar:barSec(),end:musicEndT()}),musicEndT,undo,redo,
+    applyTempo,resetTempo,cancelTempo,tempoInfo,splitAt,deleteSelected,
     syncGuideTracks,makeCountInBuf,makeClickBuf,loadCiVoices,setNomAudible,
     setNomPreview(b,d){if(b!=null)NOM_PREVIEW_BOOST=+b;if(d!=null)NOM_PREVIEW_DUCK=+d;return[NOM_PREVIEW_BOOST,NOM_PREVIEW_DUCK]},
     addCount,toggleCountAt,moveCount,deleteCount,setMarkers,countSpans,addSay,moveSay,deleteSay,syncSayTracks,mixSayInto,wavInfoTag,sayRelGain,ciRelGain,previewNomOpt,refreshGuideBed,guideBedInfo:()=>state._gb?{key:state._gb.key,ready:!!state._gb.buf,gain:state._gb.gain}:null,getSayMix,setSayMix,isAuxStem,isSayStem,sayLaneOf,setSayWord,saySpans,snapSay,playSay,SAY_TEXT,sayVoices:()=>Object.fromEntries(Object.entries(SAY_VOICE).map(([k,b])=>[k,+b.duration.toFixed(3)])),snapClick,clickStep,tapDownbeat,tapNow,exportProjectFile,musicStart,renderStemsMono,makeRefDualBlob,autoEndT,
@@ -3671,7 +3773,7 @@ export function createStudio(ui){
         const db=await idb();
         const proj=await new Promise((ok,no)=>{const tx=db.transaction('projects','readonly');const g=tx.objectStore('projects').get('current');g.onsuccess=()=>ok(g.result);g.onerror=()=>no(g.error)});
         if(proj&&proj.tracks&&proj.bufs){
-          stopPlay();state.buffers.clear();state.mixBuf=null;state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;if(proj.xf!=null)state.xfMs=xfNorm(proj.xf);state.secSel=null;
+          stopPlay();state.buffers.clear();state.mixBuf=null;resetTempo0();state.tracks=proj.tracks||[];state.title=proj.title||'Untitled';state.bpm=proj.bpm||120;state.markers=Array.isArray(proj.markers)?proj.markers:[];state.sayMix=proj.sayMix&&typeof proj.sayMix==='object'?proj.sayMix:null;state.recipe=proj.recipe||null;state.maxCut=!!proj.maxCut;state.deepClean=!!proj.deepClean;restoreMx13(proj);if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);else Object.assign(UNMIX,UNMIX_DEFAULT);state.ghosts=Array.isArray(proj.ghosts)?proj.ghosts:[];if(proj.t0!=null)state.t0=+proj.t0||0;if(proj.xf!=null)state.xfMs=xfNorm(proj.xf);state.secSel=null;
           const a=ac();
           for(const id of Object.keys(proj.bufs||{})){
             const raw=proj.bufs[id];const u8=raw instanceof Uint8Array?raw:new Uint8Array(raw);
