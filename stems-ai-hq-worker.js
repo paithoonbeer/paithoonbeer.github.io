@@ -41,11 +41,14 @@ function pickModel(o){if(o.model)return{id:'opt',url:o.model,bytes:o.bytes,chunk
   const M=CFG.models||{},w=M[CFG.model],gpu=(o.eps||['webgpu'])[0]==='webgpu'&&!o.wasmOnly;
   if(!o.noBig&&w&&w.url&&w.bytes&&!IOS&&!LOWMEM&&(gpu||!w.gpuOnly))return{id:CFG.model,url:w.url,bytes:w.bytes,chunk:w.chunk,contract:w.contract||'spec',fade:w.fade,mb:w.mb,gpuOnly:!!w.gpuOnly};
   return sw4Info()}
+// Data 1.0.75: progress phases for the page — 'dl' (bytes done/total, ~8×/s), 'load' (reading the cached model / creating
+// the session), then 'sepStart' + 'prog' (chunk c/n). The model itself stays in the Cache API ('bp-ai-models-v4').
 async function model(url,BYTES=MODEL_BYTES){const c=await caches.open('bp-ai-models-v4');let r=await c.match(url);
-  if(r){const b=new Uint8Array(await r.arrayBuffer());if(b.length===BYTES)return b;await c.delete(url)}
+  if(r){postMessage({t:'load',cached:1,mb:Math.round(BYTES/1048576)});const b=new Uint8Array(await r.arrayBuffer());if(b.length===BYTES)return b;await c.delete(url)}
   const n=await fetch(url);if(!n.ok)throw Error('model '+n.status);const len=+n.headers.get('content-length')||BYTES;
-  const rd=n.body.getReader(),out=new Uint8Array(len);let got=0;
-  for(;;){const{done,value}=await rd.read();if(done)break;if(got+value.length>out.length)throw Error('model size');out.set(value,got);got+=value.length;postMessage({t:'dl',p:got/len,mb:Math.round(BYTES/1048576)})}
+  const rd=n.body.getReader(),out=new Uint8Array(len);let got=0,lastT=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;if(got+value.length>out.length)throw Error('model size');out.set(value,got);got+=value.length;
+    const now=performance.now();if(now-lastT>120||got>=len){lastT=now;postMessage({t:'dl',p:got/len,got,len,mb:Math.round(BYTES/1048576)})}}
   if(got!==BYTES)throw Error('model incomplete '+got);
   try{await c.put(url,new Response(new Blob([out])))}catch(e){postMessage({t:'log',m:'cache put failed (no space?) — will download again next time: '+e.message});postMessage({t:'nocache'})}
   return out}
@@ -53,7 +56,7 @@ async function init(o){if(sess)return;if(!ort){ort=await import(o.ort||ORT+(o.wa
   ort.env.wasm.numThreads=self.crossOriginIsolated?Math.min(8,navigator.hardwareConcurrency||4):1}
   const mc=pickModel(o);if(mc.chunk!==C)setC(mc.chunk);MINFO=mc;
   let buf;try{buf=await model(mc.url,mc.bytes)}catch(e){if(mc.id==='sw4'||mc.id==='opt')throw e;return fallback(o,'download: '+e.message)}
-  MBUF=buf;const t=performance.now();
+  MBUF=buf;const t=performance.now();postMessage({t:'load',model:mc.id,mb:mc.mb||Math.round(mc.bytes/1048576)});
   // the big graph runs on WebGPU only (gpuOnly): if WebGPU can't take it, use the 4 s graph instead of a CPU run of 1 h+
   const eps=mc.gpuOnly?['webgpu']:(o.eps||['webgpu','wasm']);
   for(const e of eps){try{sess=await ort.InferenceSession.create(buf,{executionProviders:[e],graphOptimizationLevel:'all',enableMemPattern:false,enableCpuMemArena:false});ep=e;break}catch(x){postMessage({t:'log',m:e+' failed: '+x.message})}}

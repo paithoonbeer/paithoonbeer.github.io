@@ -6,14 +6,17 @@ const MODEL='https://huggingface.co/alfajgjK/stemstudio-htdemucs-onnx/resolve/ma
 const N=343980,OV=N>>2,ST=N-OV,SRC=['drums','bass','other','vocals','guitar','piano'];
 const NS=SRC.length;
 let ort,sess,ep;
+// Data 1.0.75: progress phases — 'dl' (bytes, ~8×/s) · 'load' (cached model / session) · 'sepStart' (chunks) · 'prog' (c/n + ms)
 async function model(url){const c=await caches.open('bp-ai-models-v4');let r=await c.match(url);
+  if(r)postMessage({t:'load',cached:1});
   if(!r){const n=await fetch(url);if(!n.ok)throw Error('model '+n.status);const len=+n.headers.get('content-length')||142604923;
-    const rd=n.body.getReader(),parts=[];let got=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;postMessage({t:'dl',p:got/len})}
+    const rd=n.body.getReader(),parts=[];let got=0,lastT=0;for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;
+      const now=performance.now();if(now-lastT>120||got>=len){lastT=now;postMessage({t:'dl',p:got/len,got,len,mb:Math.round(len/1048576)})}}
     const b=new Blob(parts);await c.put(url,new Response(b));return new Uint8Array(await b.arrayBuffer())}
   return new Uint8Array(await r.arrayBuffer())}
 async function init(o){if(sess)return;ort=await import(o.ort||ORT+(o.wasmOnly?'ort.wasm.min.mjs':'ort.webgpu.min.mjs'));ort.env.wasm.wasmPaths=o.ortBase||ORT;
   ort.env.wasm.numThreads=self.crossOriginIsolated?Math.min(8,navigator.hardwareConcurrency||4):1;
-  const buf=await model(o.model||MODEL);MBUF=buf;const t=performance.now();
+  const buf=await model(o.model||MODEL);MBUF=buf;const t=performance.now();postMessage({t:'load'});
   for(const e of (o.eps||['webgpu','wasm'])){try{sess=await ort.InferenceSession.create(buf,{executionProviders:[e],graphOptimizationLevel:o.opt||'all',enableMemPattern:false});ep=e;break}catch(x){postMessage({t:'log',m:e+' failed: '+x.message})}}
   if(!sess)throw Error('no backend');postMessage({t:'ready',ep,threads:ort.env.wasm.numThreads,loadMs:performance.now()-t,src:SRC})}
 // Data 1.0.29: guard each chunk. WebGPU fp16 can return NaN/Inf or an all-zero chunk;
@@ -40,12 +43,12 @@ async function sep(L,R){const T=L.length,n=Math.max(1,Math.ceil((T-OV)/ST)),w=ne
   for(let c=0;c<n;c++){const s=c*ST,e=Math.min(s+N,T),len=e-s,x=new Float32Array(2*N);x.set(L.subarray(s,e),0);x.set(R.subarray(s,e),N);
     const y=await runChunk(x,len);// (1,NS,2,N)
     for(let k=0;k<NS;k++)for(let ch=0;ch<2;ch++){const o=out[k][ch],b=(k*2+ch)*N;for(let i=0;i<len;i++)o[s+i]+=y[b+i]*w[i]}
-    for(let i=0;i<len;i++)wt[s+i]+=w[i];postMessage({t:'prog',p:(c+1)/n,ms:performance.now()-t0})}
+    for(let i=0;i<len;i++)wt[s+i]+=w[i];postMessage({t:'prog',p:(c+1)/n,ms:performance.now()-t0,c:c+1,n})}
   for(const st of out)for(const o of st)for(let i=0;i<T;i++)o[i]/=wt[i]||1;return out}
 // Send stems one-by-one so large songs don't truncate on a single giant postMessage
 onmessage=async({data:d})=>{try{await init(d.opt||{});if(d.L){
   const T=d.L.length,sr=d.sr||44100;
-  postMessage({t:'sepStart',n:T,sec:T/sr,sr,src:SRC});
+  postMessage({t:'sepStart',n:T,sec:T/sr,sr,src:SRC,chunks:Math.max(1,Math.ceil((T-OV)/ST))});
   const o=await sep(d.L,d.R);
   for(let k=0;k<NS;k++){
     const L=o[k][0],R=o[k][1];

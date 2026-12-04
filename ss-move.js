@@ -10,7 +10,7 @@
 'use strict';
 const MAGIC='SSMOVE1\n';
 const TAG='\u0000ss';
-const SKIP_DB=n=>/^firebase|^firestore\//.test(n)||n==='__sstest';
+const SKIP_DB=n=>/^firebase|^firestore\//.test(n)||n==='__sstest'||n==='setsod-stem-cache'; // Data 1.0.75: the stem cache is rebuildable (can be GBs) — never moved
 const SKIP_LS=k=>k==='ss-moved'||k==='ss-moved-at'||/^firebase:/.test(k);
 const KNOWN_DB=['beerplayer','setsod-data-studio','bp-sfx'];
 const TA=['Int8Array','Uint8Array','Uint8ClampedArray','Int16Array','Uint16Array','Int32Array','Uint32Array','Float32Array','Float64Array','BigInt64Array','BigUint64Array'];
