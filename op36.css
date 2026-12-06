@@ -204,7 +204,11 @@ body.op36-big #op-dualui{--dk:clamp(290px,calc(var(--dd-vvh,100dvh) * .41),520px
 #op-dualui .dd-sbox{margin:0 6px 5px;display:flex;align-items:center;gap:8px;height:38px;padding:0 4px 0 11px;border-radius:12px;background:#0f0f15;border:1px solid var(--d6-line);flex:none;color:var(--d6-mut);cursor:text}
 #op-dualui .dd-sbox:focus-within{border-color:rgba(48,209,88,.55)}
 #op-dualui .dd-sbox input{flex:1;min-width:0;background:none;border:0;outline:0;font:500 16px/1.2 Inter,"Noto Sans Thai",system-ui,sans-serif;color:var(--d6-tx);padding:0;height:100%;-webkit-appearance:none;appearance:none;min-height:0;box-shadow:none}
-#op-dualui .dd-sbox input::-webkit-search-cancel-button{display:none}
+#op-dualui .dd-sbox input::-webkit-search-cancel-button,
+#op-dualui .dd-sbox input::-webkit-search-decoration,
+#op-dualui .dd-sbox input::-webkit-search-results-button,
+#op-dualui .dd-sbox input::-webkit-search-results-decoration{-webkit-appearance:none;appearance:none;display:none!important;width:0;height:0}
+#op-dualui .dd-qx[hidden]{display:none!important}
 #op-dualui .dd-sbox input::placeholder{color:#6d6d7a}
 #op-dualui .dd-qx{width:32px;height:32px;display:grid;place-items:center;color:var(--d6-mut)}
 #op-dualui .dd-qx[hidden]{display:none}
