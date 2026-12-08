@@ -49,9 +49,22 @@ export async function metaPut19(payload){if(!user)throw new Error('not signed in
  // v1.0.148: also persist metroList in the same c19 JSON blob (no schema/rules change)
  const o={v:3,meta:meta||{},prefs,t:Date.now()};
  if(payload&&payload.metroList&&typeof payload.metroList==='object')o.metroList=payload.metroList;
+ if(payload&&payload.nt&&typeof payload.nt==='object')o.nt=ntOf({nt:payload.nt});// v1.0.166: keep the account's notification read state when meta is rewritten
  const j=JSON.stringify(o);if(j.length>900000)throw new Error('meta too large');
  await TO(F.setDoc(F.doc(db,'bp_users',user.uid,'bk','c19'),{i:19,d:j,ts:F.serverTimestamp()}),10000);return {bytes:j.length}}
 function lite19(o){if(!o||typeof o.meta!=='object'||!o.meta)return null;const r={meta:o.meta,prefs:o.prefs&&typeof o.prefs==='object'?o.prefs:{},t:+o.t||0};if(o.metroList&&typeof o.metroList==='object')r.metroList=o.metroList;return r}
+// v1.0.166: notification read state per account = .nt {w:ms watermark, r:[read keys]} inside the SAME bk/c19 JSON (owner-writable today → no rules change).
+// ntPut is a transaction: it re-reads c19, merges, and rewrites only when something new was learned (never clobbers meta/prefs/t, never writes when unchanged).
+const ntOf=o=>{const n=o&&typeof o==='object'?o.nt:null;return n&&typeof n==='object'?{w:+n.w||0,r:Array.isArray(n.r)?n.r.filter(k=>typeof k==='string').slice(0,300):[]}:null};
+const ntSame=(a,b)=>a.w===b.w&&a.r.length===b.r.length&&a.r.every(k=>b.r.includes(k));
+export function ntSub(cb,err){const u=uidOf();return rsub(()=>F.doc(db,'bp_users',u,'bk','c19'),s=>{let o=null;if(s.exists()){try{o=JSON.parse((s.data()||{}).d||'null')}catch(e){}}cb(ntOf(o))},err)}
+export async function ntGet(){const u=uidOf();await TO(init(),8000);const G=F.getDocFromServer||F.getDoc;const s=await TO(G(F.doc(db,'bp_users',u,'bk','c19')),8000);let o=null;if(s.exists()){try{o=JSON.parse((s.data()||{}).d||'null')}catch(e){}}return ntOf(o)}
+export async function ntPut(pack,merge){const u=uidOf();await TO(init(),8000);const ref=F.doc(db,'bp_users',u,'bk','c19');
+ return await TO(F.runTransaction(db,async tx=>{const s=await tx.get(ref);let o=null;
+  if(s.exists()){const d=(s.data()||{}).d;if(typeof d==='string'&&d){try{o=JSON.parse(d)}catch(e){throw new Error('c19 unreadable')}}if(o&&typeof o!=='object')throw new Error('c19 unreadable')}
+  const cur=ntOf(o)||{w:0,r:[]},m=merge(pack,cur);if(ntSame(cur,m))return cur;
+  const n=Object.assign(o||{v:3},{nt:m}),j=JSON.stringify(n);if(j.length>900000)throw new Error('meta too large');
+  tx.set(ref,{i:19,d:j,ts:F.serverTimestamp()});return m}),15000)}
 export async function metaGet19(){if(!user)return null;const c=await TO(F.getDoc(F.doc(db,'bp_users',user.uid,'bk','c19')),8000);if(!c.exists())return null;
  try{return lite19(JSON.parse(c.data().d||'null'))}catch(e){return null}}
 export async function metaSub19(cb,err){await TO(init(),8000);const u=uidOf();
