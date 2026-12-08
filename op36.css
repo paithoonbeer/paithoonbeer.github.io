@@ -547,3 +547,7 @@ body.dd-sfx-dock #op-dualui .dd-mxbody>svg{display:none}
   #op-dualui .dd-artist{grid-area:artist;min-width:0}
   #op-dualui .dd-meta:has(.dd-ck[hidden]){grid-template-areas:"title title" "artist artist"}
 }
+/* v1.0.172: phone, deck search focused (on-screen keyboard open) → hide decks / crossfader / นอมสด+SFX dock so the search box and its results fill the visible area */
+body.dd-kbdq #op-dualui{grid-template-rows:0 0 minmax(0,1fr) 0!important;gap:0!important}
+body.dd-kbdq #op-dualui .dd-decks,body.dd-kbdq #op-dualui .dd-master,body.dd-kbdq #op-dualui .dd-dock{display:none!important}
+body.dd-kbdq #op-dualui .dd-listwrap{min-height:0}
