@@ -1,6 +1,6 @@
 {
-  "build": 165,
-  "ver": "1.0.174",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b165-1.0.174/SetSod.apk",
-  "notes": "1.0.174: 🎧 Dual/สตูดิโอ: ไฟล์สเตอริโอที่ไม่มีนอมจริงไม่แยก hard-pan แล้ว (ลดเสียงซ้อน) · นับเข้า Dual ไม่ไปเด็คผิด · เลื่อนหาจังหวะตอน Dual หยุดจำตำแหน่ง · กันรีโหลดตอนเด็คอีกใบยังเล่น"
+  "build": 166,
+  "ver": "1.0.175",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b166-1.0.175/SetSod.apk",
+  "notes": "1.0.175: 🎚 ไอคอน SetSod ใหม่ (คลื่น + เฟเดอร์มิกเซอร์ 3 ตัว โทนมืด/มิ้นต์) — แท็บเว็บ หัวแอป และไอคอน APK ชุดเดียวกับ Data"
 }
