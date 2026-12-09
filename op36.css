@@ -235,7 +235,7 @@ body.op36-big #op-dualui{--dk:clamp(290px,calc(var(--dd-vvh,100dvh) * .41),520px
 #op-dualui .dd-song .btns [data-to="B"].onb{background:var(--d6-bl);color:#111;border-color:transparent}
 #op-dualui .dd-song .btns [data-ins]{color:var(--d6-ac);background:var(--d6-acd);border-color:rgba(48,209,88,.4)}
 #op-dualui .dd-song .btns .mo{color:var(--d6-mut);width:30px}
-#op-dualui .dd-song .btns .cuebtn{color:#e5e7eb;font-size:15px;width:34px}
+#op-dualui .dd-song .btns .cuebtn{display:none !important}
 #op-dualui .dd-empty{padding:18px 12px;text-align:center;color:var(--d6-mut);font-size:13px;line-height:1.5}
 
 /* ---------- dock: นอมสด + มิกซ์ร้าน ---------- */
