@@ -1133,6 +1133,25 @@ body.op18:not(.live){
   grid-template-columns:minmax(340px,30vw) minmax(0,1fr) !important;
   align-items:stretch !important;
 }
+/* v1.0.173: sidebar fold — right pane fills the viewport (was stuck at ~70% with a black void) */
+html.op18:not(.op18-live) body.sbc,
+body.op18.sbc:not(.live),
+html body.op18.sbc:not(.live){
+  grid-template-columns:0 minmax(0,1fr) !important;
+}
+html.op18:not(.op18-live) body.sbc #left,
+body.op18.sbc:not(.live) #left,
+html body.op18.sbc:not(.live) #left{
+  visibility:hidden !important;
+  overflow:hidden !important;
+  border:0 !important;
+  min-width:0 !important;
+  width:0 !important;
+  max-width:0 !important;
+  padding:0 !important;
+  margin:0 !important;
+  pointer-events:none !important;
+}
 body.op18:not(.live) #left{
   height:100% !important;
   max-height:100% !important;

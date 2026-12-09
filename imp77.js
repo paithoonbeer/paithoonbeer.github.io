@@ -78,10 +78,10 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
  }
  tick._go=go;
  /* v1.0.156: การตั้งค่า on Import duplicated the avatar menu — keep the node parked, never show it */
+ /* v1.0.173: showGo was undeclared → ReferenceError every 400ms tick (caught, but aborted regroup mid-pass → menu flicker) */
  go.style.display='none';
  go.hidden=true;
- if(showGo){if(go.nextElementSibling!==st)st.before(go)}
- else if(!go.parentNode){m.appendChild(go)}
+ if(!go.parentNode){m.appendChild(go)}
  // back label depends on entry path
  const bk=st.querySelector('[data-st77="back"]');
  if(bk){
