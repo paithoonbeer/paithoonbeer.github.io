@@ -1,6 +1,6 @@
 {
-  "build": 167,
-  "ver": "1.0.176",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b167-1.0.176/SetSod.apk",
-  "notes": "1.0.176: ⚙️ ปุ่มตั้งค่าเพลงชัด ๆ ที่แถวคลัง/ลิสต์/เมนู ⋯ — เปิดแผงคีย์·สลับ·พรีวิวได้โดยไม่ต้องเดาว่าต้องแตะชื่อเพลง"
+  "build": 168,
+  "ver": "1.0.177",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b168-1.0.177/SetSod.apk",
+  "notes": "1.0.177: ⚙️ เอาปุ่มเฟืองออกจากแถว Dual/ไลฟ์ — เหลือเฉพาะหน้าสตูดิโอ (คีย์·สลับ·พรีวิว) · ใน Dual/ไลฟ์ใช้เมนู ⋯ › ตั้งค่าเพลงได้เหมือนเดิม"
 }
