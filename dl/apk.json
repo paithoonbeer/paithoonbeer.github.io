@@ -1,6 +1,6 @@
 {
-  "build": 166,
-  "ver": "1.0.175",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b166-1.0.175/SetSod.apk",
-  "notes": "1.0.175: 🎚 ไอคอน SetSod ใหม่ (คลื่น + เฟเดอร์มิกเซอร์ 3 ตัว โทนมืด/มิ้นต์) — แท็บเว็บ หัวแอป และไอคอน APK ชุดเดียวกับ Data"
+  "build": 167,
+  "ver": "1.0.176",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b167-1.0.176/SetSod.apk",
+  "notes": "1.0.176: ⚙️ ปุ่มตั้งค่าเพลงชัด ๆ ที่แถวคลัง/ลิสต์/เมนู ⋯ — เปิดแผงคีย์·สลับ·พรีวิวได้โดยไม่ต้องเดาว่าต้องแตะชื่อเพลง"
 }
