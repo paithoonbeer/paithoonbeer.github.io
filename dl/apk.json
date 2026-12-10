@@ -1,6 +1,6 @@
 {
-  "build": 168,
-  "ver": "1.0.177",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b168-1.0.177/SetSod.apk",
-  "notes": "1.0.177: ⚙️ เอาปุ่มเฟืองออกจากแถว Dual/ไลฟ์ — เหลือเฉพาะหน้าสตูดิโอ (คีย์·สลับ·พรีวิว) · ใน Dual/ไลฟ์ใช้เมนู ⋯ › ตั้งค่าเพลงได้เหมือนเดิม"
+  "build": 169,
+  "ver": "1.0.178",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b169-1.0.178/SetSod.apk",
+  "notes": "1.0.178: 🏷️ ป้ายเขียวบนแถบบนโชว์ชื่อเดียวกับชื่อส้มข้าง “คืนนี้” (เช่น Go drunk) — ไม่ค้าง “วันนี้” คนละชื่อ · หัวลิสต์ Dual ใช้คำว่า คืนนี้ เหมือนแท็บสตูดิโอ"
 }
