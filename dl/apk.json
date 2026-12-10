@@ -1,6 +1,6 @@
 {
-  "build": 172,
-  "ver": "1.0.181",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b172-1.0.181/SetSod.apk",
-  "notes": "1.0.181: 📱 iPhone เพิ่มเว็บไว้โฮม: สตูดิโอแนวตั้งเต็มขอบ · แนวนอนใช้เรลแท็บซ้ายอ่านได้ · ลดจอกระพริบ (ไม่กระทบ Android)"
+  "build": 173,
+  "ver": "1.0.182",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b173-1.0.182/SetSod.apk",
+  "notes": "1.0.182: 🧹 หน้าบัญชี/ล็อกอิน: เอาข้อความยาวใต้ฟอร์มเรื่องสิ่งที่สำรองออก (อ่านง่ายขึ้น)"
 }
