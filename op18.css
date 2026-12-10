@@ -1753,3 +1753,63 @@ body.op18.live.op-maintbn.op-collapsed #livelist{
 #libhide126{display:none!important;width:100%;margin:6px 0 0;min-height:40px;border-radius:12px;font-size:13px;font-weight:700;gap:6px;align-items:center;justify-content:center}
 #libhide126.on:not([hidden]){display:flex!important;background:#2a2440;border:1px solid var(--op-line);color:var(--op-tx)}
 #libhide126.dev{background:#3a2e14;border-color:#e0a100}
+
+/* ===== 1.0.180 iOS Safari WEB only (html.ios-safari-web) — NOT Android / APK / Home Screen PWA =====
+   Safari tab chrome + visualViewport leave Dual with a black top gap and Studio #pl.open clipped.
+   Scope every rule to html.ios-safari-web so Capacitor/Android/standalone keep prior layout. */
+html.ios-safari-web{
+  --op-safe-t:0px;
+}
+html.ios-safari-web body.op18.live{
+  top:var(--vv-top,0px)!important;
+  left:var(--vv-left,0px)!important;
+  width:var(--vvw,100%)!important;
+  height:var(--vvh,100dvh)!important;
+  max-height:var(--vvh,100dvh)!important;
+  bottom:auto!important;
+  right:auto!important;
+}
+html.ios-safari-web #op-top{
+  top:var(--vv-top,0px)!important;
+  padding-top:8px!important;
+  min-height:48px!important;
+}
+html.ios-safari-web #safhint{
+  position:fixed;left:0;right:0;top:var(--vv-top,0px);z-index:90;box-sizing:border-box;
+}
+html.ios-safari-web body.op18:not(.live) #pl.open{
+  top:var(--vv-top,0px)!important;
+  left:var(--vv-left,0px)!important;
+  width:var(--vvw,100%)!important;
+  right:auto!important;
+  bottom:auto!important;
+  height:var(--vvh,100dvh)!important;
+  max-height:var(--vvh,100dvh)!important;
+  z-index:70!important;
+  border-radius:0!important;
+  display:flex!important;
+  flex-direction:column!important;
+  box-sizing:border-box!important;
+  padding-top:8px!important;
+  padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;
+  overflow:hidden!important;
+}
+html.ios-safari-web body.op18:not(.live) #pl.open #plx{
+  display:block!important;
+  flex:1 1 auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+}
+html.ios-safari-web body.op18:not(.live) #pl.open .mini{flex:0 0 auto!important}
+html.ios-safari-web body.op18:not(.live) #pl.open .bar{display:none!important}
+html.ios-safari-web body.op18:not(.live) #exp{
+  min-width:46px!important;min-height:44px!important;touch-action:manipulation;
+  position:relative;z-index:2;
+}
+/* Studio must not keep the Live sheet backdrop — it blocks #exp / wave taps */
+html.ios-safari-web body.op18:not(.live).sheet-open #op-sheetback,
+html.ios-safari-web body.op18:not(.live) #op-sheetback{display:none!important;pointer-events:none!important}
