@@ -1,6 +1,6 @@
 {
-  "build": 173,
-  "ver": "1.0.182",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b173-1.0.182/SetSod.apk",
-  "notes": "1.0.182: 🧹 หน้าบัญชี/ล็อกอิน: เอาข้อความยาวใต้ฟอร์มเรื่องสิ่งที่สำรองออก (อ่านง่ายขึ้น)"
+  "build": 174,
+  "ver": "1.0.183",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b174-1.0.183/SetSod.apk",
+  "notes": "1.0.183: 🛟 รับมือก่อนโปรโมท: เตือน Safari≠โฮม · ไฟล์อยู่เครื่อง/สำรองไม่รวมเสียง · โควต้าวงใกล้เต็ม · CDN ตัวอย่างล่ม · LINE/FB เปิดนอกแอป + ลิงก์ APK"
 }
