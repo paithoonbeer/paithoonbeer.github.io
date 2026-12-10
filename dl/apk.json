@@ -1,6 +1,6 @@
 {
-  "build": 171,
-  "ver": "1.0.180",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b171-1.0.180/SetSod.apk",
-  "notes": "1.0.180: 📱 แยก iPhone Safari (เว็บยังไม่เพิ่มโฮม) จาก Android: สตูดิโอแท็บกราฟเพลงกดขึ้นได้ · Dual แนวตั้ง/แนวนอนเต็ม visual viewport ไม่เหลือแถบดำบน — Android/APK/หน้าจอโฮมใช้เลย์เอาต์เดิม"
+  "build": 172,
+  "ver": "1.0.181",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b172-1.0.181/SetSod.apk",
+  "notes": "1.0.181: 📱 iPhone เพิ่มเว็บไว้โฮม: สตูดิโอแนวตั้งเต็มขอบ · แนวนอนใช้เรลแท็บซ้ายอ่านได้ · ลดจอกระพริบ (ไม่กระทบ Android)"
 }
