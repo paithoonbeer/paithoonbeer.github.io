@@ -2,8 +2,9 @@
  * Bump DATAV here (and meta bp-data in data.html) when shipping Data-only changes.
  * Do NOT bump public/app.js APPV / sw cache / APK for Data-only work.
  */
-export const DATAV='1.0.85';
+export const DATAV='1.0.86';
 export const DATACHG={
+  '1.0.86':'📱 จอ 360px แถบเครื่องมือ ⚙ 🏠 อยู่แถวเดียวกับซูมแล้ว · ไฟล์ทำดาต้าบอกเวอร์ชัน Data ที่ทำจริง (ไม่ค้าง 1.0.80)',
   '1.0.85':'🔄 ไอคอนมิกเซอร์ใช้ชื่อไฟล์ใหม่ + ?v= — บังคับให้แท็บ/หัวเว็บเลิกแคชไอคอนเก่า (hard-refresh ถ้ายังค้าง)',
   '1.0.84':'🎚 ไอคอน SetSod Data: คลื่นกราฟในกรอบด้านบน + เฟเดอร์มิกเซอร์ 3 ตัวด้านล่าง (โทนมืด/มิ้นต์) — หัวเว็บและ favicon ชุดเดียวกัน',
   '1.0.83':'🖤 ไอคอน SetSod Data โทนมืด (ถาดคู่ + คลื่นมิ้นต์) ไม่ใช้พื้นส้ม — หัวเว็บและ favicon ชุดเดียวกัน',

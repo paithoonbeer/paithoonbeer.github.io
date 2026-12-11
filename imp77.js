@@ -37,7 +37,7 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
   b.onclick=function(){try{window.__acp&&__acp.open()}catch(e){}};
   g('acc').appendChild(b);
  }
- const place=(parent,el)=>{if(el&&parent)parent.appendChild(el)};
+ const place=(parent,el)=>{if(el&&parent&&el.parentNode!==parent)parent.appendChild(el)};/* 1.0.184: idempotent — re-appending an element already in place fired DOM mutations every tick (Import tab churn) */
  const mv=(el,k)=>{place(g(k),el)};
  const look=g('look');
  let mos=$('mosec');
@@ -86,9 +86,9 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
  const bk=st.querySelector('[data-st77="back"]');
  if(bk){
   if(fromMenu()||(live()&&m.classList.contains('st77on'))){
-   bk.textContent='‹ ปิดการตั้งค่า';
+   if(bk.dataset.bt!=='c'){bk.textContent='‹ ปิดการตั้งค่า';bk.dataset.bt='c'}
   }else{
-   bk.textContent='‹ กลับไปนำเข้า';
+   if(bk.dataset.bt!=='i'){bk.textContent='‹ กลับไปนำเข้า';bk.dataset.bt='i'}
   }
  }
  m.dataset.g66=m.childElementCount+'|'+(m.firstElementChild&&m.firstElementChild.className)}
