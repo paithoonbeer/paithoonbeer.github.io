@@ -1,6 +1,6 @@
 {
-  "build": 176,
-  "ver": "1.0.185",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b176-1.0.185/SetSod.apk",
-  "notes": "1.0.185: 📖 คู่มือละเอียดพร้อมภาพ: แตะ ❓ วิธีใช้ → 📖 คู่มือละเอียดพร้อมภาพ — ทุกปุ่มของแอปทีละขั้น ภาพจริงจากแอป เปิดได้แม้ไม่มีเน็ต"
+  "build": 177,
+  "ver": "1.0.186",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b177-1.0.186/SetSod.apk",
+  "notes": "1.0.186: ☁ ลดโควต้าคลาวด์: กันยิงบันทึกลิสต์วงซ้ำ · หน่วง autosave · พักซิงก์ตอนโควต้าเต็ม · เตรียมทาง Blaze"
 }
