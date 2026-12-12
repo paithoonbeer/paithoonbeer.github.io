@@ -226,6 +226,17 @@ export function maintSub(cb){let un=()=>{};init().then(()=>{un=rsub(()=>F.doc(db
  bandFilePut=w(bandFilePut,(r,b,id)=>{F.getDoc(F.doc(db,'bands',b,'songs',id)).then(d=>actPut(b,'up',d.exists()?d.data().ti:'','','s:'+id)).catch(()=>{})});
  bandSavedPut=w(bandSavedPut,(r,b,id,it)=>actPut(b,'save',it.n,'','v:'+id));
  bandSavedDel=w(bandSavedDel,(r,b,id)=>actPut(b,'sdel',''));
+ // v1.0.186: outermost coalesce — skip identical/rapid puts so set_band logs + activity do not triple-fire
+ {const _bsp186=bandSavedPut;const BSP186={want:new Map(),run:new Map(),last:new Map()};
+  const bspSig186=it=>String(it&&it.n||'')+'\0'+(it&&it.o||[]).map(String).join('\u0001')+'\0'+String(it&&it.d||'');
+  bandSavedPut=async function(b,id,it){const k=String(b)+'/'+String(id),s=bspSig186(it);const L=BSP186.last.get(k);
+   if(L&&L.s===s&&Date.now()-L.t<12000)return L.v;BSP186.want.set(k,{it,s});
+   if(BSP186.run.has(k))return BSP186.run.get(k);
+   const p=(async()=>{let out;while(BSP186.want.has(k)){const w=BSP186.want.get(k);BSP186.want.delete(k);
+    const L2=BSP186.last.get(k);if(L2&&L2.s===w.s&&Date.now()-L2.t<4000){out=L2.v;continue}
+    try{out=await _bsp186(b,id,w.it);BSP186.last.set(k,{s:w.s,t:Date.now(),v:out})}
+    catch(e){if(isQuota(e))BSP186.want.delete(k);throw e}}return out})();
+   BSP186.run.set(k,p);try{return await p}finally{BSP186.run.delete(k)}}}
  bandRename=w(bandRename,(r,b,n)=>actPut(b,'ren',n,'','m'));
  bandRole=w(bandRole,(r,b,who,role)=>{F.getDoc(F.doc(db,'bands',b)).then(d=>actPut(b,'role',(d.data().names||{})[who]||'',role,'m')).catch(()=>{})});
  bandJoin=w(bandJoin,async(r,code)=>{try{const iv=await inviteGet(code);if(iv)actPut(iv.b,'join','','','m')}catch(e){}});
