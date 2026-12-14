@@ -1,6 +1,6 @@
 {
-  "build": 182,
-  "ver": "1.0.191",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b182-1.0.191/SetSod.apk",
-  "notes": "1.0.191: 🗂 เปลี่ยนหมวดเพลง (เช่น เป็นช้า) แล้วแถวในคลังแสดงหมวดใหม่ทันที — แก้กรณีเพลงที่รายชื่อเพลงมีซ้ำสองรายการ"
+  "build": 183,
+  "ver": "1.0.192",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b183-1.0.192/SetSod.apk",
+  "notes": "1.0.192: ☁︎ เพลงของวงเก็บในคลังกลางแบบส่วนตัว — ส่งเพลงขึ้นวงได้ไม่กินโควตา Firestore · เพลงเก่ายังเล่นได้ตามเดิม"
 }
