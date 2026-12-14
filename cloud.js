@@ -150,6 +150,13 @@ export async function bandSongDel(b,id,fc){uidOf();let n=fc|0;if(n<0)n=0;let fz=
 export async function idToken(force){if(!user)throw Object.assign(new Error('ต้องเข้าสู่ระบบก่อน'),{code:'bp/auth'});return user.getIdToken(!!force)}
 // MUS-38: song audio lives in the private B2 bucket → doc gets gd:'b2' + plain size/mime; fc stays 0 (Firestore 'ub' untouched). v bumps so members refresh.
 export async function bandSongB2(b,id,o){const u=uidOf();await TO(F.updateDoc(F.doc(db,'bands',b,'songs',id),{gd:'b2',fz:o.fz|0,fm:String(o.fm||'audio/mpeg').slice(0,60),v:Date.now(),by:u,byn:myName(),t:F.serverTimestamp()}),15000)}
+// MUS-39: after a replacement is safely in B2 (gd:'b2' already on the doc), drop ONLY this song's own old Firestore chunks with the usual paired delete
+// (chunkW(...,null,size) keeps the band's 'ub' counter exact → quota goes down), then fc:0. oz = the OLD file size (chunk sizes come from it).
+// Re-reads the doc first: if the migration job (or another device) already cleared the chunks (fc 0) nothing is deleted twice.
+export async function bandChunksDrop(b,id,fc,oz){uidOf();let n=fc|0;if(n<=0)return 0;
+ try{const sd=await TO(F.getDoc(F.doc(db,'bands',b,'songs',id)),10000);if(!sd.exists())return 0;n=Math.min(n,sd.data().fc|0)}catch(e){return 0}
+ if(n<=0)return 0;let k=0;for(let i=0;i<n;i++){await chunkW(b,id,i,null,csz(oz|0,i));k++}
+ await TO(F.updateDoc(F.doc(db,'bands',b,'songs',id),{fc:0,by:uidOf(),byn:myName(),t:F.serverTimestamp()}),15000);return k}
 export const BCH=900000;
 export async function bandSongMeta(b,id,o){uidOf();const u={t:F.serverTimestamp()};if(o.ti!=null)u.ti=String(o.ti).slice(0,200);if(o.ar!=null)u.ar=String(o.ar).slice(0,200);if(o.k!=null)u.k=String(o.k).slice(0,20);if(['L','R','X'].includes(o.sd))u.sd=o.sd;const wantSw=o.sw!=null;if(wantSw)u.sw=o.sw?1:0;
  // v1.0.114: sw needs rules deploy; if denied, still save ti/ar/sd/k so library sync does not break
