@@ -1,6 +1,6 @@
 {
-  "build": 180,
-  "ver": "1.0.189",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b180-1.0.189/SetSod.apk",
-  "notes": "1.0.189: ✏️ แก้ชื่อเพลง/ศิลปินเพลงของวงแล้วติดถาวร (ส่งเข้าวงในครั้งเดียว) · ลดหน้าจอกระพริบจากการซิงก์บัญชี"
+  "build": 181,
+  "ver": "1.0.190",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b181-1.0.190/SetSod.apk",
+  "notes": "1.0.190: ☁︎ เพิ่มเพดานพื้นที่เพลงของวงรวมทุกวงจาก 700 MB เป็น 900 MB — ส่งเพลงขึ้นวงได้ต่อ"
 }
