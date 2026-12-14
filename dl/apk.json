@@ -1,6 +1,6 @@
 {
-  "build": 181,
-  "ver": "1.0.190",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b181-1.0.190/SetSod.apk",
-  "notes": "1.0.190: ☁︎ เพิ่มเพดานพื้นที่เพลงของวงรวมทุกวงจาก 700 MB เป็น 900 MB — ส่งเพลงขึ้นวงได้ต่อ"
+  "build": 182,
+  "ver": "1.0.191",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b182-1.0.191/SetSod.apk",
+  "notes": "1.0.191: 🗂 เปลี่ยนหมวดเพลง (เช่น เป็นช้า) แล้วแถวในคลังแสดงหมวดใหม่ทันที — แก้กรณีเพลงที่รายชื่อเพลงมีซ้ำสองรายการ"
 }
