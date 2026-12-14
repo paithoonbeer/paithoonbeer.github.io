@@ -32,7 +32,7 @@ const TY={login:'เข้าใช้งาน',band_create:'สร้างว
 const SITE={'setsodth':'เว็บแอป (setsodth.github.io)','paithoonbeer':'เว็บเก่า (paithoonbeer.github.io)','localhost':'แอป Android (APK)','setsod':'เว็บเก่า (setsod.web.app)','beer-player':'เว็บเก่า (beer-player)','beer-player-pro':'ลูกค้า (beer-player-pro)'};
 const tms847=t=>{try{if(t==null)return 0;if(typeof t.toMillis=='function')return t.toMillis();if(typeof t=='number')return t<1e12?t*1000:t;if(typeof t=='string'){const v=Date.parse(t);return isNaN(v)?0:v}if(t.seconds!=null)return t.seconds*1000+Math.round((t.nanoseconds||0)/1e6);if(t instanceof Date)return t.getTime()}catch(e){}return 0};
 const fmtT=t=>{const v=tms847(t);if(!v)return '—';try{return new Date(v).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' น.'}catch(e){return '—'}};
-const QUOTA=1024**3,CAP=700*1024**2;
+const QUOTA=1024**3,CAP=900e6; // v1.0.190: same app-wide guard as BC.cap in app.js (900 MB, decimal)
 
 let LMSG='';function loginUI(msg){msg=msg||LMSG;LMSG='';$('nav').hidden=true;$('out').hidden=true;$('who').textContent='';
  M.innerHTML=`<div class="login card"><h2 style="margin-top:0">${ic('users')} เข้าสู่ระบบผู้ดูแล</h2><div class="s">เฉพาะเจ้าของและพนักงานที่ได้รับสิทธิ์ · ใช้อีเมลที่เจ้าของเพิ่มให้</div>
@@ -94,7 +94,7 @@ async function overview(){M.innerHTML='<div class="mut">กำลังโหล
    ${card('act','ใช้งาน 24 ชม.',V(d1),`7 วัน ${V(d7)} · 30 วัน ${V(d30)}`)}
    ${card('band','วง',ER(bs0)?V(bs0):bs.size,`สมาชิกรวม ${mem} (ไม่ซ้ำ ${uniq.size})`)}
    ${card('music','เพลงของวง',sErr?V({__e:sErr}):ns,sErr?'บางวงโหลดไม่ได้: '+esc(sErr):'')}
-   ${card('db','พื้นที่ไฟล์เสียงวง',mb(fz),`เพดานแอป 700 MB · โควตาฟรี 1 GiB (${(fz/QUOTA*100).toFixed(1)}%)`,fz/CAP*100)}
+   ${card('db','พื้นที่ไฟล์เสียงวง',mb(fz),`เพดานแอป ${Math.round(CAP/1e6)} MB · โควตาฟรี 1 GiB (${(fz/QUOTA*100).toFixed(1)}%)`,fz/CAP*100)}
    ${card('alert','ข้อผิดพลาด 30 วัน',ER(st0)?V(st0):sum('err'),`วันนี้ ${S[day()]?.err||0}`)}
   </div>
   <h2>${ic('act')} 30 วันล่าสุด</h2><div class="card"><div class="chart">${days.map(d=>`<div title="${d}: ใช้งาน ${S[d]?.dau||0} · error ${S[d]?.err||0}"><b style="height:${(S[d]?.dau||0)/mx*100}%"></b><b class="e" style="height:${(S[d]?.err||0)/mx*50}%"></b></div>`).join('')}</div>
