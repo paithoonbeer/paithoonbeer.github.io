@@ -3802,13 +3802,17 @@ export function createStudio(ui){
     // Drop previous guide tracks (keep the count-in fader if the user moved it)
     const prevCiVol=(()=>{const t=state.tracks.find(x=>x.stem==='countin');return t&&t.vol!=null?+t.vol:110})();
     const oldGuide=new Set();for(const t of state.tracks)if(t.stem==='click'||t.stem==='countin')for(const c of t.clips)oldGuide.add(c.buf);
+    const oldBufDur=new Map();for(const id of oldGuide){const b0=state.buffers.get(id);if(b0)oldBufDur.set(id,b0.duration)}
+    const oldOrigin=(()=>{const m0=musicStart();return isFinite(m0)?m0:oldPad})(); // where an untouched นอม lane starts (song time 0)
     for(const id of oldGuide)state.buffers.delete(id); // 1.0.79: rebuilt below; ↶ to a state that used them rebuilds the guides too
     // 1.0.92: a cut / trimmed / emptied นอม or นับเข้า lane used to snap back to one full clip every time the guides were rebuilt
     // (adding a นับ point, then stop → play). Remember its clips (song time) and re-apply them to the rebuilt audio.
     const keepGeo={},gridSame=Math.abs(bpm-(+oldBpm||0))<1e-9&&Math.abs(t0-(+oldT0||0))<1e-9&&Math.abs(ciSec-oldPad)<1e-6;
     if(gridSame)for(const t of state.tracks)if(t.stem==='click'||t.stem==='countin'){
-      const edited=t.clips.length!==1||t.clips.some(c=>c.ed||+c.offset>0);
-      if(edited)keepGeo[t.stem]=t.clips.map(c=>({start:(+c.start||0)-(t.stem==='click'&&oldO!=null?oldO:oldPad),offset:+c.offset||0,dur:+c.dur||0,gain:c.gain!=null?c.gain:1}));
+      const o0=t.stem==='countin'?0:oldOrigin;
+      // edited = split / head trim / tail trim (dur shorter than the audio) / moved off its origin / emptied
+      const edited=t.clips.length!==1||t.clips.some(c=>{const bd=oldBufDur.get(c.buf);return c.ed||+c.offset>0.0005||(bd!=null&&(+c.dur||0)<bd-(+c.offset||0)-0.005)||Math.abs((+c.start||0)-o0)>0.005});
+      if(edited)keepGeo[t.stem]=t.clips.map(c=>({start:(+c.start||0)-(t.stem==='click'?oldOrigin:oldPad),offset:+c.offset||0,dur:+c.dur||0,gain:c.gain!=null?c.gain:1}));
     }
     let gs=ciSec; // where the song's time 0 really is after the music lanes moved (= musicStart; = ciSec unless a music lane's head is trimmed/moved)
     const geoClips=(stem,buf,id,fallback)=>{const g=keepGeo[stem];if(!g)return[fallback];
