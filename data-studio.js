@@ -1,5 +1,5 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN} from './data-nom.js?v=1.0.91';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN} from './data-nom.js?v=1.0.91';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.66';
 import {mxKindFrom as mxKindFrom0,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
@@ -3329,7 +3329,7 @@ export function createStudio(ui){
     opt=opt||{};sr=sr||nativeSr();bpm=Math.max(40,Math.min(240,+bpm||120));
     if(!opt._seg&&songSegs()){ // Data 1.0.79: tempo map — each song's own grid, count-in once at the start
       const ciMode=opt.ciMode==='over'?'over':'pre',ci=Math.max(0,Math.min(4,+(opt.ci||0)|0)),pace=countPaceNorm(opt.countPace),sg0=songSegs()[0];
-      const lead=ciMode==='pre'?ci*barBeats(opt.meter)*(60/sg0.bpm)*pace:0;
+      const lead=ciMode==='pre'?ciBeats(ci,opt.meter)*(60/sg0.bpm)*pace:0;
       const buf=mapGrid(+musicDur||1,sr,lead,(d,b,t0,first,a,e)=>makeExportClickBuf(d,b,sr,{...opt,_seg:1,t0,ci:first?opt.ci:0,
         endT:opt.endT!=null&&isFinite(opt.endT)?Math.max(0,+opt.endT-a):undefined,
         markers:(opt.markers||[]).filter(m=>+m.t>=a-1e-6&&+m.t<e).map(m=>({...m,t:+m.t-a}))}).buf);
@@ -3339,7 +3339,7 @@ export function createStudio(ui){
     const ci=Math.max(0,Math.min(4,+(opt.ci||0)|0));
     const style=opt.style||'normal',flourish=!!opt.flourish,t0=Math.max(0,+opt.t0||0);
     const rate=opt.rate===2?2:1,accent=opt.accent!==false,pace=countPaceNorm(opt.countPace);
-    const spb=60/bpm,beatSp=spb*pace,nWords=ci*barBeats(opt.meter),ciSec=ciMode==='pre'?nWords*beatSp:0,total=ciSec+Math.max(0.5,+musicDur||1);
+    const spb=60/bpm,beatSp=spb*pace,nWords=ciBeats(ci,opt.meter),ciSec=ciMode==='pre'?nWords*beatSp:0,total=ciSec+Math.max(0.5,+musicDur||1);
     const endT=Math.min(+musicDur||1,opt.endT!=null&&isFinite(opt.endT)?+opt.endT:Infinity); // song-time click stop
     const n=Math.max(1,Math.ceil(total*sr));
     const L=new Float32Array(n),R=new Float32Array(n);
@@ -3525,7 +3525,7 @@ export function createStudio(ui){
       const bpm=state.bpm||120;
       const ci=preCi();
       const sr=nativeSr();
-      const spb=60/bpm,ciSec=ci*barBeats(state.nomOpt&&state.nomOpt.meter)*spb;
+      const spb=60/bpm,ciSec=ciBeats(ci,state.nomOpt&&state.nomOpt.meter)*spb;
       let musicDur=1;
       for(const tr of state.tracks){
         if(tr.type!=='audio'||!tr.stem||isGuideStem(tr.stem))continue;
@@ -3695,11 +3695,12 @@ export function createStudio(ui){
   function makeCountInBuf(bars,bpm,sr,pace,meter){
     bars=Math.max(0,Math.min(4,+bars||0));sr=sr||nativeSr();bpm=Math.max(40,Math.min(240,+bpm||120));
     if(!bars)return null;
-    const p=countPaceNorm(pace),spb=60/bpm,beatSp=spb*p,mb=barBeats(meter),nWords=bars*mb,sec=nWords*beatSp,n=Math.max(1,Math.ceil(sec*sr));
+    const p=countPaceNorm(pace),spb=60/bpm,beatSp=spb*p,mb=barBeats(meter),lead=meterBeats(meter)?2:0,nWords=ciBeats(bars,meter),sec=nWords*beatSp,n=Math.max(1,Math.ceil(sec*sr));
     const L=new Float32Array(n),R=new Float32Array(n);
     const hasVoice=CI_WORDS.some(w=>CI_VOICE[w]);
     for(let i=0;i<nWords;i++){
-      const at=Math.floor(i*beatSp*sr),b4=i%mb,word=CI_WORDS[b4];
+      // 1.0.93: with a time signature the pre-roll opens with the "1 2" lead (words 0..1), then the bars: 1 2 | 1 2 3 4
+      const at=Math.floor(i*beatSp*sr),b4=i<lead?i:(i-lead)%mb,word=CI_WORDS[b4];
       let spoke=false;
       if(hasVoice)spoke=mixVoiceAt(L,R,at,word,sr,b4===0?1.05:0.95);
       if(b4===0)hitAt(L,R,at,sr,2100,spoke?0.28:1.0,16);
@@ -3788,7 +3789,7 @@ export function createStudio(ui){
     const oldBpm=state.bpm,oldT0=state.t0; // 1.0.92: to know whether the grid moved (keep the user's cuts on the นอม/นับเข้า lane only if it did not)
     state.bpm=bpm;state.t0=t0;
     const sr=nativeSr();
-    const spb=60/bpm,ciBpm=(songSegs()||[{bpm}])[0].bpm,ciSec=ci*barBeats(state.nomOpt&&state.nomOpt.meter)*(60/ciBpm)*pace; // 1.0.79: count-in at the tempo of the first song on the timeline
+    const spb=60/bpm,ciBpm=(songSegs()||[{bpm}])[0].bpm,ciSec=ciBeats(ci,state.nomOpt&&state.nomOpt.meter)*(60/ciBpm)*pace; // 1.0.79: count-in at the tempo of the first song on the timeline
 
     // Drop previous guide tracks (keep the count-in fader if the user moved it)
     const prevCiVol=(()=>{const t=state.tracks.find(x=>x.stem==='countin');return t&&t.vol!=null?+t.vol:110})();

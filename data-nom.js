@@ -17,6 +17,8 @@ export function stretchCue(pat,pace){const p=countPaceNorm(pace);if(p<=1)return 
 export const NUMW=['one','two','three','four','five','six'];
 export function meterBeats(v){const n=+v;return(n===2||n===3||n===4||n===5||n===6)?n:0}
 export function barBeats(v){return meterBeats(v)||4}
+/** Beats of the pre-roll count-in for `ci` bars: legacy = ci×4; with a time signature = "1 2" lead + ci bars (1.0.93). */
+export function ciBeats(ci,meter){ci=+ci|0;if(ci<=0)return 0;const m=meterBeats(meter);return m?2+ci*m:ci*4}
 /** Words of one count: n=4 → one bar; otherwise (n=8, 'ครบทุกจังหวะ') two lead beats then a bar. */
 export function cuePattern(meter,n){const m=meterBeats(meter);if(!m)return +n===4?COUNT4:CUE_PATTERN;const bar=NUMW.slice(0,m);return +n===4?bar:['one','two',...bar]}
 export function countSlots(n,pace,meter){const m=meterBeats(meter),words=m?(+n===4?m:m+2):(+n===4?4:8),p=countPaceNorm(pace);return Math.max(1,Math.round(words*p))}
