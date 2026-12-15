@@ -3785,6 +3785,7 @@ export function createStudio(ui){
     }
     // Keep absolute music position when the pre-roll pad grows/shrinks (1.0.49)
     const oldPad=musicStart();
+    const oldBpm=state.bpm,oldT0=state.t0; // 1.0.92: to know whether the grid moved (keep the user's cuts on the นอม/นับเข้า lane only if it did not)
     state.bpm=bpm;state.t0=t0;
     const sr=nativeSr();
     const spb=60/bpm,ciBpm=(songSegs()||[{bpm}])[0].bpm,ciSec=ci*barBeats(state.nomOpt&&state.nomOpt.meter)*(60/ciBpm)*pace; // 1.0.79: count-in at the tempo of the first song on the timeline
@@ -3793,6 +3794,15 @@ export function createStudio(ui){
     const prevCiVol=(()=>{const t=state.tracks.find(x=>x.stem==='countin');return t&&t.vol!=null?+t.vol:110})();
     const oldGuide=new Set();for(const t of state.tracks)if(t.stem==='click'||t.stem==='countin')for(const c of t.clips)oldGuide.add(c.buf);
     for(const id of oldGuide)state.buffers.delete(id); // 1.0.79: rebuilt below; ↶ to a state that used them rebuilds the guides too
+    // 1.0.92: a cut / trimmed / emptied นอม or นับเข้า lane used to snap back to one full clip every time the guides were rebuilt
+    // (adding a นับ point, then stop → play). Remember its clips (song time) and re-apply them to the rebuilt audio.
+    const keepGeo={},gridSame=Math.abs(bpm-(+oldBpm||0))<1e-9&&Math.abs(t0-(+oldT0||0))<1e-9&&Math.abs(ciSec-oldPad)<1e-6;
+    if(gridSame)for(const t of state.tracks)if(t.stem==='click'||t.stem==='countin'){
+      const edited=t.clips.length!==1||t.clips.some(c=>c.ed||+c.offset>0);
+      if(edited)keepGeo[t.stem]=t.clips.map(c=>({start:(+c.start||0)-oldPad,offset:+c.offset||0,dur:+c.dur||0,gain:c.gain!=null?c.gain:1}));
+    }
+    const geoClips=(stem,buf,id,fallback)=>{const g=keepGeo[stem];if(!g)return[fallback];
+      return g.map(x=>({id:uid(),buf:id,start:Math.max(0,x.start+ciSec),offset:x.offset,dur:Math.max(0,Math.min(x.dur,buf.duration-x.offset)),gain:x.gain,peaks:peaksOf(buf),name:stem,ed:1})).filter(c=>c.dur>0.0005)};
     state.tracks=state.tracks.filter(t=>t.stem!=='click'&&t.stem!=='countin');
 
     // Music stems after count-in; keep clip.dur = buffer.duration (never shrink)
@@ -3820,7 +3830,7 @@ export function createStudio(ui){
       if(cib){
         const id=putBuf(cib);
         const t=addAudioTrack('นับเข้า', '#ffd60a');t.stem='countin';t.vol=prevCiVol;t.mute=false;
-        t.clips.push({id:uid(),buf:id,start:0,offset:0,dur:cib.duration,gain:1,peaks:peaksOf(cib),name:'countin'});
+        t.clips.push(...geoClips('countin',cib,id,{id:uid(),buf:id,start:0,offset:0,dur:cib.duration,gain:1,peaks:peaksOf(cib),name:'countin'}));
       }
     }
     // Audition nom: plain 1-2-3-4 quarter clicks only (export still uses feel/flourish)
@@ -3830,7 +3840,7 @@ export function createStudio(ui){
     const cid=putBuf(click);
     const nomV=state.nomVol!=null?state.nomVol:140;
     const ct=addAudioTrack('เมโทรนอม / นอม', '#45c4d4');ct.stem='click';ct.vol=nomV;ct.mute=!metroOn;
-    ct.clips.push({id:uid(),buf:cid,start:ciSec,offset:0,dur:click.duration,gain:1,peaks:peaksOf(click),name:'click'});
+    ct.clips.push(...geoClips('click',click,cid,{id:uid(),buf:cid,start:ciSec,offset:0,dur:click.duration,gain:1,peaks:peaksOf(click),name:'click'}));
 
     syncSayTracks();for(const tr of state.tracks)if(isSayStem(tr.stem))for(const c of tr.clips)c.start=ciSec;
     renderAll();
