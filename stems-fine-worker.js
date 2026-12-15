@@ -341,6 +341,59 @@ async function runKara2(L,R,sess){
   return[[leadL,leadR],[primaryL,primaryR]];
 }
 
+/* ---------- Data 1.0.90: 🎤+ cleaner lead / backing (opt.clean) ----------
+   KARA 2 on the raw vocal stem puts hand-claps / hats that leaked into the vocal stem into the backing (smeared vertical stripes), and
+   lead = vocal − 1.065 × backing leaves holes. Two fixes, both plain DSP on top of the same model (no new weights):
+   1) HPSS pre-clean: median filters (over time = harmonic, over frequency = percussive) → soft mask keeps the sustained, voiced part;
+      KARA runs on that. What is taken out is percussive bleed, not vocal, and is NOT folded back into backing (the page skips foldResidual).
+   2) Soft re-split: backing = V·share, lead = V·(1−share), share = |1.065·B|² / (|1.065·B|² + |V − 1.065·B|²) per time-frequency bin,
+      lightly smoothed. Uses V's own phase (no subtraction mismatch), lead + backing = V exactly.
+   Everything runs in 20 s blocks with 1 s crossfades so a 4-minute song stays small in memory. */
+const CL_N=2048,CL_H=512,CL_MED=17,CL_MARGIN=1.0,CL_FLOOR=0.5,CL_SMOOTH=1,CL_HF_HZ=5000,CL_HF_KEEP=0.55;
+function medianFilter(src,nB,nF,axis,w){
+  const out=new Float32Array(src.length),h=w>>1,buf=new Float32Array(w);
+  const med=n=>{for(let i=1;i<n;i++){const v=buf[i];let j=i-1;while(j>=0&&buf[j]>v){buf[j+1]=buf[j];j--}buf[j+1]=v}return buf[n>>1]};
+  if(axis==='t'){for(let k=0;k<nB;k++){const r=k*nF;for(let f=0;f<nF;f++){let n=0;for(let d=-h;d<=h;d++){const g=f+d;if(g>=0&&g<nF)buf[n++]=src[r+g]}out[r+f]=med(n)}}}
+  else{for(let f=0;f<nF;f++)for(let k=0;k<nB;k++){let n=0;for(let d=-h;d<=h;d++){const g=k+d;if(g>=0&&g<nB)buf[n++]=src[g*nF+f]}out[k*nF+f]=med(n)}}
+  return out}
+function blocksRun(n,K,fn,blk,ov){
+  blk=blk||44100*20;ov=ov||44100;const out=[];for(let k=0;k<K;k++)out.push([new Float32Array(n),new Float32Array(n)]);const w=new Float32Array(n);
+  if(n<=blk){const r=fn(0,n);for(let k=0;k<K;k++){out[k][0].set(r[k][0]);out[k][1].set(r[k][1])}return out}
+  for(let s=0;;s+=blk-ov){const e=Math.min(n,s+blk),len=e-s,r=fn(s,e);
+    for(let i=0;i<len;i++){let g=1;if(s>0&&i<ov)g=(i+1)/ov;if(e<n&&i>=len-ov){const g2=(len-i)/ov;if(g2<g)g=g2}
+      for(let k=0;k<K;k++){out[k][0][s+i]+=r[k][0][i]*g;out[k][1][s+i]+=r[k][1][i]*g}w[s+i]+=g}
+    if(e>=n)break}
+  for(let i=0;i<n;i++){const d=w[i]||1;for(let k=0;k<K;k++){out[k][0][i]/=d;out[k][1][i]/=d}}
+  return out}
+function hpssCleanBlock(L,R){
+  const win=hannPeriodic(CL_N),a=stftOnesided(L,CL_N,CL_H,win,{center:true}),b=stftOnesided(R,CL_N,CL_H,win,{center:true}),nB=a.nBins,nF=a.nFrames;
+  const mag=new Float32Array(nB*nF);for(let i=0;i<mag.length;i++){mag[i]=Math.hypot(0.5*(a.Re[i]+b.Re[i]),0.5*(a.Im[i]+b.Im[i]))}
+  const H=medianFilter(mag,nB,nF,'t',CL_MED),P=medianFilter(mag,nB,nF,'f',CL_MED);
+  for(let i=0;i<mag.length;i++){const h=H[i]*H[i],p=P[i]*P[i]*CL_MARGIN*CL_MARGIN;let m=h/(h+p+1e-12);if(m<CL_FLOOR)m=CL_FLOOR;a.Re[i]*=m;a.Im[i]*=m;b.Re[i]*=m;b.Im[i]*=m}
+  return[istftOnesided(a.Re,a.Im,CL_N,CL_H,win,nF,L.length,{center:true}),istftOnesided(b.Re,b.Im,CL_N,CL_H,win,nF,R.length,{center:true})]}
+function boxSmooth(m,nB,nF,r){ // (2r+1)² mean, separable
+  const t=new Float32Array(m.length),o=new Float32Array(m.length),w=2*r+1;
+  for(let k=0;k<nB;k++){const q=k*nF;for(let f=0;f<nF;f++){let s=0,c=0;for(let d=-r;d<=r;d++){const g=f+d;if(g>=0&&g<nF){s+=m[q+g];c++}}t[q+f]=s/c}}
+  for(let f=0;f<nF;f++)for(let k=0;k<nB;k++){let s=0,c=0;for(let d=-r;d<=r;d++){const g=k+d;if(g>=0&&g<nB){s+=t[g*nF+f];c++}}o[k*nF+f]=s/c}
+  return o}
+function softSplitChannel(V,B){ // V = cleaned vocal, B = KARA backing → [lead, backing] with lead+backing = V
+  const win=hannPeriodic(CL_N),v=stftOnesided(V,CL_N,CL_H,win,{center:true}),b=stftOnesided(B,CL_N,CL_H,win,{center:true}),nB=v.nBins,nF=v.nFrames,n=nB*nF;
+  let m=new Float32Array(n);
+  for(let i=0;i<n;i++){const br=KARA_COMP*b.Re[i],bi=KARA_COMP*b.Im[i],lr=v.Re[i]-br,li=v.Im[i]-bi,pb=br*br+bi*bi,pl=lr*lr+li*li;m[i]=pb/(pb+pl+1e-12)}
+  if(CL_SMOOTH>0)m=boxSmooth(m,nB,nF,CL_SMOOTH);
+  const kHf=Math.round(CL_HF_HZ/(44100/CL_N));for(let k=kHf;k<nB;k++){const g=k<kHf+40?1-(1-CL_HF_KEEP)*(k-kHf)/40:CL_HF_KEEP,q=k*nF;for(let f=0;f<nF;f++)m[q+f]*=g} // breath/sibilants belong to the lead
+  const bRe=new Float32Array(n),bIm=new Float32Array(n),lRe=new Float32Array(n),lIm=new Float32Array(n);
+  for(let i=0;i<n;i++){const g=m[i];bRe[i]=v.Re[i]*g;bIm[i]=v.Im[i]*g;lRe[i]=v.Re[i]-bRe[i];lIm[i]=v.Im[i]-bIm[i]}
+  return[istftOnesided(lRe,lIm,CL_N,CL_H,win,nF,V.length,{center:true}),istftOnesided(bRe,bIm,CL_N,CL_H,win,nF,V.length,{center:true})]}
+async function runKara2Clean(L,R,sess){
+  const n=L.length;
+  postMessage({t:'log',m:'KARA clean: HPSS pre-clean'});
+  const cl=blocksRun(n,1,(s,e)=>[hpssCleanBlock(L.subarray(s,e),R.subarray(s,e))])[0];
+  const kara=await runKara2(cl[0],cl[1],sess),bk=kara[1];
+  const sp=blocksRun(n,2,(s,e)=>{const a=softSplitChannel(cl[0].subarray(s,e),bk[0].subarray(s,e)),b=softSplitChannel(cl[1].subarray(s,e),bk[1].subarray(s,e));
+    return[[a[0],b[0]],[a[1],b[1]]]});
+  return[sp[0],sp[1]]}
+
 /* ---------- Guitar lead / rhythm: AudioSep lead-mask (Apache-2.0 weights, MIT code) ----------
    Fixed query "Lead electric guitar playing a melody", 32 kHz, 5 s windows.
    Mid magnitude → mask, lead is mono center; rhythm = residual (L/R − lead). Falls back to DSP. */
@@ -493,7 +546,7 @@ onmessage=async({data:d})=>{
     const{sess,ep}=await makeSess(buf,d.opt&&d.opt.eps||['webgpu','wasm']);
     postMessage({t:'ready',ep,threads:ort.env.wasm.numThreads,loadMs:performance.now()-tLoad,src:spec.src,kind});
     postMessage({t:'sepStart',n,sec:n/sr,sr,src:spec.src,kind});
-    const out=kind==='drums'?await runDrumsep(L,R,sess):await runKara2(L,R,sess);
+    const out=kind==='drums'?await runDrumsep(L,R,sess):(d.opt&&d.opt.clean?await runKara2Clean(L,R,sess):await runKara2(L,R,sess));
     try{sess.release&&sess.release()}catch(e){}
     for(let k=0;k<out.length;k++){
       const a=out[k][0],b=out[k][1];

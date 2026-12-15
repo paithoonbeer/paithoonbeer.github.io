@@ -389,7 +389,7 @@ export function createStudio(ui){
     const pL=Float32Array.from(buf.getChannelData(0));
     const pR=buf.numberOfChannels>1?Float32Array.from(buf.getChannelData(1)):pL.slice();
     fineQueue.push({
-      stem:tr.stem,id:tr.id,spec,clip,buf,sr,
+      stem:tr.stem,id:tr.id,spec,clip,buf,sr,clean:spec.kind==='vocals'&&!!(ui.cleanKara&&ui.cleanKara()), // 1.0.90 🎤+
       parent:{L:pL.slice(),R:pR.slice()},wL:pL.slice(),wR:pR.slice(),
       start:clip.start||0,mute:!!tr.mute,vol:tr.vol||100,
       parentScale:clip.mixScale!=null?+clip.mixScale:1,
@@ -407,13 +407,13 @@ export function createStudio(ui){
     finally{fineRunning=false;pumpFineQueue()}
   }
   async function runFineJob(job){
-    const {spec,clip,buf,sr,parent,wL,wR,start,mute,vol,parentScale,geo}=job;
+    const {spec,clip,buf,sr,parent,wL,wR,start,mute,vol,parentScale,geo}=job; // job.clean = 🎤+
     const lab=fineLabel(job.stem);
     const tr=state.tracks.find(t=>t.id===job.id);
     if(!tr||!isFineParent(tr)){setFineStatus(job.stem,'err','❌ แยก'+lab+'ไม่สำเร็จ — ไม่มีเลนนี้','');return}
     const prog=(line,row)=>setFineStatus(job.stem,'run',line,row);
     prog('⏳ แยก'+lab+'…','กำลังแยก…');
-    const w=new Worker('stems-fine-worker.js?v=1.0.56');
+    const w=new Worker('stems-fine-worker.js?v=1.0.90');
     let stems;
     try{
       stems=await new Promise((ok,no)=>{
@@ -439,7 +439,7 @@ export function createStudio(ui){
         };
         w.onerror=e=>{try{w.terminate()}catch(err){};no(e.error||e)};
         const useGpu=!!(ui.gpuF16&&ui.gpuF16());
-        w.postMessage({kind:spec.kind,L:wL,R:wR,sr,opt:{wasmOnly:!useGpu,eps:useGpu?['webgpu','wasm']:['wasm']}},[wL.buffer,wR.buffer]);
+        w.postMessage({kind:spec.kind,L:wL,R:wR,sr,opt:{wasmOnly:!useGpu,eps:useGpu?['webgpu','wasm']:['wasm'],clean:job.clean?1:0}},[wL.buffer,wR.buffer]);
       });
     }catch(e){setFineStatus(job.stem,'err','❌ แยก'+lab+'ไม่สำเร็จ: '+(e.message||e),'');ui.toast?.('❌ แยกละเอียดไม่สำเร็จ: '+(e.message||e));return}
     const gotN=stems?stems.filter(s=>s&&s.L).length:0;
@@ -448,7 +448,7 @@ export function createStudio(ui){
       const g=stems.find(x=>x&&x.key===meta.key);if(!g)throw new Error('missing '+meta.key);
       return{key:meta.key,L:g.L,R:g.R};
     });
-    foldResidual(parent,parts,spec.fold);
+    if(!job.clean)foldResidual(parent,parts,spec.fold); // 🎤+: lead+backing = cleaned vocal; the removed percussive bleed is deliberately not folded back
     mark();
     const now=state.tracks.find(t=>t.id===job.id);if(!now){setFineStatus(job.stem,'err','❌ แยก'+lab+'ไม่สำเร็จ — ไม่มีเลนนี้','');return}
     const idx=state.tracks.indexOf(now);
