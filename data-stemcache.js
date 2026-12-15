@@ -22,10 +22,10 @@ let cfgFp=null;
 /** fingerprint of stems-ai-hq-config.js (model URLs, overlap per situation, gate) — a config change = a new key */
 async function hqCfg(){if(cfgFp)return cfgFp;try{const r=await fetch('stems-ai-hq-config.js',{cache:'no-cache'});const t=await r.text();cfgFp=hex(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))).slice(0,12)}catch(e){cfgFp='x'}return cfgFp}
 /** the settings part of the key: engine + model/overlap source + what this machine would pick */
-export async function settingsSig({hq,gpu}){
+export async function settingsSig({hq,gpu,two}){
   const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&(navigator.maxTouchPoints||0)>1);
   const low=!!(navigator.deviceMemory&&navigator.deviceMemory<8);
-  return hq?`hq|cfg:${await hqCfg()}|gpu:${gpu?1:0}|ios:${IOS?1:0}|low:${low?1:0}`:`std|htdemucs_6s.opt.fp16|ov:0.25|gpu:${gpu?1:0}`}
+  return hq?`hq|cfg:${await hqCfg()}|gpu:${gpu?1:0}|ios:${IOS?1:0}|low:${low?1:0}${two?'|2s:kim1':''}`:`std|htdemucs_6s.opt.fp16|ov:0.25|gpu:${gpu?1:0}`}
 export const cacheKey=(hash,sig)=>CV+'|'+hash+'|'+sig;
 const isF32=x=>x instanceof Float32Array;
 const tick=()=>new Promise(r=>setTimeout(r,0));
