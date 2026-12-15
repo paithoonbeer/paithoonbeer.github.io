@@ -3785,7 +3785,15 @@ export function createStudio(ui){
       opts._wasPlaying=true;
     }
     // Keep absolute music position when the pre-roll pad grows/shrinks (1.0.49)
-    const oldPad=musicStart();
+    // 1.0.93: the previous pre-roll = where the old นอม/นับเข้า audio starts (clip start − its in-point), NOT musicStart():
+    // a music lane with its head trimmed/moved starts later than the pad, and using it shifted that lane (and the whole
+    // arrangement vs the นอม grid) by the trim on every rebuild — count points then sounded earlier than where they sit on the graph.
+    const oldClick=state.tracks.find(t=>t.stem==='click'); // its audio starts at the song's 0 (musicStart) — pad kept on .pad
+    const oldO=(()=>{if(!oldClick||!oldClick.clips.length)return null;const c=oldClick.clips.reduce((a,b)=>((+a.start||0)-(+a.offset||0))<=((+b.start||0)-(+b.offset||0))?a:b);const p=(+c.start||0)-(+c.offset||0);return isFinite(p)?Math.max(0,p):null})();
+    const oldPad=(()=>{const g=oldClick||state.tracks.find(t=>t.stem==='countin'&&t.clips.length);
+      if(g&&g.stem==='click'&&isFinite(g.pad))return Math.max(0,+g.pad);
+      if(g&&g.stem==='click'){const c=g.clips.reduce((a,b)=>((+a.start||0)-(+a.offset||0))<=((+b.start||0)-(+b.offset||0))?a:b);const p=(+c.start||0)-(+c.offset||0);if(isFinite(p)&&p>=-1e-6)return Math.max(0,p)}
+      return musicStart()})();
     const oldBpm=state.bpm,oldT0=state.t0; // 1.0.92: to know whether the grid moved (keep the user's cuts on the นอม/นับเข้า lane only if it did not)
     state.bpm=bpm;state.t0=t0;
     const sr=nativeSr();
@@ -3800,10 +3808,11 @@ export function createStudio(ui){
     const keepGeo={},gridSame=Math.abs(bpm-(+oldBpm||0))<1e-9&&Math.abs(t0-(+oldT0||0))<1e-9&&Math.abs(ciSec-oldPad)<1e-6;
     if(gridSame)for(const t of state.tracks)if(t.stem==='click'||t.stem==='countin'){
       const edited=t.clips.length!==1||t.clips.some(c=>c.ed||+c.offset>0);
-      if(edited)keepGeo[t.stem]=t.clips.map(c=>({start:(+c.start||0)-oldPad,offset:+c.offset||0,dur:+c.dur||0,gain:c.gain!=null?c.gain:1}));
+      if(edited)keepGeo[t.stem]=t.clips.map(c=>({start:(+c.start||0)-(t.stem==='click'&&oldO!=null?oldO:oldPad),offset:+c.offset||0,dur:+c.dur||0,gain:c.gain!=null?c.gain:1}));
     }
+    let gs=ciSec; // where the song's time 0 really is after the music lanes moved (= musicStart; = ciSec unless a music lane's head is trimmed/moved)
     const geoClips=(stem,buf,id,fallback)=>{const g=keepGeo[stem];if(!g)return[fallback];
-      return g.map(x=>({id:uid(),buf:id,start:Math.max(0,x.start+ciSec),offset:x.offset,dur:Math.max(0,Math.min(x.dur,buf.duration-x.offset)),gain:x.gain,peaks:peaksOf(buf),name:stem,ed:1})).filter(c=>c.dur>0.0005)};
+      return g.map(x=>({id:uid(),buf:id,start:Math.max(0,x.start+(stem==='click'?gs:ciSec)),offset:x.offset,dur:Math.max(0,Math.min(x.dur,buf.duration-x.offset)),gain:x.gain,peaks:peaksOf(buf),name:stem,ed:1})).filter(c=>c.dur>0.0005)};
     state.tracks=state.tracks.filter(t=>t.stem!=='click'&&t.stem!=='countin');
 
     // Music stems after count-in; keep clip.dur = buffer.duration (never shrink)
@@ -3820,6 +3829,7 @@ export function createStudio(ui){
         c.start=ciSec;
       }
     }
+    {const hasMusic=state.tracks.some(t=>t.type==='audio'&&t.stem&&!isGuideStem(t.stem)&&t.clips&&t.clips.length);if(hasMusic){const m0=musicStart();if(isFinite(m0)&&m0>=0)gs=m0}}
     // Shift playhead with the pad so "ตัววิ่ง" stays on the same music spot
     if(oldPad!==ciSec){
       if(state.offset>=oldPad)state.offset=Math.max(0,state.offset+(ciSec-oldPad));
@@ -3841,9 +3851,9 @@ export function createStudio(ui){
     const cid=putBuf(click);
     const nomV=state.nomVol!=null?state.nomVol:140;
     const ct=addAudioTrack('เมโทรนอม / นอม', '#45c4d4');ct.stem='click';ct.vol=nomV;ct.mute=!metroOn;
-    ct.clips.push(...geoClips('click',click,cid,{id:uid(),buf:cid,start:ciSec,offset:0,dur:click.duration,gain:1,peaks:peaksOf(click),name:'click'}));
+    ct.clips.push(...geoClips('click',click,cid,{id:uid(),buf:cid,start:gs,offset:0,dur:click.duration,gain:1,peaks:peaksOf(click),name:'click'}));ct.pad=ciSec; // the pad the music lanes were last shifted to (1.0.93)
 
-    syncSayTracks();for(const tr of state.tracks)if(isSayStem(tr.stem))for(const c of tr.clips)c.start=ciSec;
+    syncSayTracks();for(const tr of state.tracks)if(isSayStem(tr.stem))for(const c of tr.clips)c.start=gs;
     renderAll();
     // If transport was running, rebuild mixer against new guide clips (don't leave orphan jobs)
     if(state.playing||opts._wasPlaying){
