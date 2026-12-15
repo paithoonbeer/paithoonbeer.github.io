@@ -13,7 +13,13 @@ export function countPaceNorm(v){const p=+v;return (p===.5||p===0.5||p===2||p===
 /** 1.0.47/48: stretch a cue pattern — pace 2/4 insert nulls so words span more clicks; 0.5 keeps pattern (grid step handles speed in live). */
 export function stretchCue(pat,pace){const p=countPaceNorm(pace);if(p<=1)return pat;const gap=Math.round(p)-1,out=[];for(const w of pat){out.push(w);for(let i=0;i<gap;i++)out.push(null)}return out}
 /** Slots (clicks) a count of n words occupies at the given pace. */
-export function countSlots(n,pace){const words=+n===4?4:8,p=countPaceNorm(pace);return Math.max(1,Math.round(words*p))}
+/** Data 1.0.91: time signature (beats per bar). 0 = legacy pattern (one . two . one two three four); 2–6 = every beat spoken: "1 2 | 1..N". */
+export const NUMW=['one','two','three','four','five','six'];
+export function meterBeats(v){const n=+v;return(n===2||n===3||n===4||n===5||n===6)?n:0}
+export function barBeats(v){return meterBeats(v)||4}
+/** Words of one count: n=4 → one bar; otherwise (n=8, 'ครบทุกจังหวะ') two lead beats then a bar. */
+export function cuePattern(meter,n){const m=meterBeats(meter);if(!m)return +n===4?COUNT4:CUE_PATTERN;const bar=NUMW.slice(0,m);return +n===4?bar:['one','two',...bar]}
+export function countSlots(n,pace,meter){const m=meterBeats(meter),words=m?(+n===4?m:m+2):(+n===4?4:8),p=countPaceNorm(pace);return Math.max(1,Math.round(words*p))}
 
 /** ref beep: fast attack (2 ms), two partials with a slight downward glide, hard cut at ~240 ms (3 ms fade). */
 export function beepAt(L,R,at,sr,amp,accent){
@@ -51,14 +57,15 @@ export function cueWords(grid,markers,t0,bpm,rate,opt){
   opt=opt||{};const words=new Map();
   const defPace=countPaceNorm(opt.pace);
   const put=(startIdx,pat)=>{for(let j=0;j<pat.length;j++){const w=pat[j];const i=startIdx+j;if(w&&i>=0&&i<grid.length)words.set(i,w)}};
+  const meter=meterBeats(opt.meter);
   // count over the intro first: ci cycles from the first click (1.0.47/48: pace stretches each cycle)
-  if(opt.ciMode==='over'){const pat=stretchCue(CUE_PATTERN,defPace),span=pat.length;for(let c=0;c<(opt.ci|0);c++)put(span*c,pat)}
+  if(opt.ciMode==='over'){const pat=stretchCue(cuePattern(meter,8),defPace),span=pat.length;for(let c=0;c<(opt.ci|0);c++)put(span*c,pat)}
   if(opt.cues!==false)for(const m of markers||[]){
     if(!m||!isFinite(m.t))continue;
     const k=markerClickIdx(m.t,t0,bpm,rate);
     const pace=m.pace!=null?countPaceNorm(m.pace):defPace;
-    if(m.kind==='count')put(k,stretchCue((+m.n===4)?COUNT4:CUE_PATTERN,pace));
-    else if(m.kind==='section')put(k-countSlots(8,pace),stretchCue(CUE_PATTERN,pace));
+    if(m.kind==='count')put(k,stretchCue(cuePattern(meter,m.n),pace));
+    else if(m.kind==='section')put(k-countSlots(8,pace,meter),stretchCue(cuePattern(meter,8),pace));
   }
   return words;
 }

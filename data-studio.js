@@ -1,5 +1,5 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN} from './data-nom.js?v=1.0.67';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN} from './data-nom.js?v=1.0.91';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.66';
 import {mxKindFrom as mxKindFrom0,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
@@ -1795,9 +1795,12 @@ export function createStudio(ui){
   function clickStep(){const r=state.nomOpt&&state.nomOpt.rate===2?2:1;return 60/(state.bpm||120)*r}
   /** 1.0.47/48: count pace — 0.5 เร็ว · 1 ทุกจังหวะ · 2 ช้า · 4 ช้ามาก */
   function countPaceOf(m){if(m&&m.pace!=null)return countPaceNorm(m.pace);return countPaceNorm(state.nomOpt&&state.nomOpt.countPace)}
+  /** Data 1.0.91: time signature of the nom/count (0 = legacy 4-beat pattern with gaps) */
+  function meterOf(){return meterBeats(state.nomOpt&&state.nomOpt.meter)}
+  function countWordsLab(n,sep){const m=meterOf();if(!m)return n===4?(sep?'1 2 3 4':'one two three four'):(sep?'1 · 2 · 1 2 3 4':'one · two · one two three four');const bar=NUMW.slice(0,m);const w=n===4?bar:['one','two',...bar];return sep?w.map((x,i)=>NUMW.indexOf(x)+1).join(' '):w.join(' ')}
   function countPaceLab(p){p=countPaceNorm(p);return p===.5||p===0.5?'เร็ว':p===2?'ช้า':p===4?'ช้ามาก':''}
   function snapClick(t){const st=clickStep(),t0=saneT0(state.t0,state.bpm);const k=Math.max(0,Math.round((t-t0)/st));return Math.round((t0+k*st)*10000)/10000}
-  function countLen(m){return countSlots(+m?.n===4?4:8,countPaceOf(m))*clickStep()}
+  function countLen(m){return countSlots(+m?.n===4?4:8,countPaceOf(m),meterOf())*clickStep()}
   function sortMarkers(){state.markers.sort((a,b)=>a.t-b.t)}
   function countAt(t){return state.markers.find(m=>m.kind==='count'&&t>=m.t-clickStep()*0.5&&t<m.t+countLen(m)-clickStep()*0.5)||null}
   function changed(){state.dirty=true;sortMarkers();const st=syncSayTracks();if(st){renderTracks();renderMixer()}applyLiveMix();renderArrange();renderCountBlocks();if(state._saySeed){state._saySeed=false;try{softReseed(playheadT())}catch(e){}}ui.onMarkers?.(state.markers)}
@@ -1826,7 +1829,7 @@ export function createStudio(ui){
   }
   /** count spans in song time (legacy 'section' = 8 clicks before its t) */
   function countSpans(){const st=clickStep();return state.markers.filter(m=>m.kind==='count'||m.kind==='section').map(m=>{
-    const pace=countPaceOf(m),slots=countSlots(m.kind==='count'?(+m.n===4?4:8):8,pace);
+    const pace=countPaceOf(m),slots=countSlots(m.kind==='count'?(+m.n===4?4:8):8,pace,meterOf());
     const start=m.kind==='count'?m.t:Math.max(0,m.t-slots*st);return{m,start,end:start+slots*st,n:m.kind==='count'?(+m.n===4?4:8):8,pace}})}
   /* ---------- 📣 spoken cues (Data 1.0.67) — "เข้าฮุก / เข้าเวิร์ส / เข้าโซโล่" placed anywhere on the timeline.
      state.markers += {id,kind:'say',t(song s, voice starts here),w:'hook'|'verse'|'solo',src:'manual'}
@@ -2015,7 +2018,7 @@ export function createStudio(ui){
      for(const c of countSpans()){const d=document.createElement('div');d.className='cband';d.style.left=((ms0+c.start)*state.pxPerSec)+'px';
        d.style.width=Math.max(8,(c.end-c.start)*state.pxPerSec)+'px';d.style.height=H+'px';d.dataset.mid=c.m.id;
        // 1.0.33: chip = drag handle (mouse + touch) · ✕ = remove
-       d.innerHTML=`<b class="cgrip" title="ลาก = ย้ายจุดนับ (ติดจังหวะนอม)">⠿ 🗣 ${c.n===4?'1 2 3 4':'1 · 2 · 1 2 3 4'}${countPaceLab(c.pace)?' · '+countPaceLab(c.pace):''}<i class="cdel" title="ลบจุดนับ" aria-label="ลบจุดนับ">✕</i></b>`;lanes.appendChild(d)}
+       d.innerHTML=`<b class="cgrip" title="ลาก = ย้ายจุดนับ (ติดจังหวะนอม)">⠿ 🗣 ${countWordsLab(c.n===4?4:8,true)}${countPaceLab(c.pace)?' · '+countPaceLab(c.pace):''}<i class="cdel" title="ลบจุดนับ" aria-label="ลบจุดนับ">✕</i></b>`;lanes.appendChild(d)}
      }
     const els=lanes.querySelectorAll('.lane');if(!els.length)return;
     let ti=state.tracks.findIndex(t=>t.stem==='click');
@@ -2029,7 +2032,7 @@ export function createStudio(ui){
         b.style.left='0px';b.style.width=Math.max(8,ms*state.pxPerSec)+'px';
         b.innerHTML=`<b>🗣 ก่อนเพลง ×${+no.ci}${countPaceLab(pace)?' · '+countPaceLab(pace):''}</b>`;
       }else{
-        b.style.left=((ms+t0)*state.pxPerSec)+'px';b.style.width=Math.max(8,countSlots(8,pace)*(+no.ci)*st*state.pxPerSec)+'px';
+        b.style.left=((ms+t0)*state.pxPerSec)+'px';b.style.width=Math.max(8,countSlots(8,pace,meterBeats(no.meter))*(+no.ci)*st*state.pxPerSec)+'px';
         b.innerHTML=`<b>🗣 นับเข้า ×${+no.ci}${countPaceLab(pace)?' · '+countPaceLab(pace):''}</b>`;
       }
       b.title='นับเข้าอัตโนมัติ — เปลี่ยนที่ "นับเข้า" / จังหวะนับ';lane.appendChild(b);
@@ -2037,7 +2040,7 @@ export function createStudio(ui){
     for(const c of countSpans()){
       const b=document.createElement('div');b.className='cblock';b.dataset.mid=c.m.id;
       b.style.left=((ms+c.start)*state.pxPerSec)+'px';b.style.width=Math.max(8,(c.end-c.start)*state.pxPerSec)+'px';
-      b.innerHTML=`<b>🗣 ${c.n===4?'one two three four':'one · two · one two three four'}${countPaceLab(c.pace)?' · '+countPaceLab(c.pace):''}</b>`;b.title='แตะ = ลบ · ลาก = ย้าย';
+      b.innerHTML=`<b>🗣 ${countWordsLab(c.n===4?4:8,false)}${countPaceLab(c.pace)?' · '+countPaceLab(c.pace):''}</b>`;b.title='แตะ = ลบ · ลาก = ย้าย';
       lane.appendChild(b);
     }
     // 1.0.67 📣 spoken cues sit in their own word lane: chip = drag (tap = ฟัง) · ✕ = ลบ
@@ -2642,7 +2645,7 @@ export function createStudio(ui){
       const m=state.markers.find(x=>x.id===id);if(!m)return;
       e.preventDefault();e.stopPropagation();
       const pid=e.pointerId;try{(grip||cb||wrap).setPointerCapture?.(pid)}catch(_){}
-      const x0=e.clientX,sl0=wrap.scrollLeft,t0m=m.kind==='count'?m.t:Math.max(0,m.t-countSlots(8,countPaceOf(m))*clickStep());let moved=false,nt=t0m;
+      const x0=e.clientX,sl0=wrap.scrollLeft,t0m=m.kind==='count'?m.t:Math.max(0,m.t-countSlots(8,countPaceOf(m),meterOf())*clickStep());let moved=false,nt=t0m;
       const els=()=>[...$('lanes').querySelectorAll(`.cband[data-mid="${id}"],.cblock[data-mid="${id}"]`)];
       const live=els();live.forEach(el=>el.classList.add('cdrag'));
       const mv=ev=>{if(ev.pointerId!==pid)return;const dx=ev.clientX-x0+(wrap.scrollLeft-sl0);if(Math.abs(dx)>5)moved=true;if(!moved)return;
@@ -3326,7 +3329,7 @@ export function createStudio(ui){
     opt=opt||{};sr=sr||nativeSr();bpm=Math.max(40,Math.min(240,+bpm||120));
     if(!opt._seg&&songSegs()){ // Data 1.0.79: tempo map — each song's own grid, count-in once at the start
       const ciMode=opt.ciMode==='over'?'over':'pre',ci=Math.max(0,Math.min(4,+(opt.ci||0)|0)),pace=countPaceNorm(opt.countPace),sg0=songSegs()[0];
-      const lead=ciMode==='pre'?ci*4*(60/sg0.bpm)*pace:0;
+      const lead=ciMode==='pre'?ci*barBeats(opt.meter)*(60/sg0.bpm)*pace:0;
       const buf=mapGrid(+musicDur||1,sr,lead,(d,b,t0,first,a,e)=>makeExportClickBuf(d,b,sr,{...opt,_seg:1,t0,ci:first?opt.ci:0,
         endT:opt.endT!=null&&isFinite(opt.endT)?Math.max(0,+opt.endT-a):undefined,
         markers:(opt.markers||[]).filter(m=>+m.t>=a-1e-6&&+m.t<e).map(m=>({...m,t:+m.t-a}))}).buf);
@@ -3336,7 +3339,7 @@ export function createStudio(ui){
     const ci=Math.max(0,Math.min(4,+(opt.ci||0)|0));
     const style=opt.style||'normal',flourish=!!opt.flourish,t0=Math.max(0,+opt.t0||0);
     const rate=opt.rate===2?2:1,accent=opt.accent!==false,pace=countPaceNorm(opt.countPace);
-    const spb=60/bpm,beatSp=spb*pace,nWords=ci*4,ciSec=ciMode==='pre'?nWords*beatSp:0,total=ciSec+Math.max(0.5,+musicDur||1);
+    const spb=60/bpm,beatSp=spb*pace,nWords=ci*barBeats(opt.meter),ciSec=ciMode==='pre'?nWords*beatSp:0,total=ciSec+Math.max(0.5,+musicDur||1);
     const endT=Math.min(+musicDur||1,opt.endT!=null&&isFinite(opt.endT)?+opt.endT:Infinity); // song-time click stop
     const n=Math.max(1,Math.ceil(total*sr));
     const L=new Float32Array(n),R=new Float32Array(n);
@@ -3345,17 +3348,17 @@ export function createStudio(ui){
     //    (makeCountInBuf: words + ticks on every pace step), at the lane's level relative to the click lane (opt.ciGain).
     //    The file used to bake its own variant (other levels, half-time first bar) and — worse — ทำดาต้า never passed the
     //    pace, so with จังหวะนับ ½ the file counted twice as fast and its clicks started 2 beats early.
-    if(ciMode==='pre'&&nWords){const cib=makeCountInBuf(ci,bpm,sr,pace);if(cib){const g=opt.ciGain!=null?+opt.ciGain:1,a0=cib.getChannelData(0),a1=cib.numberOfChannels>1?cib.getChannelData(1):a0;
+    if(ciMode==='pre'&&nWords){const cib=makeCountInBuf(ci,bpm,sr,pace,opt.meter);if(cib){const g=opt.ciGain!=null?+opt.ciGain:1,a0=cib.getChannelData(0),a1=cib.numberOfChannels>1?cib.getChannelData(1):a0;
       for(let i=0;i<a0.length&&i<n;i++){L[i]+=a0[i]*g;R[i]+=a1[i]*g}}}
     // —— song clicks (after any pre-roll), grid locked to music t0 ——
     const songBars=Math.ceil(Math.max(0,musicDur-t0)/(spb*4))+1;
     if(style==='ref'||style==='normal'){
       // Data 1.0.30: generic grid — rate (every beat / every 2 beats) · accent on/off · spoken cues
       const grid=clickGrid(t0,bpm,rate,endT);
-      const words=cueWords(grid,opt.markers,t0,bpm,rate,{cues:!!opt.cues,ciMode,ci,pace});
+      const mt=meterBeats(opt.meter),words=cueWords(grid,opt.markers,t0,bpm,rate,{cues:!!opt.cues,ciMode,ci,pace,meter:mt});
       grid.forEach((t,k)=>{
         const at=Math.floor((ciSec+t)*sr);if(at>=n)return;
-        const acc=accent&&k%4===0,w=words.get(k);
+        const acc=accent&&k%((mt&&rate===1)?mt:4)===0,w=words.get(k);
         let spoke=false;if(w&&hasVoice)spoke=mixVoiceAt(L,R,at,w,sr,1.1);
         const amp=spoke?0.35:1;
         if(style==='ref')beepAt(L,R,at,sr,amp*(acc?1:0.9),acc);
@@ -3432,7 +3435,7 @@ export function createStudio(ui){
     // 1.0.69: the preview nom is the file's nom — same click style (ติก/บี๊บ/ร็อค/สามช่า/ช้า) and ลูกเล่น, not a plain audition click
     const st=['ref','normal','rock','samcha','slow'].includes(o.style)?o.style:'normal';
     return{style:st,flourish:!!o.flourish&&st!=='ref',rate:o.rate===2?2:1,accent:o.accent!==false,ciMode:o.ciMode==='pre'?'pre':'over',
-      ci:o.ciMode==='over'?(o.ci|0):0,cues:!!o.cues,markers:state.markers,endT:o.endT,countPace:countPaceNorm(o.countPace)};
+      ci:o.ciMode==='over'?(o.ci|0):0,cues:!!o.cues,markers:state.markers,endT:o.endT,countPace:countPaceNorm(o.countPace),meter:meterBeats(o.meter)};
   }
   /** Mono sum of chosen stems (for the quiet guide bed on the nom side), regardless of mute. */
   async function renderStemsMono(keys,sr,padLead,totalDur){
@@ -3522,7 +3525,7 @@ export function createStudio(ui){
       const bpm=state.bpm||120;
       const ci=preCi();
       const sr=nativeSr();
-      const spb=60/bpm,ciSec=ci*4*spb;
+      const spb=60/bpm,ciSec=ci*barBeats(state.nomOpt&&state.nomOpt.meter)*spb;
       let musicDur=1;
       for(const tr of state.tracks){
         if(tr.type!=='audio'||!tr.stem||isGuideStem(tr.stem))continue;
@@ -3648,7 +3651,7 @@ export function createStudio(ui){
     return buf;
   }
   // Spoken one–two–three–four (same sfx as live SetSod). Lead-in so attack lands on the beat.
-  const CI_WORDS=['one','two','three','four'];
+  const CI_WORDS=['one','two','three','four','five','six']; // 1.0.91: five/six for 5/4 and 6/8
   const CI_VOICE={};const CI_LEAD=0.001;let CI_LOAD=null; // voices are lead-trimmed at load (1 ms kept) — 1.0.31
   const SAY_WORDS=Object.keys(SAY_TEXT).flatMap(w=>[w,w+'-f']);const SAY_VOICE={}; // 1.0.67 📣 sfx/say-<w>[-f].mp3 (Thai neural voice ชาย / -f หญิง, trimmed + normalised)
   function loadCiVoices(){
@@ -3689,14 +3692,14 @@ export function createStudio(ui){
   }
   // Loud spoken 1–2–3–4 count-in for ci bars (before music). Returns AudioBuffer.
   // 1.0.49: pace stretches word spacing (0.5/1/2/4) so pad matches syncGuideTracks ciSec.
-  function makeCountInBuf(bars,bpm,sr,pace){
+  function makeCountInBuf(bars,bpm,sr,pace,meter){
     bars=Math.max(0,Math.min(4,+bars||0));sr=sr||nativeSr();bpm=Math.max(40,Math.min(240,+bpm||120));
     if(!bars)return null;
-    const p=countPaceNorm(pace),spb=60/bpm,beatSp=spb*p,nWords=bars*4,sec=nWords*beatSp,n=Math.max(1,Math.ceil(sec*sr));
+    const p=countPaceNorm(pace),spb=60/bpm,beatSp=spb*p,mb=barBeats(meter),nWords=bars*mb,sec=nWords*beatSp,n=Math.max(1,Math.ceil(sec*sr));
     const L=new Float32Array(n),R=new Float32Array(n);
     const hasVoice=CI_WORDS.some(w=>CI_VOICE[w]);
     for(let i=0;i<nWords;i++){
-      const at=Math.floor(i*beatSp*sr),b4=i%4,word=CI_WORDS[b4];
+      const at=Math.floor(i*beatSp*sr),b4=i%mb,word=CI_WORDS[b4];
       let spoke=false;
       if(hasVoice)spoke=mixVoiceAt(L,R,at,word,sr,b4===0?1.05:0.95);
       if(b4===0)hitAt(L,R,at,sr,2100,spoke?0.28:1.0,16);
@@ -3784,7 +3787,7 @@ export function createStudio(ui){
     const oldPad=musicStart();
     state.bpm=bpm;state.t0=t0;
     const sr=nativeSr();
-    const spb=60/bpm,ciBpm=(songSegs()||[{bpm}])[0].bpm,ciSec=ci*4*(60/ciBpm)*pace; // 1.0.79: count-in at the tempo of the first song on the timeline
+    const spb=60/bpm,ciBpm=(songSegs()||[{bpm}])[0].bpm,ciSec=ci*barBeats(state.nomOpt&&state.nomOpt.meter)*(60/ciBpm)*pace; // 1.0.79: count-in at the tempo of the first song on the timeline
 
     // Drop previous guide tracks (keep the count-in fader if the user moved it)
     const prevCiVol=(()=>{const t=state.tracks.find(x=>x.stem==='countin');return t&&t.vol!=null?+t.vol:110})();
@@ -3813,7 +3816,7 @@ export function createStudio(ui){
     }
 
     if(ci>0){
-      const cib=makeCountInBuf(ci,ciBpm,sr,pace);
+      const cib=makeCountInBuf(ci,ciBpm,sr,pace,state.nomOpt&&state.nomOpt.meter);
       if(cib){
         const id=putBuf(cib);
         const t=addAudioTrack('นับเข้า', '#ffd60a');t.stem='countin';t.vol=prevCiVol;t.mute=false;
