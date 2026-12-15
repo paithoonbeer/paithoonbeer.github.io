@@ -15,12 +15,30 @@ export function stretchCue(pat,pace){const p=countPaceNorm(pace);if(p<=1)return 
 /** Slots (clicks) a count of n words occupies at the given pace. */
 /** Data 1.0.91: time signature (beats per bar). 0 = legacy pattern (one . two . one two three four); 2–6 = every beat spoken: "1 2 | 1..N". */
 export const NUMW=['one','two','three','four','five','six'];
-export function meterBeats(v){const n=+v;return(n===2||n===3||n===4||n===5||n===6)?n:0}
+/** Data 1.0.96: full list of time signatures (like pickupmusic). Pulse = one nom click; words = what is spoken on each pulse (groups
+ *  of 3 / 2 for the x/8 meters: 7/8 = 1 2 3 1 2 1 2); acc = pulses that get the accent; sub = extra soft clicks inside a pulse (dotted meters). */
+const g3=k=>Array.from({length:k},()=>['one','two','three']).flat();
+const mk=(label,words,acc,sub)=>({label,n:words.length,words,acc,sub:sub||1});
+export const METERS={
+  '2/4':mk('2/4',NUMW.slice(0,2),[0]),'3/4':mk('3/4',NUMW.slice(0,3),[0]),'4/4':mk('4/4',NUMW.slice(0,4),[0]),'5/4':mk('5/4',NUMW.slice(0,5),[0]),
+  '5/8':mk('5/8',[...g3(1),'one','two'],[0,3]),'6/8':mk('6/8',NUMW.slice(0,6),[0,3]),'6/8d':mk('6/8 ♩.',NUMW.slice(0,2),[0],3),
+  '7/8':mk('7/8',[...g3(1),'one','two','one','two'],[0,3,5]),'8/8':mk('8/8',[...g3(2),'one','two'],[0,3,6]),
+  '9/8':mk('9/8',g3(3),[0,3,6]),'9/8d':mk('9/8 ♩.',NUMW.slice(0,3),[0],3),'10/8':mk('10/8',[...g3(2),'one','two','one','two'],[0,3,6,8]),
+  '11/8':mk('11/8',[...g3(3),'one','two'],[0,3,6,9]),'12/8':mk('12/8',g3(4),[0,3,6,9]),'12/8d':mk('12/8 ♩.',NUMW.slice(0,4),[0],3),
+  '13/8':mk('13/8',[...g3(3),'one','two','one','two'],[0,3,6,9,11])};
+const LEGACY_METER={2:'2/4',3:'3/4',4:'4/4',5:'5/4',6:'6/8'};
+/** any stored value (legacy 2–6 number, key string, ''/0) → canonical key or '' (= legacy pattern with gaps) */
+export function normMeter(v){if(v==null||v==='')return '';if(typeof v==='string'&&METERS[v])return v;const k=LEGACY_METER[+v];return k||''}
+export function meterInfo(v){const k=normMeter(v);return k?METERS[k]:null}
+export function meterBeats(v){const i=meterInfo(v);return i?i.n:0}
 export function barBeats(v){return meterBeats(v)||4}
+/** is pulse k (0-based, counted from the bar line) an accent? */
+export function meterAccent(v,k){const i=meterInfo(v);return i?i.acc.includes(((k%i.n)+i.n)%i.n):k%4===0}
+export function meterWords(v){const i=meterInfo(v);return i?i.words:NUMW.slice(0,4)}
 /** Beats of the pre-roll count-in for `ci` bars: legacy = ci×4; with a time signature = "1 2" lead + ci bars (1.0.93). */
 export function ciBeats(ci,meter){ci=+ci|0;if(ci<=0)return 0;const m=meterBeats(meter);return m?2+ci*m:ci*4}
 /** Words of one count: n=4 → one bar; otherwise (n=8, 'ครบทุกจังหวะ') two lead beats then a bar. */
-export function cuePattern(meter,n){const m=meterBeats(meter);if(!m)return +n===4?COUNT4:CUE_PATTERN;const bar=NUMW.slice(0,m);return +n===4?bar:['one','two',...bar]}
+export function cuePattern(meter,n){const m=meterBeats(meter);if(!m)return +n===4?COUNT4:CUE_PATTERN;const bar=meterWords(meter);return +n===4?bar:['one','two',...bar]}
 export function countSlots(n,pace,meter){const m=meterBeats(meter),words=m?(+n===4?m:m+2):(+n===4?4:8),p=countPaceNorm(pace);return Math.max(1,Math.round(words*p))}
 
 /** ref beep: fast attack (2 ms), two partials with a slight downward glide, hard cut at ~240 ms (3 ms fade). */
@@ -50,7 +68,9 @@ export function markerClickIdx(t,t0,bpm,rate){const step=60/bpm*(rate===2?2:1);r
 /** Which clicks carry a spoken word: Map clickIdx → word. markers: [{t,kind}] song-time. */
 export const COUNT4=['one','two','three','four'];
 /** Data 1.0.67 📣 spoken cues placed freely on the timeline (sfx/say-<key>.mp3), mixed on the nom side. */
-export const SAY_TEXT={hook:'เข้าฮุก',verse:'เข้าเวิร์ส',solo:'เข้าโซโล่'};
+export const SAY_TEXT={hook:'เข้าฮุก',verse:'เข้าเวิร์ส',solo:'เข้าโซโล่',one:'วัน',two:'ทู',three:'ทรี',four:'โฟร์',five:'ไฟว์',six:'ซิกซ์'};
+/** Data 1.0.96: single counted words (one … six) placed freely like the 📣 cues — they use the นับเข้า voices (sfx/ci-*.mp3), one lane each, only while used */
+export const SAY_NUM=['one','two','three','four','five','six'];
 export const SAY_GAIN=0.85; // voice peak stays under the nom clicks so the nom master (peak −0.5 dB) does not turn the clicks down
 /** Which clicks carry a spoken word: Map clickIdx → word.
     markers (song time): {kind:'count',t,n:8|4} = count STARTS on the click at t (1.0.31 count tool);
@@ -59,7 +79,7 @@ export function cueWords(grid,markers,t0,bpm,rate,opt){
   opt=opt||{};const words=new Map();
   const defPace=countPaceNorm(opt.pace);
   const put=(startIdx,pat)=>{for(let j=0;j<pat.length;j++){const w=pat[j];const i=startIdx+j;if(w&&i>=0&&i<grid.length)words.set(i,w)}};
-  const meter=meterBeats(opt.meter);
+  const meter=normMeter(opt.meter);
   // count over the intro first: ci cycles from the first click (1.0.47/48: pace stretches each cycle)
   if(opt.ciMode==='over'){const pat=stretchCue(cuePattern(meter,8),defPace),span=pat.length;for(let c=0;c<(opt.ci|0);c++)put(span*c,pat)}
   if(opt.cues!==false)for(const m of markers||[]){
