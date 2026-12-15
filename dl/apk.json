@@ -1,6 +1,6 @@
 {
-  "build": 184,
-  "ver": "1.0.193",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b184-1.0.193/SetSod.apk",
-  "notes": "1.0.193: ☁︎ แทนที่ไฟล์เพลงวงเก่าและแชร์เสียง SFX ขึ้นคลังกลางแล้ว — ไฟล์เก่าในพื้นที่ Firestore ถูกล้างหลังอัปสำเร็จ พื้นที่วงว่างขึ้น · ป้ายพื้นที่ใกล้เต็มอธิบายชัดขึ้น"
+  "build": 185,
+  "ver": "1.0.194",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b185-1.0.194/SetSod.apk",
+  "notes": "1.0.194: 📶 เว็บแอป (รวมที่เพิ่มไว้หน้าจอโฮม) เปิดได้แม้ไม่มีเน็ต — อัปเดตและเปิดตอนมีเน็ตหนึ่งครั้งก่อน"
 }
