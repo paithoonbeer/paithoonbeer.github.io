@@ -254,9 +254,52 @@ export function createStudio(ui){
   function vocalStem(stem){return stem==='vocals'||stem==='lead'||stem==='backing'}
   function clipAudio(tr,c){
     if(!c)return null;
-    if(state.defizz!==false&&vocalStem(tr&&tr.stem)&&state._fz&&state._fz.get(c.buf))return state._fz.get(c.buf);
-    return state.buffers.get(c.buf);
+    let src=state.buffers.get(c.buf);
+    if(state.defizz!==false&&vocalStem(tr&&tr.stem)&&state._fz&&state._fz.get(c.buf))src=state._fz.get(c.buf);
+    // 1.0.104: the backing lane (choir + handclaps) is heard as its PERCUSSIVE part only — the sustained choir would be ghost vocals in the music
+    if(tr&&tr.stem==='backing'&&src&&state._bkB&&bkPercOn()&&!state.keep&&!hasClapsLane()){const p=state._bkB.get(src);if(p)return p}
+    return src;
   }
+  /** 1.0.104: compute (once per source buffer) the percussive part of a backing lane. Safe to call many times; failures leave the lane as it was. */
+  async function refreshBkPerc(tr){
+    if(!tr||tr.stem!=='backing'||!bkPercOn()||hasClapsLane())return;
+    const c=tr.clips&&tr.clips[0];if(!c)return;
+    let src=state.buffers.get(c.buf);if(!src)return;
+    if(state.defizz!==false&&state._fz&&state._fz.get(c.buf))src=state._fz.get(c.buf);
+    if(!state._bkB)state._bkB=new Map();
+    if(state._bkB.has(src))return;
+    const s=await bkSplitOf(src);
+    if(s&&s.p&&s.p.length){state._bkB.set(src,bufFromLR(s.p[0],s.p.length>1?s.p[1]:s.p[0],src.sampleRate))}
+  }
+  function refreshBkPercAll(){return Promise.all(state.tracks.map(tr=>refreshBkPerc(tr).catch(()=>{})))}
+  const hasClapsLane=()=>state.tracks.some(t=>t.stem==='claps');
+  /** 1.0.105: split the backing lane into TWO real lanes — คอรัส (the sustained choir) and ปรบมือ (claps / percussive). The two always add back to the original lane.
+   *  The choir lane starts muted (it is what leaks into the music side as ghost vocals); claps stay heard. Unmute either lane as you like. */
+  async function splitClaps(idx,opt){
+    const tr=state.tracks[idx];if(!tr||tr.stem!=='backing'||hasClapsLane())return false;
+    const clip=tr.clips&&tr.clips[0],buf=clip&&state.buffers.get(clip.buf);
+    if(!buf){ui.toast?.('ไม่มีเสียงในเลนคอรัส');return false}
+    if(state.playing)stopPlay();
+    ui.toast?.('👏 กำลังแยกเสียงปรบมือ… ประมาณ 5–10 วินาที');
+    const sr=buf.sampleRate||44100,chs=[Float32Array.from(buf.getChannelData(0))];if(buf.numberOfChannels>1)chs.push(Float32Array.from(buf.getChannelData(1)));
+    let r=null;try{r=await hpssSplit(chs,sr)}catch(e){r=null}
+    if(!r||!r.perc||r.perc.length!==chs.length){ui.toast?.('แยกเสียงปรบมือไม่ได้ — เลนสั้นเกินไปหรือเกิดข้อผิดพลาด');return false}
+    const now=state.tracks.indexOf(tr);if(now<0||hasClapsLane())return false;
+    mark();
+    const pL=r.perc[0],pR=r.perc.length>1?r.perc[1]:pL,oL=chs[0],oR=chs.length>1?chs[1]:oL,n=oL.length,hL=new Float32Array(n),hR=new Float32Array(n);
+    for(let i=0;i<n;i++){hL[i]=oL[i]-pL[i];hR[i]=oR[i]-pR[i]}
+    const oldId=clip.buf,hb=bufFromLR(hL,hR,sr),pb=bufFromLR(pL,pR,sr),hid=putBuf(hb),pid=putBuf(pb),hpk=peaksOf(hb),ppk=peaksOf(pb);
+    const claps={id:uid(),type:'audio',name:'ปรบมือ',color:'#e0b84a',mute:false,solo:false,vol:tr.vol||100,pan:tr.pan||0,eq:{lo:0,mid:0,hi:0},rev:0,waveZoom:tr.waveZoom||1,clips:[],notes:[],stem:'claps',fineTip:'เสียงปรบมือ/เสียงกระทบ ที่แยกจากเลนคอรัส'};
+    for(const c of tr.clips){if(c.buf!==oldId)continue;claps.clips.push({...c,id:uid(),buf:pid,peaks:ppk,name:'claps'});c.buf=hid;c.peaks=hpk}
+    state.tracks.splice(now+1,0,claps);
+    tr.fineTip='เสียงร้องประสานที่ทอดยาว (ส่วนปรบมือแยกไปอยู่เลน “ปรบมือ”)';
+    if(!tr.mute)tr.mute=true; // the choir is what leaked into the music side; claps stay heard
+    state._heard=null;state.dirty=true;
+    try{await refreshDefizz(tr)}catch(e){}
+    try{applyLiveMix()}catch(e){}
+    ui.toast?.('👏 แยกแล้ว: คอรัส (ปิดเสียงไว้) + ปรบมือ (เปิด) — เปิดเสียงคอรัสได้ด้วยปุ่ม M');
+    setTimeout(()=>{try{renderAll();scheduleHeard()}catch(e){console.warn('render after claps',e)}},0);
+    return true}
   async function refreshDefizz(tr){
     if(!tr||!vocalStem(tr.stem))return;
     const c=tr.clips&&tr.clips[0];if(!c)return;
@@ -269,7 +312,7 @@ export function createStudio(ui){
     const b=bufFromLR(y.L,y.R,raw.sampleRate);
     state._fz.set(c.buf,b);c.peaks=peaksOf(b);
   }
-  function refreshDefizzAll(){return Promise.all(state.tracks.map(tr=>refreshDefizz(tr).catch(()=>{})))}
+  function refreshDefizzAll(){return Promise.all(state.tracks.map(tr=>refreshDefizz(tr).catch(()=>{}))).then(()=>refreshBkPercAll()).then(()=>{try{applyLiveMix()}catch(e){}})}
   function setDefizz(on){
     on=!!on;state.defizz=on;
     try{localStorage.setItem('ssd-defizz',on?'1':'0')}catch(e){}
@@ -471,6 +514,8 @@ export function createStudio(ui){
     setFineStatus(job.stem,'done','✅ แยก'+lab+'แล้ว — '+names,'');
     ui.toast?.('แยกละเอียดแล้ว · '+names);
     setTimeout(()=>{try{renderAll()}catch(e){console.warn('render after fine',e)}},0);
+    // 1.0.105: a fresh นำ/คอรัส split also gets its claps taken out of the คอรัส lane (its own lane; the choir lane starts muted)
+    if(spec.kind==='vocals'&&!job.clean&&bkPercOn()&&!state.keep){try{const bi=state.tracks.findIndex(t=>t.stem==='backing');if(bi>=0)await splitClaps(bi,{auto:1})}catch(e){console.warn('auto claps',e)}}
   }
 
   /* ---------- FX graph helpers ---------- */
@@ -818,7 +863,7 @@ export function createStudio(ui){
     job.p=(async()=>{
       ui.onUnmix?.(0);
       const bkS=new Map(); // 1.0.104: backing lane → {p,h}
-      if(bkPercOn()&&!state.keep)for(const t of mt){if(t.stem!=='backing'||!(heardGain(t,t.clips[0])>0))continue;const b0=state.buffers.get(t.clips[0].buf);if(!b0)continue;const s=await bkSplitOf(b0);if(state._heard!==job)return null;if(s)bkS.set(t,s)}
+      if(bkPercOn()&&!state.keep&&!hasClapsLane())for(const t of mt){if(t.stem!=='backing'||!(heardGain(t,t.clips[0])>0))continue;const b0=state.buffers.get(t.clips[0].buf);if(!b0)continue;const s=await bkSplitOf(b0);if(state._heard!==job)return null;if(s)bkS.set(t,s)}
       const stemsIn=[];
       for(const t of mt){const b=state.buffers.get(t.clips[0].buf);let g=heardGain(t,t.clips[0]),eq=t.eq,role=null;
           if(state.keep&&g>0&&t.stem==='backing'){g*=Math.pow(10,KEEP_CLARITY.liftDb/20);eq=keepClarityEq(t.eq);role='chorus'}
@@ -1993,7 +2038,8 @@ export function createStudio(ui){
       const el=document.createElement('div');el.className='thead'+(state.sel.track===i?' on':'')+(tr.fineOf?' fine':'')+(dc.cls?' '+dc.cls:'');el.dataset.i=i;if(tr.stem)el.dataset.stem=tr.stem;if(dc.c)el.style.setProperty('--c',dc.c);
       if(tr.fineTip)el.title=tr.fineTip;
       const fineTip=tr.stem==='drums'?'แยกละเอียด — กระเดื่อง สแนร์ ทอม ฉาบ':tr.stem==='guitar'?'แยกละเอียด — ริธึม / โซโล่ (ปิดโซโล่ด้วย M)':'แยกละเอียด — นำ / คอรัส (คุณภาพขึ้นกับเพลง)';
-      const fine=isFineParent(tr)?`<button type="button" class="tb fine" data-fine="${i}" title="${fineTip}">✂</button>`:'';
+      const fine=(isFineParent(tr)?`<button type="button" class="tb fine" data-fine="${i}" title="${fineTip}">✂</button>`:'')
+        +(tr.stem==='backing'&&!hasClapsLane()&&tr.clips&&tr.clips.length?`<button type="button" class="tb claps" data-claps="${i}" title="แยกเสียงปรบมือออกเป็นเลนใหม่ — คอรัสเหลือเฉพาะเสียงร้องประสาน (ปิดเสียงไว้ให้) ปรบมือเปิดไว้">👏</button>`:'');
       const say=isSayStem(tr.stem);if(say){el.classList.add('saylane');el.dataset.say=tr.stem.slice(4)}
       el.innerHTML=`<div class="tn">${dc.ico||''}<i style="background:${tr.color}"></i><input value="${escAttr(tr.name)}" data-rn="${i}"${say?' readonly aria-label="เสียงพูด '+escAttr(tr.name)+'"':''}>${fine}<b>${say?'📣':tr.type==='midi'?'MIDI':'AUD'}</b>
           ${say?'':`<button type="button" class="tb del" data-deltr="${i}" title="ลบแทร็กนี้">✕</button>`}</div>
@@ -2440,6 +2486,7 @@ export function createStudio(ui){
 
     $('trackHeads').onclick=e=>{
       const fine=e.target.closest('[data-fine]');if(fine){fineSplit(+fine.dataset.fine);return}
+      const clp=e.target.closest('[data-claps]');if(clp){splitClaps(+clp.dataset.claps).catch(err=>console.warn('claps',err));return}
       const eqo=e.target.closest('[data-eqo]');if(eqo){const t=state.tracks[+eqo.dataset.eqo];state._eqOpen=state._eqOpen===t.id?null:t.id;if(state._eqOpen==null)document.getElementById('eqPop')?.remove();else paintEqPop();return}
       const del=e.target.closest('[data-deltr]');if(del){const tr=state.tracks[+del.dataset.deltr];if(tr&&confirm('ลบแทร็ก「'+tr.name+'」?'))deleteTrack(+del.dataset.deltr);return}
       const wz=e.target.closest('[data-wz]');if(wz){setTrackWaveZoom(+wz.dataset.wz,+wz.dataset.d);return}
@@ -3186,6 +3233,7 @@ export function createStudio(ui){
    *  `tracks` is ignored for selection (kept for callers) — mute/solo/volume of the studio decide. */
   async function renderMusicMono(tracks,sr,padLead,totalDur,channels){
     sr=sr||nativeSr();
+    try{await refreshBkPercAll()}catch(e){} // 1.0.104: the backing lane's percussive copy must exist before clipAudio is read
     const pad=Math.max(0,+padLead||0),nch=channels===2?2:1;
     const length=Math.max(1,Math.ceil((totalDur||dur())*sr));
     const music=musicTracks(); // incl. deleted AI lanes (ghosts, always silent)

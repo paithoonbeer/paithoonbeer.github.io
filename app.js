@@ -1,7 +1,7 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
 import {mxKindFrom,MXPRE,mx13Resolve,vocalOpen,envFollowDt,duckLin,duckedKind} from './mx13.js';
-const APPV='1.0.208';
+const APPV='1.0.209';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -3174,7 +3174,9 @@ async function ei25Check(){if(!CLD.user||!CLD.mod||!CLD.mod.emInvMine||document.
  $('ei25y').onclick=async()=>{const b=$('ei25y');b.disabled=true;b.textContent='⏳ กำลังเข้าร่วม…';try{await CLD.mod.emInvAccept(iv);toast('👥 เข้าร่วมวง '+(iv.bn||'')+' แล้ว',3000,true);d.remove();bd804After(iv.b)}catch(e){b.disabled=false;b.textContent='✓ เข้าร่วม';$('ei25m').textContent='❌ '+(/permission/.test(e.code||'')?'เข้าร่วมไม่ได้ (วงอาจเต็ม หรือคำเชิญถูกยกเลิก)':bdErr(e))}};
  $('ei25n').onclick=async()=>{try{await CLD.mod.emInvDel(iv.id)}catch(e){}done()}}
 window.__ei25=ei25Check;
-async function bdAct(f,okMsg){try{await f();if(okMsg)toast(okMsg,2000,true)}catch(e){toast('❌ '+bdErr(e),4000);blog('warn','band',e.code||e.message)}}
+// 1.0.209: inviting (email / code / QR) is a Band-plan feature of the band OWNER — a Pro-only owner got a vague "ไม่มีสิทธิ์ (วงเต็มแล้ว / รหัสหมดอายุ…)"
+const BDNEEDBAND='🔒 เชิญสมาชิกต้องใช้แพ็กเกจ Band ของเจ้าของวง (ตอนนี้บัญชีเจ้าของวงเป็น Pro/ฟรี) — เปิดเมนู แพ็กเกจ แล้วเลือก Band';
+async function bdAct(f,okMsg,inv){try{await f();if(okMsg)toast(okMsg,2000,true)}catch(e){const c=e&&e.code||'';toast(inv&&/permission/.test(c)?BDNEEDBAND:'❌ '+bdErr(e),inv&&/permission/.test(c)?7000:4000);blog('warn','band',e.code||e.message)}}
 function bdHtml(){if(!CLD.user)return '';const L=BD.bands;let h=`<div class="bdh">👥 <b>วงของฉัน</b> <span class="small">(วงละ ${PLANCFG.SEATS} คน · เพิ่มได้)</span></div>`;
  if(!L.length)h+=`<div class="small">ยังไม่มีวง — สร้างวงใหม่ หรือใส่รหัสเชิญจากเพื่อนในวง</div>`;
  for(const b of L){const r=bdRole(b),own=r==='owner',op=!!BD.open[b.id],ms=Object.keys(b.members||{}),ls=BD.lists[b.id]||[];
@@ -3202,7 +3204,7 @@ function bdDraw0(){const c=$('acctc');if(!c)return;const ab=c.querySelector('.ac
  const h=bdHtml();if(h===BD.h)return;const jv=el.querySelector('#bdjc');const keep=jv?jv.value:'';const ir={},iem={};el.querySelectorAll('.bdb').forEach(x=>{const q=x.querySelector('.bdir');if(q)ir[x.dataset.b]=q.value;const m=x.querySelector('.bdem');if(m&&m.value)iem[x.dataset.b]=m.value});BD.h=h;el.innerHTML=h;el.querySelectorAll('.bdb').forEach(x=>{const q=x.querySelector('.bdir');if(q&&ir[x.dataset.b])q.value=ir[x.dataset.b];const m=x.querySelector('.bdem');if(m&&iem[x.dataset.b])m.value=iem[x.dataset.b]});if(keep&&$('bdjc'))$('bdjc').value=keep;ei25Inv()}
 // pending email invites per band (owner/editor view)
 function ei25Inv(){if((BD.bands||[]).some(b=>b&&b.owner===OWN106&&!tx107(b)))cat101on('owner band member');for(const b of BD.bands||[]){if(!['owner','editor'].includes(bdRole(b))||!BD.open[b.id]||BD.ei&&BD.ei[b.id]!==undefined)continue;BD.ei=BD.ei||{};BD.ei[b.id]=null;CLD.mod.emInvList(b.id).then(L=>{BD.ei[b.id]=L;bdDraw()}).catch(()=>{BD.ei[b.id]=[]})}}
-async function bdClick(e){const t=e.target.closest('button');if(!t)return;if(t.id==='bdnew'){const n=prompt('ชื่อวง',(CLD.mod.myName()||'')+' band');if(n&&n.trim())bdAct(async()=>{const id=await CLD.mod.bandCreate(n.trim());BD.open[id]=1;try{BD.inv[id]=await CLD.mod.inviteCreate(id,'editor',bdCode());bdInvSave()}catch(e){blog('warn','auto invite',e&&e.code||e&&e.message)}},'👥 สร้างวงแล้ว — ให้เพื่อนสแกน QR เพื่อเข้าวง');return}
+async function bdClick(e){const t=e.target.closest('button');if(!t)return;if(t.id==='bdnew'){const n=prompt('ชื่อวง',(CLD.mod.myName()||'')+' band');if(n&&n.trim())bdAct(async()=>{const id=await CLD.mod.bandCreate(n.trim());BD.open[id]=1;try{BD.inv[id]=await CLD.mod.inviteCreate(id,'editor',bdCode());bdInvSave()}catch(e){blog('warn','auto invite',e&&e.code||e&&e.message);if(/permission/.test(e&&e.code||''))toast(BDNEEDBAND,7000)}},'👥 สร้างวงแล้ว');return}
  if(t.id==='bdpjn'){localStorage.removeItem('bp-pjoin');BD.h='';bdDraw();return}
  if(t.id==='bdjn'||t.id==='bdpjy'){const v=t.id==='bdpjy'?localStorage.getItem('bp-pjoin'):$('bdjc').value,r=slParse(v);if(r&&(r.live||r.p||(r.id&&r.id.length!==10))){slRun(r,false);return}
   if(t.disabled)return;const o=t.innerHTML;t.disabled=true;t.innerHTML='⏳ กำลังเข้าร่วม…';try{await bdJoin(v)}finally{const n=$(t.id);if(n){n.disabled=false;n.innerHTML=o}}return}
@@ -3210,9 +3212,9 @@ async function bdClick(e){const t=e.target.closest('button');if(!t)return;if(t.i
  if(a==='tog'){BD.open[id]=!BD.open[id];bdDraw()}
  else if(a==='emi'){const i=bx.querySelector('.bdem'),e=(i&&i.value||'').trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('❌ ใส่อีเมลให้ถูกต้อง');return}
   if(Object.keys(b.members||{}).length>=(b.seats||5)){toast('❌ วงเต็มแล้ว ('+(b.seats||5)+' คน)',3500);return}const rs=bx.querySelector('.bdir');
-  bdAct(async()=>{await CLD.mod.emInvCreate(id,b.name,e,rs?rs.value:'editor');BD.ei=BD.ei||{};delete BD.ei[id];BD.h='';bdDraw()},'✉️ ส่งคำเชิญแล้ว — เมื่อ '+e+' เข้าสู่ระบบ จะเห็นคำเชิญทันที')}
+  bdAct(async()=>{await CLD.mod.emInvCreate(id,b.name,e,rs?rs.value:'editor');BD.ei=BD.ei||{};delete BD.ei[id];BD.h='';bdDraw()},'✉️ ส่งคำเชิญแล้ว — เมื่อ '+e+' เข้าสู่ระบบ จะเห็นคำเชิญทันที',1)}
  else if(a==='emx'){const iid=t.dataset.i;bdAct(async()=>{await CLD.mod.emInvDel(iid);BD.ei=BD.ei||{};delete BD.ei[id];BD.h='';bdDraw()},'ยกเลิกคำเชิญแล้ว')}
- else if(a==='inv'){const role=bx.querySelector('.bdir').value;bdAct(async()=>{const c=await CLD.mod.inviteCreate(id,role,bdCode());BD.inv[id]=c;bdInvSave();bdDraw()},'🔑 สร้างรหัสเชิญแล้ว')}
+ else if(a==='inv'){const role=bx.querySelector('.bdir').value;bdAct(async()=>{const c=await CLD.mod.inviteCreate(id,role,bdCode());BD.inv[id]=c;bdInvSave();bdDraw()},'🔑 สร้างรหัสเชิญแล้ว',1)}
  else if(a==='cp'){const u=SLB()+'#j='+BD.inv[id];if(navigator.share)navigator.share({title:'เข้าวง '+(b.name||''),url:u}).catch(()=>{});else slCopy(u,'📋 คัดลอกลิงก์เชิญแล้ว')}
  else if(a==='kick'&&u){if(confirm('เอาสมาชิกคนนี้ออกจากวง?'))bdAct(()=>CLD.mod.bandLeave(id,u),'เอาออกแล้ว')}
  else if(a==='xo'&&u){const nm=(b.names||{})[u]||'สมาชิก';if(confirm('โอนเจ้าของวง “'+b.name+'” ให้ '+nm+'?\n\n• '+nm+' ต้องกดรับก่อน จึงจะโอนจริง\n• คุณจะกลายเป็น “แก้ไขได้” (ไม่ใช่เจ้าของ)\n• แพ็กเกจ Band ที่คุณจ่ายไว้ ยังใช้กับวงนี้ต่อจนหมดอายุ'))bdAct(()=>CLD.mod.bandXfer(id,u),'👑 ส่งคำขอโอนแล้ว — รอ '+nm+' กดรับ')}
@@ -4370,7 +4372,8 @@ window.__ui66={tidy:tidy66,more:more66Open};
 
 // ===== v1.70: notification bell (band activity + system notices) · one-tap “+ เพิ่มเพลงให้วง” · per-song upload/cached status =====
 const NT={a:{},un:{},sys:null,sun:null,have:{},hun:{},hw:{}};
-const NTCHG={'1.0.208':'👥 หน้า 2 เด็ค: ปุ่มลิสต์ (ไอคอนรายการข้างปุ่มแชร์) เปิดลิสต์ของวงได้เลย — เปิดลิสต์ · ▶ ใช้ทั้งวงคืนนี้ · ✏️ เปลี่ยนชื่อ · ลบ ไม่ต้องไปหน้าคืนนี้ (ลิสต์ที่บันทึกไว้อยู่ในปุ่ม “📂 ลิสต์ที่บันทึก”) · เอาปุ่ม “แชร์” ที่ซ้ำซ้อนออกจากหัวลิสต์',
+const NTCHG={'1.0.209':'🧾 ส่งสลิปแพ็กเกจ: อ่าน QR บนสลิปได้เก่งขึ้น (ใช้ตัวอ่านของเครื่องก่อน แล้วสแกนซ้ำตามมุมสลิปและขยายภาพที่เล็ก/ครอป) · ถ้ายังอ่านไม่ได้ ข้อความบอกวิธีแคปสลิปที่ถูกต้องและช่องทางติดต่อทีมงานให้เปิดสิทธิ์ให้ · 🔒 เชิญสมาชิกไม่ได้ — บอกสาเหตุชัดเจน: การเชิญ (อีเมล / รหัส / QR) ต้องใช้แพ็กเกจ Band ของเจ้าของวง ถ้าบัญชีเจ้าของเป็น Pro หรือฟรี จะขึ้นข้อความนี้แทน “วงเต็มแล้ว / รหัสหมดอายุ” ที่ทำให้งง · สร้างวงใหม่แล้วไม่หลอกว่ามี QR ทั้งที่ยังเชิญไม่ได้',
+'1.0.208':'👥 หน้า 2 เด็ค: ปุ่มลิสต์ (ไอคอนรายการข้างปุ่มแชร์) เปิดลิสต์ของวงได้เลย — เปิดลิสต์ · ▶ ใช้ทั้งวงคืนนี้ · ✏️ เปลี่ยนชื่อ · ลบ ไม่ต้องไปหน้าคืนนี้ (ลิสต์ที่บันทึกไว้อยู่ในปุ่ม “📂 ลิสต์ที่บันทึก”) · เอาปุ่ม “แชร์” ที่ซ้ำซ้อนออกจากหัวลิสต์',
 '1.0.207':'👥 ลิสต์ของวง: ทุกคนสร้างลิสต์ได้และเห็นกันหมด · แต่ละคนเปิดลิสต์ที่ตัวเองเลือก ระบบไม่พาไปลิสต์อื่นเองอีกแล้ว · ปุ่มใหม่ “▶ ใช้ทั้งวงคืนนี้” ทุกเครื่องในวงสลับมาลิสต์เดียวกัน (ไม่สลับถ้ากำลังแก้ค่าอยู่) · ปุ่ม ✏️ เปลี่ยนชื่อลิสต์ ทุกคนเห็นชื่อเดียวกัน · ป้ายสถานะ ตรงกับวง / รอส่ง / ออฟไลน์',
 '1.0.206':'🎹 แก้ค่าเพลงจากหน้าไหนก็เซฟให้อัตโนมัติและถึงทุกคนในวง: คีย์ · จังหวะ · ตัดหัว/ท้าย · มิกซ์ · นับเข้า ฯลฯ (เดิมส่งเฉพาะบางหน้า — แก้จาก “ตั้งค่าเพลงถัดไป” ไม่ส่ง) · ถ้าออฟไลน์/ปิดแอปก่อนส่ง จะเก็บไว้ส่งต่อ · เครื่องอื่นรับแล้ววาดหน้าจอใหม่ทันที · ถ้าสมาชิกบันทึกพร้อมกัน ระบบเช็กว่าค่าถึงวงจริงและส่งซ้ำให้ · ใครแก้ทีหลังสุดชนะ ค่าไม่ย้อนกลับ',
 '1.0.205':'🎵 ลิสต์เป็นของวงล้วน: เอาแท็บ “ของฉัน” และปุ่มเซฟ/ย้ายขึ้นวงออก · ลิสต์เก่าส่วนตัวย้ายขึ้นวงให้เอง · มีเพลงแต่ยังไม่มีลิสต์ ระบบสร้างและเซฟให้อัตโนมัติ · ลบลิสต์ที่เปิดอยู่ = ล้างหน้าคืนนี้และชื่อสีเขียวด้วย · แก้ชื่อลิสต์กะพริบรัวตอนโหลดลิสต์เก่า',
@@ -4720,9 +4723,16 @@ function crc16(p){let c=0xFFFF;for(const ch of p){c^=ch.charCodeAt(0)<<8;for(let
 function slipQR(t){t=String(t||'').trim();if(t.startsWith('000201'))return {err:'pay'};const o=tlv(t);if(!o||!o['00'])return null;const a=tlv(o['00']);if(!a||!a['02']||!/^[A-Za-z0-9]{6,40}$/.test(a['02']))return null;
  const crcOk=o['91']?crc16(t.slice(0,t.length-4))==o['91']:null;return {raw:t,bank:a['01']||'',bn:BANKS[a['01']]||'',ref:a['02'],cc:o['51']||'',crcOk}}
 async function slipScan(file){if(!window.jsQR)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='jsqr.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
- const bm=await createImageBitmap(file);const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true});
- for(const m of [1000,1600,700,2200]){const k=Math.min(1,m/Math.max(bm.width,bm.height));cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);g.drawImage(bm,0,0,cv.width,cv.height);
-  const r=jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});if(r&&r.data){const q=slipQR(r.data);if(q)return q}}return null}
+ const bm=await createImageBitmap(file);
+ // 1.0.209: (1) the browser's own barcode reader first (handles photos / blur / small QR far better than jsQR)
+ if(typeof BarcodeDetector!=='undefined'){try{const bd=new BarcodeDetector({formats:['qr_code']});for(const x of await bd.detect(bm)){const q=slipQR(x.rawValue);if(q)return q}}catch(e){}}
+ // (2) jsQR over the whole image AND over crops (the QR sits in a corner), each re-scaled so the QR is neither tiny nor huge — small / cropped screenshots used to be only down-scaled
+ const cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true}),BW=bm.width,BH=bm.height;
+ const REG=[[0,0,1,1],[.4,.4,1,1],[0,.4,1,1],[0,.4,.6,1],[0,0,1,.6],[.4,0,1,.6],[0,0,.6,.6]];
+ for(const [x0,y0,x1,y1] of REG){const sx=Math.round(BW*x0),sy=Math.round(BH*y0),sw=Math.max(1,Math.round(BW*(x1-x0))),sh=Math.max(1,Math.round(BH*(y1-y0)));
+  for(const m of [1400,900,2000]){const k=Math.max(.25,Math.min(3,m/Math.max(sw,sh)));cv.width=Math.max(1,Math.round(sw*k));cv.height=Math.max(1,Math.round(sh*k));g.imageSmoothingQuality='high';g.drawImage(bm,sx,sy,sw,sh,0,0,cv.width,cv.height);
+   const r=jsQR(g.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'attemptBoth'});if(r&&r.data){const q=slipQR(r.data);if(q)return q}}
+  await new Promise(ok=>setTimeout(ok,0))}return null}
 window.__slip={parse:slipQR,scan:slipScan,crc16};
 function ppPayload(id,amt){const f=(k,v)=>k+String(v.length).padStart(2,'0')+v;const t=String(id).replace(/\D/g,'');
  const acc=t.length>=15?f('03',t):t.length>=13?f('02',t):f('01',('0000000000000'+t.replace(/^0/,'66')).slice(-13));
@@ -4772,7 +4782,7 @@ var PLAN=(()=>{const DAY=864e5,TRIAL=7*DAY,C=PLANCFG;const S={me:null,pay:null,c
    ${canPay?`<div class="pl76p"><label>เลือก <select id="ppl">${['pro','band','seat','ai','mo'].map(k=>`<option value="${k}" ${k==(pick||'pro')?'selected':''}>${C.name[k]} · ${B(P[k])}</option>`).join('')}</select></label>
     <div id="pqr" class="pl76q"></div>
     <label>เวลาที่โอน <input id="pat" type="datetime-local"></label>
-    <label class="pl76f">แนบสลิป (ต้องเห็น QR มุมสลิปชัดเจน) <input id="pimg" type="file" accept="image/*"></label>
+    <label class="pl76f">แนบสลิป (แคปทั้งหน้าสลิปจากแอปธนาคาร ต้องเห็น QR ท้ายสลิปชัดเจน · ไม่ครอป)<input id="pimg" type="file" accept="image/*"></label>
     <p id="psq" class="small">ระบบจะอ่านเลขอ้างอิงจาก QR บนสลิปให้อัตโนมัติ</p><input id="pref" type="hidden">
     <label>ยอดที่โอน (บาท) <input id="ppd" type="number" inputmode="numeric" min="1" step="1"></label><p id="pdh" class="small pd81"></p>
     <button id="pgo" class="pl76b">ส่งสลิป · เปิดใช้ทันที</button>
@@ -4799,12 +4809,12 @@ var PLAN=(()=>{const DAY=864e5,TRIAL=7*DAY,C=PLANCFG;const S={me:null,pay:null,c
   const pd=$('ppd'),pdh=()=>{const v=+pd.value||0,d=v-P[sel.value],g=$('pgo');$('pdh').textContent=!v?'':d==0?'✅ ยอดตรงราคา':d<0?`⚠️ ขาดอีก ${B(-d)} — ส่งได้ แต่ยังไม่เปิดใช้ แนบสลิปโอนเพิ่มทีหลังได้`:`⚠️ เกินมา ${B(d)} — ทีมงานจะตรวจและคืนส่วนเกิน (ยังไม่เปิดใช้)`;$('pdh').className='small pd81'+(v&&d?' bad':'');if(g)g.textContent=!v||!d?'ส่งสลิป · เปิดใช้ทันที':'ส่งสลิปให้ทีมงานตรวจ'};pd.oninput=pdh;
   $('pimg').onchange=async()=>{const f=$('pimg').files[0],m=$('psq');SQ=null;$('pref').value='';if(!f)return;m.textContent='กำลังอ่าน QR บนสลิป…';
    try{const q=await slipScan(f);if(q&&q.err=='pay'){m.textContent='❌ นี่คือ QR รับเงิน ไม่ใช่สลิป — แนบสลิปหลังโอนแล้ว';return}
-    if(!q){m.textContent='❌ ไม่พบ QR บนสลิป — ใช้ภาพสลิปจากแอปธนาคาร (ไม่ครอป QR ออก)';return}
+    if(!q){m.textContent='❌ ไม่พบ QR บนสลิป — ใช้ภาพสลิปจากแอปธนาคาร (แคปทั้งหน้าสลิป ไม่ครอป QR ออก · ธนาคารที่มี QR ท้ายสลิป เช่น K+ SCB กรุงไทย) · ถ้าลองแล้วยังไม่ได้ ติดต่อ '+C.CONTACT+' ส่งสลิปให้ทีมงานเปิดสิทธิ์ให้ได้เลย';return}
     SQ=q;$('pref').value=q.ref;m.textContent=`✅ ${q.bn?'ธนาคาร'+q.bn+' · ':''}เลขอ้างอิง ${q.ref}`}catch(e){m.textContent='❌ อ่านสลิปไม่ได้'}};const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);at.value=d.toISOString().slice(0,16);
   const qr=()=>{const amt=P[sel.value],q=$('pqr');if(!C.PROMPTPAY_ID){q.innerHTML=`<div class="small">โอน ${B(amt)} ผ่าน PromptPay · (QR จะแสดงเมื่อตั้งค่าเบอร์ PromptPay)</div>`;return}
    try{q.innerHTML=qrSvg(ppPayload(C.PROMPTPAY_ID,amt),'M')+`<div class="small">สแกนจ่าย ${B(amt)}${C.PROMPTPAY_NAME?' · '+esc(C.PROMPTPAY_NAME):''}</div>`}catch(e){q.textContent=''}};
   sel.onchange=()=>{qr();pd.value=P[sel.value];pdh()};qr();pd.value=P[sel.value];pdh();
-  $('pgo').onclick=async()=>{const f=$('pimg').files[0];if(!f)return toast('แนบสลิปก่อน',2000);if(!SQ)return toast('ต้องใช้สลิปที่มี QR ของธนาคาร',3000);const b=$('pgo');b.disabled=true;b.textContent='กำลังส่ง…';
+  $('pgo').onclick=async()=>{const f=$('pimg').files[0];if(!f)return toast('แนบสลิปก่อน',2000);if(!SQ)return toast('ต้องใช้สลิปที่มี QR ของธนาคาร · ถ้าอ่านไม่ได้ ติดต่อ '+C.CONTACT+' ให้ทีมงานเปิดสิทธิ์ให้',5000);const b=$('pgo');b.disabled=true;b.textContent='กำลังส่ง…';
    try{const img=await shrink(f);S.pay=await CLD.mod.payPut({pl:sel.value,amt:P[sel.value],at:at.value?new Date(at.value).toISOString():'',ref:SQ.ref,qr:SQ.raw,bk:SQ.bank,rq:RQ,pd:+pd.value||P[sel.value],img});await sync(true);o.remove();
     if(S.pay&&S.pay.st!='pending')toast('ส่งสลิปแล้ว · '+pay81(S.pay),5000,true);else toast(sel.value=='seat'?'ได้รับสลิปแล้ว ทีมงานจะเพิ่มที่นั่งให้วงของคุณ':'✅ เปิดใช้แล้ว — ทีมงานจะยืนยันสลิปภายหลัง',4000,true)}catch(e){b.disabled=false;b.textContent='ส่งสลิป · เปิดใช้ทันที';toast(/permission/i.test(e.code||e.message)?'ส่งไม่สำเร็จ: สลิปนี้ถูกใช้แล้ว หรือยอดไม่ตรงราคา':'ส่งไม่สำเร็จ: '+(e.code||e.message),4000)}}}
  function need(l,why){if(level()>=l)return true;sheet(why);return false}
