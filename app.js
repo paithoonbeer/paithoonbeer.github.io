@@ -1,7 +1,7 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
 import {mxKindFrom,MXPRE,mx13Resolve,vocalOpen,envFollowDt,duckLin,duckedKind} from './mx13.js';
-const APPV='1.0.211';
+const APPV='1.0.212';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -2115,10 +2115,17 @@ async function accPayload(){const ls={};
  return {v:1,app:APPV,prefs:await getAll('prefs'),kv:(await getAll('kv')).filter(r=>!String(r&&r.k).startsWith('art:')&&!(r&&r.k==='ss-mig-mark')),ls,files}}
 function accHash(p){const s=JSON.stringify({a:p.prefs,b:p.kv,c:p.ls});let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h}
 async function accBackup(quiet){if(CLD.busy)return;CLD.busy=true;accDraw();try{const m=await accMod();const p=await accPayload();const h=accHash(p);
+  // 1.0.211: never let a device with MUCH less data (new/empty browser, other Safari-vs-Home-Screen storage) silently overwrite the one cloud copy.
+  {const sz=JSON.stringify(p).length;let hd=null;try{hd=await m.head()}catch(e){}
+   if(hd&&hd.bytes>=30000&&sz<hd.bytes*0.5){const why=Math.round(sz/1024)+' KB เทียบกับบนคลาวด์ '+Math.round(hd.bytes/1024)+' KB';
+    if(quiet){blog('warn','cloud backup skipped: local much smaller',why);CLD.err='ข้ามการสำรองอัตโนมัติ: ข้อมูลในเครื่องน้อยกว่าบนคลาวด์มาก ('+why+')';return}
+    if(!confirm('⚠️ ข้อมูลในเครื่องนี้น้อยกว่าบนคลาวด์มาก ('+why+')\nการสำรองจะเขียนทับชุดบนคลาวด์ด้วยชุดที่น้อยกว่า\n\nถ้าเครื่องนี้เพิ่งเปิดใหม่หรือเป็นคนละที่เก็บ (Safari แท็บ/หน้าจอโฮม) ให้กด ยกเลิก แล้วกด “กู้คืนจากคลาวด์” แทน\nกด OK = สำรองทับจริง'))return}}
   const r=await m.backup(p,navigator.userAgent.slice(0,120),APPV);CLD.lastHash=h;localStorage.setItem('bp-cloud-h',String(h));CLD.last=new Date();if(!quiet)toast('☁️ สำรองข้อมูลแล้ว',3000,true);blog('info','cloud backup',r)}
  catch(e){CLD.err=e.message;if(!quiet)toast('❌ สำรองไม่สำเร็จ: '+accErr(e));blog('warn','cloud backup',e.message)}finally{CLD.busy=false;accDraw()}}
 async function accRestore(){if(CLD.busy)return;CLD.busy=true;accDraw();try{const m=await accMod();const r=await m.restore();if(!r){toast('ยังไม่มีข้อมูลสำรองบนคลาวด์');return}
-  const d=r.data,when=r.head.ts?r.head.ts.toLocaleString():'';if(!confirm('กู้คืนจากคลาวด์ ('+when+')?\n\n• ลิสต์/นอม/ตั้งค่าในเครื่องนี้จะถูกแทนที่\n• ไฟล์เสียงที่มีอยู่แล้วในเครื่องไม่ถูกลบ\n• ไฟล์เพลงไม่ได้อยู่บนคลาวด์ — หลังกู้ แท็บบัญชีจะโชว์รายชื่อที่ยังต้องนำเข้า'))return;
+  const d=r.data,when=r.head.ts?r.head.ts.toLocaleString():'';if(!confirm('กู้คืนจากคลาวด์ ('+when+')?\n\n• ลิสต์/นอม/ตั้งค่าในเครื่องนี้จะถูกแทนที่\n• ไฟล์เสียงที่มีอยู่แล้วในเครื่องไม่ถูกลบ\n• ไฟล์เพลงไม่ได้อยู่บนคลาวด์ — หลังกู้ แท็บบัญชีจะโชว์รายชื่อที่ยังต้องนำเข้า\n• เก็บสำเนาของเดิมไว้ก่อนกู้ ย้อนได้ที่ปุ่ม “↩️ ย้อนการกู้คืนล่าสุด” ในแท็บบัญชี'))return;
+  // 1.0.211: keep a copy of what this device has BEFORE it is overwritten (key has no bp- prefix → never travels inside a cloud backup)
+  try{const sp=await accPayload();localStorage.setItem('pre-restore-snap',JSON.stringify({t:Date.now(),p:sp}));localStorage.setItem('pre-restore-t',String(Date.now()))}catch(e){blog('warn','pre-restore snapshot',e&&e.message);if(!confirm('เก็บสำเนาข้อมูลเดิมไม่ได้ (พื้นที่เต็ม?) — กู้คืนต่อโดยไม่มีสำเนา ย้อนกลับไม่ได้\nทำต่อไหม?'))return}
   for(const p of d.prefs||[])await put('prefs',p,{nosync:1});for(const k of d.kv||[])await put('kv',k);for(const [k,v] of Object.entries(d.ls||{}))localStorage.setItem(k,v);
   const have=new Set((await tx('files','readonly',s=>s.getAllKeys()))||[]);
   // v1.0.162: names = the file list in the backup + every imported song (X:name) that has settings in it (covers a backup whose file list was emptied by an auto-backup from a device with no audio)
@@ -2127,6 +2134,14 @@ async function accRestore(){if(CLD.busy)return;CLD.busy=true;accDraw();try{const
   if(miss.length)localStorage.setItem('bp-cloud-miss',JSON.stringify(miss));else localStorage.removeItem('bp-cloud-miss');
   localStorage.setItem('bp-cloud-msg',JSON.stringify({miss:miss.length,ex:miss.slice(0,5)}));bpMark('cloud restore');ssMarkWrite();await new Promise(r=>setTimeout(r,150));location.replace(location.pathname)}
  catch(e){toast('❌ กู้คืนไม่สำเร็จ: '+accErr(e))}finally{CLD.busy=false;accDraw()}}
+// 1.0.211: undo the last "restore from cloud" — puts back every pref/kv/localStorage value that the restore overwrote (values the restore ADDED stay).
+const accSnapT=()=>{const t=+localStorage.getItem('pre-restore-t')||0;return t&&localStorage.getItem('pre-restore-snap')?t:0};
+async function accUndoRestore(){if(CLD.busy)return;let s=null;try{s=JSON.parse(localStorage.getItem('pre-restore-snap')||'null')}catch(e){}
+ if(!s||!s.p){toast('ไม่มีสำเนาก่อนกู้คืนในเครื่องนี้');return}
+ if(!confirm('ย้อนการกู้คืนเมื่อ '+new Date(s.t).toLocaleString()+'?\n\n• ลิสต์/ตั้งค่าที่ถูกทับจะกลับเป็นของก่อนกู้\n• ของที่การกู้คืนเพิ่มเข้ามาใหม่จะยังอยู่\n• ไม่แตะไฟล์เสียง'))return;
+ CLD.busy=true;accDraw();try{const d=s.p;for(const p of d.prefs||[])await put('prefs',p,{nosync:1});for(const k of d.kv||[])await put('kv',k);for(const [k,v] of Object.entries(d.ls||{}))localStorage.setItem(k,v);
+  localStorage.removeItem('pre-restore-snap');localStorage.removeItem('pre-restore-t');bpMark('undo restore');ssMarkWrite();await new Promise(r=>setTimeout(r,150));location.replace(location.pathname)}
+ catch(e){toast('❌ ย้อนไม่สำเร็จ: '+accErr(e))}finally{CLD.busy=false;accDraw()}}
 function accErr(e){const c=e&&e.code||'';return c.includes('popup-blocked')?'เบราว์เซอร์บล็อกหน้าต่างเข้าสู่ระบบ — กดปุ่มอีกครั้ง (ถ้ายังไม่ขึ้น: ตั้งค่า › Safari › ปิด “บล็อกป๊อปอัป”)':c.includes('popup-closed-by-user')||c.includes('cancelled-popup')?'ปิดหน้าต่างเข้าสู่ระบบก่อนเสร็จ — กดเข้าสู่ระบบอีกครั้ง':c.includes('web-storage-unsupported')?'เบราว์เซอร์นี้ปิดการเก็บข้อมูล — เปิดใน Safari/Chrome แล้วลองใหม่':c.includes('wrong-password')||c.includes('invalid-credential')?'อีเมลหรือรหัสผ่านไม่ถูกต้อง':c.includes('email-already')?'อีเมลนี้มีบัญชีแล้ว — กดเข้าสู่ระบบ':c.includes('weak-password')?'รหัสผ่านต้องยาว 6 ตัวขึ้นไป':c.includes('invalid-email')?'อีเมลไม่ถูกต้อง':c.includes('network')||e.message=='offline'?'ไม่มีอินเทอร์เน็ต':c.includes('unauthorized-domain')?'โดเมนยังไม่ได้รับอนุญาต':(e.message||String(e))}
 // v1.0.35: Google sign-in must call the popup synchronously inside the tap (iOS blocks popups opened after an await).
 function accGoogle(){let pr;try{pr=CLD.mod&&CLD.mod.ready&&CLD.mod.ready()?CLD.mod.google():accMod().then(m=>m.google())}catch(e){pr=Promise.reject(e)}
@@ -2151,7 +2166,7 @@ function accDraw(){const c=$('acctc');if(!c)return;const b=c.querySelector('.acc
   <div class="small acor">หรือใช้อีเมล</div><input id="acem" type="email" autocomplete="email" placeholder="อีเมล"><input id="acpw" type="password" autocomplete="current-password" placeholder="รหัสผ่าน (6 ตัวขึ้นไป)">
   <div class="row"><button id="acin" class="hw">เข้าสู่ระบบ</button><button id="acup" class="hw">สมัครใหม่</button><button id="acfg" class="hw">ลืมรหัส</button></div>`}
  else h=`<div class="acu">👤 <b data-noi18n>${esc(u.email)}</b></div><div class="small" id="aclast"><span>สำรองล่าสุด:</span> <span data-noi18n>${accTime(CLD.last)}</span></div>
-  <div class="row"><button id="acbk" class="hw big3" ${CLD.busy?'disabled':''}>${CLD.busy?'⏳':'☁️⬆️'} สำรองตอนนี้</button><button id="acrs" class="hw big3" ${CLD.busy?'disabled':''}>☁️⬇️ กู้คืนจากคลาวด์</button></div>
+  <div class="row"><button id="acbk" class="hw big3" ${CLD.busy?'disabled':''}>${CLD.busy?'⏳':'☁️⬆️'} สำรองตอนนี้</button><button id="acrs" class="hw big3" ${CLD.busy?'disabled':''}>☁️⬇️ กู้คืนจากคลาวด์</button></div>${accSnapT()?`<div class="row"><button id="acundo" class="hw">↩️ ย้อนการกู้คืนล่าสุด (${accTime(new Date(accSnapT()))})</button></div>`:''}
   <div class="small acnote183">☁️ สำรองบัญชี = ลิสต์ · นอม · ตั้งค่า · <b>ไม่รวมไฟล์เสียง</b> (ไฟล์อยู่เครื่องนี้ — เปลี่ยนเครื่องต้องนำเข้าใหม่หรือดึงจากวง)</div>
   <label class="ck"><input type="checkbox" id="acau" ${auto?'checked':''}><span>สำรองอัตโนมัติ (เมื่อมีการเปลี่ยนแปลง)</span></label>
   ${(()=>{const m=accMissLeft(),dl=(typeof bcMissDl==='function'?bcMissDl():[]);if(!m.length&&!dl.length)return '';return `<div class="small acmiss" id="acmiss"><b>🎵 ยังขาดไฟล์เพลง ${Math.max(m.length,dl.length)} เพลงในเครื่องนี้</b><br>ไฟล์เพลงไม่ได้อยู่ในข้อมูลสำรองบัญชี — เพลงที่ส่งขึ้นวงไว้แล้วดึงกลับได้ที่ปุ่มข้างล่าง ส่วนเพลงที่ไม่เคยส่งขึ้นวงต้องนำเข้าไฟล์ชื่อเดิม (แท็บ 📥 ระบบจับคู่ให้เอง) หรือเปิดเว็บเก่า paithoonbeer.github.io แล้วแตะย้ายข้อมูล${m.length?`<details open><summary>ดูรายชื่อ (${m.length})</summary><div data-noi18n style="max-height:180px;overflow:auto;white-space:pre-line">${esc(m.join('\n'))}</div></details>`:''}<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">${dl.length?`<button id="acbcdl" class="hw okb">⬇ ดึงเพลงที่วงเก็บไว้ ${dl.length} เพลง</button>`:''}${m.length?'<button id="acmex" class="hw">📋 ส่งออกรายชื่อที่ขาด</button><button id="acmx" class="hw">ซ่อนรายการนี้</button>':''}</div></div>`})()}
@@ -2168,7 +2183,7 @@ function accDraw(){const c=$('acctc');if(!c)return;const b=c.querySelector('.acc
  on('acgo',accGoogle);on('acin',run(()=>CLD.mod.emailIn(...ep())));on('acup',run(()=>CLD.mod.emailUp(...ep())));
  on('acfg',run(async()=>{const [em]=ep();if(!em)return toast('ใส่อีเมลก่อน');await CLD.mod.reset(em);toast('📧 ส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลแล้ว',4000,true)}));
  on('acadm',admOpen);on('acmx',()=>{localStorage.removeItem('bp-cloud-miss');accDraw()});on('acmex',()=>{const m=accMissLeft();if(!m.length)return;const t='SetSod ไฟล์ที่ยังขาดหลังกู้คลาวด์\n'+m.join('\n');const ok=()=>toast('📋 คัดลอกรายชื่อแล้ว — ใช้เช็กตอนนำเข้า',3000,true);try{navigator.clipboard.writeText(t).then(ok,()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='setsod-missing-files.txt';a.click();ok()})}catch(e){toast(m.slice(0,8).join(' · ')+(m.length>8?' …':''),8000)}});on('acbcdl',async()=>{const L=bcMissDl();if(!L.length)return;let ok=0;for(const x of L){try{await bcGet(x);ok++;toast('⬇ ดึงเพลงจากวงแล้ว '+ok+'/'+L.length,1500,true)}catch(e){}}toast(ok===L.length?'✅ ดึงเพลงจากวงครบ '+ok+' เพลง':'ดึงได้ '+ok+'/'+L.length+' เพลง — ลองใหม่ได้',4000,ok===L.length);try{rebuildIndex();render()}catch(e){}accDraw()});if(u&&CLD.mod&&CLD.mod.admRole&&!(CLD.adm&&CLD.adm.e===u.email)){CLD.adm={e:u.email,r:''};CLD.mod.admRole().then(r=>{if(CLD.adm&&CLD.adm.e===u.email){CLD.adm.r=r;if(r)accDraw()}},()=>{})}
- on('acout',run(async()=>{await CLD.mod.out();toast('ออกจากระบบแล้ว — ข้อมูลในเครื่องยังอยู่ครบ')}));on('acbk',()=>accBackup(false));on('acrs',accRestore);
+ on('acout',run(async()=>{await CLD.mod.out();toast('ออกจากระบบแล้ว — ข้อมูลในเครื่องยังอยู่ครบ')}));on('acbk',()=>accBackup(false));on('acrs',accRestore);on('acundo',accUndoRestore);
  const au=$('acau');if(au)au.onchange=()=>{localStorage.setItem('bp-cloud-auto',au.checked?'1':'0');if(au.checked)accBackup(true)};
  try{if(window.__plan&&__plan.draw)__plan.draw()}catch(e){}}
 function accCard(){if(view!='F')return;const m=$('main');if(!m||$('acctc'))return;const sec=document.createElement('div');sec.className='sec';sec.id='acctc';
@@ -4378,7 +4393,7 @@ window.__ui66={tidy:tidy66,more:more66Open};
 
 // ===== v1.70: notification bell (band activity + system notices) · one-tap “+ เพิ่มเพลงให้วง” · per-song upload/cached status =====
 const NT={a:{},un:{},sys:null,sun:null,have:{},hun:{},hw:{}};
-const NTCHG={'1.0.211':'📱 iPad/iPhone: เลื่อนรายการลิสต์ของวงแล้วไม่เด้งกลับขึ้นบนสุดเองอีก','1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
+const NTCHG={'1.0.212':'🛡️ ข้อมูลไม่หายตอนกู้คืน: กด “กู้คืนจากคลาวด์” แล้วแอปเก็บสำเนาของเดิมไว้ก่อน ย้อนได้ที่ปุ่ม “↩️ ย้อนการกู้คืนล่าสุด” ในแท็บบัญชี · สำรองอัตโนมัติจะไม่เขียนทับชุดบนคลาวด์ถ้าข้อมูลในเครื่องน้อยกว่ามาก (เช่น เครื่องใหม่/คนละที่เก็บ Safari กับหน้าจอโฮม)','1.0.211':'📱 iPad/iPhone: เลื่อนรายการลิสต์ของวงแล้วไม่เด้งกลับขึ้นบนสุดเองอีก','1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
 '1.0.209':'🧾 ส่งสลิปแพ็กเกจ: อ่าน QR บนสลิปได้เก่งขึ้น (ใช้ตัวอ่านของเครื่องก่อน แล้วสแกนซ้ำตามมุมสลิปและขยายภาพที่เล็ก/ครอป) · ถ้ายังอ่านไม่ได้ ข้อความบอกวิธีแคปสลิปที่ถูกต้องและช่องทางติดต่อทีมงานให้เปิดสิทธิ์ให้ · 🔒 เชิญสมาชิกไม่ได้ — บอกสาเหตุชัดเจน: การเชิญ (อีเมล / รหัส / QR) ต้องใช้แพ็กเกจ Band ของเจ้าของวง ถ้าบัญชีเจ้าของเป็น Pro หรือฟรี จะขึ้นข้อความนี้แทน “วงเต็มแล้ว / รหัสหมดอายุ” ที่ทำให้งง · สร้างวงใหม่แล้วไม่หลอกว่ามี QR ทั้งที่ยังเชิญไม่ได้',
 '1.0.208':'👥 หน้า 2 เด็ค: ปุ่มลิสต์ (ไอคอนรายการข้างปุ่มแชร์) เปิดลิสต์ของวงได้เลย — เปิดลิสต์ · ▶ ใช้ทั้งวงคืนนี้ · ✏️ เปลี่ยนชื่อ · ลบ ไม่ต้องไปหน้าคืนนี้ (ลิสต์ที่บันทึกไว้อยู่ในปุ่ม “📂 ลิสต์ที่บันทึก”) · เอาปุ่ม “แชร์” ที่ซ้ำซ้อนออกจากหัวลิสต์',
 '1.0.207':'👥 ลิสต์ของวง: ทุกคนสร้างลิสต์ได้และเห็นกันหมด · แต่ละคนเปิดลิสต์ที่ตัวเองเลือก ระบบไม่พาไปลิสต์อื่นเองอีกแล้ว · ปุ่มใหม่ “▶ ใช้ทั้งวงคืนนี้” ทุกเครื่องในวงสลับมาลิสต์เดียวกัน (ไม่สลับถ้ากำลังแก้ค่าอยู่) · ปุ่ม ✏️ เปลี่ยนชื่อลิสต์ ทุกคนเห็นชื่อเดียวกัน · ป้ายสถานะ ตรงกับวง / รอส่ง / ออฟไลน์',
