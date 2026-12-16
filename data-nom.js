@@ -307,7 +307,7 @@ export function houseSound(x,sr,opt){
   return{y,glue};
 }
 /** Data 1.0.101 🔇 gateQuiet: a stretch of the music that is "silent" (a break, an intro gap, a bar with the vocal lane muted) must be silent —
- *  but the AI stems leave a faint ghost of the vocal / bleed in it (−35…−60 dB under the loud parts). Find stretches ≥ 0.4 s that stay
+ *  but the AI stems leave a faint ghost of the vocal / bleed in it (−35…−60 dB under the loud parts). Find stretches ≥ 0.25 s that stay
  *  more than 30 dB under the song's loud level (90th-percentile 20 ms RMS; it only opens again for something above −18 dB, so a ghost that flickers to −25 never re-opens it), and cut them to true silence:
  *  fade out over 150 ms (after a 50 ms hold) and fade back in over 20 ms that END at the first loud sample (look-ahead, an onset is never cut).
  *  Quiet-but-real passages (soft intro, fade tail above −30 dB) and short dips between notes are untouched. chs edited in place;
@@ -322,7 +322,7 @@ export function gateQuiet(chs,sr,opt){
   const runs=[];let closed=false,s0=0;
   for(let f=0;f<F;f++){if(!closed&&e[f]<closeT){closed=true;s0=f}else if(closed&&e[f]>openT){closed=false;runs.push([s0,f])}}
   if(closed)runs.push([s0,F]);
-  const minRun=opt.minRun||40,hold=5,fo=Math.round(sr*0.15),fi=Math.round(sr*0.02);let closedSamples=0,kept=0;const list=[];
+  const minRun=opt.minRun||25,hold=5,fo=Math.round(sr*0.15),fi=Math.round(sr*0.02);let closedSamples=0,kept=0;const list=[];
   const g=new Float32Array(n).fill(1);
   for(const [a,b] of runs){if(b-a<minRun)continue;let sa=(a+hold)*hop,sb=Math.min(n,b*hop);if(sb-sa<fo+fi)continue;
     for(let i=sa;i<sb;i++){const d=i-sa;g[i]=d<fo?0.5+0.5*Math.cos(Math.PI*d/fo):0}
@@ -373,7 +373,7 @@ export function cleanSwish(chs0,sr,opt){
 /** Data 1.0.99 🔎 clarity: "อู้อี้" = too much 200–500 Hz body next to the voice/keys band and too little 2–6 kHz presence / air.
  *  Measures the song's own balance (energy of each band relative to 500 Hz–2 kHz) and compares it with the clear reference
  *  (เด๋อ: 200–500 −0.4 dB, 2–6 kHz −7.2 dB, 6–16 kHz −21.1 dB). A song already at/below those numbers is untouched; otherwise
- *  a gentle bell cut at 320 Hz (max −5 dB) and bells at 3.6 kHz (max +3 dB) / 9 kHz (max +3 dB) close ~100 % / 80 % / 60 % of the gap.
+ *  a gentle bell cut at 320 Hz (max −6 dB) and bells at 3.6 kHz (max +3 dB) / 9 kHz (max +3 dB) close ~100 % (cut ×1.6 because a bell only removes ~60 % of its gain at the band) / 80 % / 60 % of the gap.
  *  Several channels share one curve (stereo image stays put). Returns {gains,measure}; y is edited in place. */
 export const CLARITY_REF={mud:-0.4,pres:-7.2,air:-21.1};
 function fftInPlace(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
@@ -389,10 +389,10 @@ export function clarityEQ(chs,sr,opt){
   opt=opt||{};const n=chs[0].length;if(n<sr)return{applied:false,gains:null,measure:null};
   const mono=new Float32Array(n);for(const c of chs)for(let i=0;i<n;i++)mono[i]+=c[i]/chs.length;
   const m=clarityMeasure(mono,sr),R=CLARITY_REF,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
-  const g={mud:-cl((m.mud-R.mud)*1.0,0,5),pres:cl((R.pres-m.pres)*0.8,0,3),air:cl((R.air-m.air)*0.6,0,3)};
+  const g={mud:-cl((m.mud-R.mud)*(opt.mudK||1.6),0,6),pres:cl((R.pres-m.pres)*0.8,0,3),air:cl((R.air-m.air)*0.6,0,3)};
   if(opt.dry||(Math.abs(g.mud)<0.3&&g.pres<0.3&&g.air<0.3))return{applied:false,gains:g,measure:m};
   const pk=(f,gd,Q)=>{const A=Math.pow(10,gd/40),w=2*Math.PI*f/sr,al=Math.sin(w)/(2*Q),c=Math.cos(w),a0=1+al/A;return[(1+al*A)/a0,-2*c/a0,(1-al*A)/a0,-2*c/a0,(1-al/A)/a0]};
-  const ks=[];if(g.mud<-0.3)ks.push(pk(320,g.mud,0.8));if(g.pres>=0.3)ks.push(pk(3600,g.pres,0.9));if(g.air>=0.3)ks.push(pk(9000,g.air,0.7));
+  const ks=[];if(g.mud<-0.3)ks.push(pk(320,g.mud,0.7));if(g.pres>=0.3)ks.push(pk(3600,g.pres,0.9));if(g.air>=0.3)ks.push(pk(9000,g.air,0.7));
   for(const ch of chs){let y=ch;for(const k of ks)y=biqRun(y,k[0],k[1],k[2],k[3],k[4]);ch.set(y)}
   return{applied:true,gains:g,measure:m}}
 /** Data 1.0.98: the mastering chain (crest compressor + house clamp/glue, then make-up gain to −12 LUFS) squeezes the loud parts and lifts
