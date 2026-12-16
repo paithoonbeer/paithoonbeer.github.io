@@ -304,6 +304,30 @@ export function houseSound(x,sr,opt){
   }
   return{y,glue};
 }
+/** Data 1.0.98: the mastering chain (crest compressor + house clamp/glue, then make-up gain to −12 LUFS) squeezes the loud parts and lifts
+ *  EVERYTHING by the make-up gain, so a song's quiet sections (a rest, a break, hiss / stem bleed) came out ~13 dB louder relative to the
+ *  loud ones than in the song — "the silent bar isn't silent". This undoes that lift: measure how much louder the quiet frames got vs the
+ *  loud frames (src = the music before house/master, y = after), then pull those quiet frames back down by that amount (gain only goes down,
+ *  80 ms look-ahead so an onset is never cut, slow release). Loud sections and anything within 8 dB of them are untouched. y is edited in place. */
+export function restoreQuiet(y,src,sr){
+  const n=y.length;if(!src||src.length!==n||n<sr)return{lift:0,applied:false};
+  const hop=Math.max(1,Math.round(sr*0.01)),win=hop*3,F=Math.floor(n/hop);if(F<20)return{lift:0,applied:false};
+  const db=(a,i0,i1)=>{let q=0;const e=Math.min(n,i1);for(let i=Math.max(0,i0);i<e;i+=2)q+=a[i]*a[i];return 10*Math.log10(q/Math.max(1,(e-Math.max(0,i0))/2)+1e-12)};
+  const eo=new Float32Array(F),ei=new Float32Array(F);
+  for(let f=0;f<F;f++){const a=f*hop-hop;eo[f]=db(y,a,a+win);ei[f]=db(src,a,a+win)}
+  const act=[];for(let f=0;f<F;f++)if(eo[f]>-80&&ei[f]>-95)act.push(f);if(act.length<20)return{lift:0,applied:false};
+  const pct=(arr,p)=>{const s=Float32Array.from(arr).sort();return s[Math.min(s.length-1,Math.floor(s.length*p))]};
+  const o90=pct(act.map(f=>eo[f]),0.9),o10=pct(act.map(f=>eo[f]),0.1),i90=pct(act.map(f=>ei[f]),0.9),i10=pct(act.map(f=>ei[f]),0.1);
+  let lift=(o10-i10)-(o90-i90);if(!(lift>1.5))return{lift:Math.max(0,lift)||0,applied:false};lift=Math.min(16,lift);
+  const hi=o90-8,lo=o90-24,tgt=new Float32Array(F);
+  for(let f=0;f<F;f++){let m=-200;for(let k=f-2;k<=f+8;k++){if(k>=0&&k<F&&eo[k]>m)m=eo[k]}
+    const w=Math.max(0,Math.min(1,(hi-m)/(hi-lo)));tgt[f]=-lift*w}
+  // closing is slow (release ≈ 120 ms), opening is immediate (the look-ahead already saw the onset)
+  const g=new Float32Array(F);let cur=0;const rel=1-Math.exp(-1/12);
+  for(let f=0;f<F;f++){const t=tgt[f];cur=t>cur?t:cur+(t-cur)*rel;g[f]=cur}
+  for(let f=0;f<F-1;f++){const a=g[f],b=g[f+1];if(a===0&&b===0)continue;const i0=f*hop;
+    for(let k=0;k<hop&&i0+k<n;k++){const d=a+(b-a)*(k/hop);if(d<-0.01)y[i0+k]*=Math.pow(10,d/20)}}
+  return{lift,applied:true,floorDb:+(-lift).toFixed(1)}}
 /** Nom side: click/voice to peakDb, optional guide bed at guideDb RMS, final limit at peakDb. */
 export function masterNom(nom,sr,peakDb,guide,guideDb){
   const pk=peakAbs(nom),g=pk>1e-9?Math.pow(10,peakDb/20)/pk:1;
@@ -314,7 +338,6 @@ export function masterNom(nom,sr,peakDb,guide,guideDb){
   }
   return tpTrim(limit(y,sr,peakDb).y,peakDb);
 }
-/** 16-bit PCM WAV, no normalize (already mastered), TPDF dither, hard clamp as last resort. */
 /** Data 1.0.97: ทำดาต้า / ไฟล์พร้อมใช้ built the นอม channel from the recipe (BPM, t0) and ignored the นอม / นับเข้า lanes, so a lane the
  *  user had moved, cut or emptied sounded right in the mixdown (which plays the lanes) but not in SetSod.
  *  Re-lay the synthesized channel(s) `chs` (Float32Array[], edited in place) by those lanes' clips.
@@ -339,6 +362,7 @@ export function relayGuideByLanes(chs,sr,pad,lead,origin,lanes){
         let w=g;if(cutIn&&k<ramp)w*=(k+1)/ramp;if(cutOut&&len-1-k<ramp)w*=(len-k)/ramp;
         for(let ch=0;ch<chs.length;ch++)chs[ch][di]+=src[ch][si]*w}}}
   return true}
+/** 16-bit PCM WAV, no normalize (already mastered), TPDF dither, hard clamp as last resort. */
 export function wav16(chans,sr){
   const ch=chans.length,n=chans[0].length,bytes=n*ch*2,b=new DataView(new ArrayBuffer(44+bytes));
   const w=(o,s)=>{for(let i=0;i<s.length;i++)b.setUint8(o+i,s.charCodeAt(i))};

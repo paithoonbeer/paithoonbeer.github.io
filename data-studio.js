@@ -1,5 +1,5 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN,relayGuideByLanes} from './data-nom.js?v=1.0.97';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN,relayGuideByLanes,restoreQuiet} from './data-nom.js?v=1.0.98';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.66';
 import {mxKindFrom as mxKindFrom0,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
@@ -3509,12 +3509,14 @@ export function createStudio(ui){
     let hs=null,musicIn=music;
     if(opt.house){hs=houseSound(new Float32Array(music),sr,{glue:opt.houseGlue!==false,clamp:opt.houseGlue!==false});musicIn=hs.y}
     const mm=opt.loud!==false?masterMusic(musicIn,sr,(opt.lufs===-14||opt.lufs===-10||opt.lufs===-12)?opt.lufs:-12,opt.tpDb!=null?opt.tpDb:-1):{y:musicIn,grDb:0,lufs:null};
+    // Data 1.0.98: the compress + make-up gain lifted quiet sections (rests, breaks, stem bleed) ~13 dB relative to the loud ones — pull them back
+    let rq=null;if(opt.loud!==false&&opt.quietRestore!==false){try{rq=restoreQuiet(mm.y,music,sr)}catch(e){console.warn('restoreQuiet',e)}}
     const nm=masterNom(nom,sr,opt.clickPeakDb!=null?opt.clickPeakDb:-0.5,guide,opt.guideDb!=null?opt.guideDb:-28);
     let musicOut=mm.y,nomOut=nm;
     if(opt.trimEnd!==false){const tr=trimExportTail([musicOut],[nomOut],sr,{skipSec:opt.lead||0});if(tr.trimmed){musicOut=tr.music[0];nomOut=tr.nom[0]}}
     const chans=side==='L'?[nomOut,musicOut]:[musicOut,nomOut];
     const blob=new Blob([wav16(chans,sr)],{type:'audio/wav'});
-    return{blob,report:{lufs:mm.lufs,grDb:mm.grDb,musicPeak:peakAbs(mm.y),nomPeak:peakAbs(nm),sr,house:hs?hs.glue:null}};
+    return{blob,report:{lufs:mm.lufs,grDb:mm.grDb,musicPeak:peakAbs(mm.y),nomPeak:peakAbs(nm),sr,house:hs?hs.glue:null,quiet:rq}};
   }
   /** Auto end marker time (song s) from the rendered music. */
   function autoEndT(musicMonoBuf,t0,bpm,rate,lead){
