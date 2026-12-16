@@ -1,6 +1,6 @@
 {
-  "build": 204,
-  "ver": "1.0.213",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b204-1.0.213/SetSod.apk",
-  "notes": "1.0.213: 📱 iPad: แอปรู้จัก iPad ที่ส่งตัวตนเป็น Mac (iPadOS 13+) ถูกต้อง — งบหน่วยความจำของโปรเจกต์ stems ไม่ถูกมองเป็นคอมพิวเตอร์อีก · บันทึกการปิดแอปเองบอกขนาดเสียงที่ค้างในแรม (bufMB) ช่วยไล่สาเหตุที่ iPad ถูกระบบปิดตอนเล่นเพลง"
+  "build": 205,
+  "ver": "1.0.214",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b205-1.0.214/SetSod.apk",
+  "notes": "1.0.214: 💳 แพ็กเกจใหม่: Solo ฿290 (แยกช่องเสียงออก) · Band เล็ก 3 คน ฿790 · Band 5 คน ฿1,290 · Band ใหญ่ 8 คน ฿1,890 ต่อปี — หน้าเลือกแพ็กเกจออกแบบใหม่ · ต่ออายุได้ไม่ติดเพดานจำนวนสลิป · iPhone/iPad รุ่นเก่า (iOS 14) แนบและอ่านสลิปได้"
 }
