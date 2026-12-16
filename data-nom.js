@@ -315,6 +315,30 @@ export function masterNom(nom,sr,peakDb,guide,guideDb){
   return tpTrim(limit(y,sr,peakDb).y,peakDb);
 }
 /** 16-bit PCM WAV, no normalize (already mastered), TPDF dither, hard clamp as last resort. */
+/** Data 1.0.97: ทำดาต้า / ไฟล์พร้อมใช้ built the นอม channel from the recipe (BPM, t0) and ignored the นอม / นับเข้า lanes, so a lane the
+ *  user had moved, cut or emptied sounded right in the mixdown (which plays the lanes) but not in SetSod.
+ *  Re-lay the synthesized channel(s) `chs` (Float32Array[], edited in place) by those lanes' clips.
+ *  pad = count-in seconds baked at the head of `chs`; lead = timeline→file offset; origin = song time 0 on the timeline;
+ *  lanes = [{stem:'click'|'countin', bufDur, clips:[{start,offset,dur,gain,ed}]}].
+ *  Returns true when something was re-laid, false when every lane is untouched (the file stays byte-identical to before). */
+export function relayGuideByLanes(chs,sr,pad,lead,origin,lanes){
+  if(!chs||!chs.length||!lanes||!lanes.length||!(sr>0))return false;
+  const edited=lanes.some(t=>{const o0=t.stem==='countin'?0:origin,cl=t.clips||[];
+    return cl.length!==1||cl.some(c=>c.ed||(+c.offset||0)>0.0005||(+c.dur||0)<(+t.bufDur||0)-(+c.offset||0)-0.005||Math.abs((+c.start||0)-o0)>0.005)});
+  if(!edited)return false;
+  const n=chs[0].length,src=chs.map(c=>Float32Array.from(c)),padI=Math.round(Math.max(0,pad)*sr),ramp=Math.max(1,Math.round(0.0005*sr));
+  for(const c of chs)c.fill(0);
+  for(const t of lanes){const isCi=t.stem==='countin',base=isCi?0:padI;
+    for(const c of t.clips||[]){const o=Math.max(0,+c.offset||0),d=Math.max(0,+c.dur||0),g=c.gain!=null?+c.gain:1;
+      const s0=Math.round(base+o*sr),len=Math.round(d*sr),at=Math.round(((+c.start||0)+lead)*sr);
+      if(len<=0)continue;
+      const cutIn=o>0.0005,cutOut=o+d<(+t.bufDur||0)-0.005;
+      for(let k=0;k<len;k++){const si=s0+k,di=at+k;
+        if(si<0||si>=n||di<0||di>=n)continue;
+        if(isCi?(padI>0&&si>=padI):si<padI)continue; // count-in lane only plays the head, นอม lane only the song part → never both
+        let w=g;if(cutIn&&k<ramp)w*=(k+1)/ramp;if(cutOut&&len-1-k<ramp)w*=(len-k)/ramp;
+        for(let ch=0;ch<chs.length;ch++)chs[ch][di]+=src[ch][si]*w}}}
+  return true}
 export function wav16(chans,sr){
   const ch=chans.length,n=chans[0].length,bytes=n*ch*2,b=new DataView(new ArrayBuffer(44+bytes));
   const w=(o,s)=>{for(let i=0;i<s.length;i++)b.setUint8(o+i,s.charCodeAt(i))};

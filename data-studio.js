@@ -1,5 +1,5 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN} from './data-nom.js?v=1.0.96';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN,relayGuideByLanes} from './data-nom.js?v=1.0.97';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.66';
 import {mxKindFrom as mxKindFrom0,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
@@ -3329,6 +3329,15 @@ export function createStudio(ui){
    * Export click track for full timeline: spoken count-in baked at head, then song clicks.
    * Matches working dual-mono packs (count-in lives on the nom channel, not a separate short file).
    */
+  /** Data 1.0.97: re-lay the exported นอม/นับเข้า channel by the lanes as they sit on the timeline (moved / cut / emptied), so the file SetSod gets
+   *  matches the mixdown. Untouched lanes → no change. Only for ⏪ นับก่อน (the count-in is baked at the head, pad = its length). */
+  function applyNomLanes(buf,pad,lead,ciMode){
+    try{if(!buf||ciMode==='over')return false;
+      const lanes=state.tracks.filter(t=>t.type==='audio'&&(t.stem==='click'||t.stem==='countin')&&t.clips).map(t=>({stem:t.stem,clips:t.clips.map(c=>({start:+c.start||0,offset:+c.offset||0,dur:+c.dur||0,gain:c.gain!=null?c.gain:1,ed:c.ed?1:0})),
+        bufDur:Math.max(0,...t.clips.map(c=>{const b=state.buffers.get(c.buf);return b?b.duration:0}))}));
+      const chs=[];for(let c=0;c<buf.numberOfChannels;c++)chs.push(buf.getChannelData(c));
+      return relayGuideByLanes(chs,buf.sampleRate,pad,lead,musicStart(),lanes)
+    }catch(e){console.warn('nom lanes',e);return false}}
   function subOf(opt){const s=+opt.sub;if(s===2||s===3||s===4)return s;const i=meterInfo(opt.meter);return i&&i.sub>1?i.sub:1}
   function makeExportClickBuf(musicDur,bpm,sr,opt){
     opt=opt||{};sr=sr||nativeSr();bpm=Math.max(40,Math.min(240,+bpm||120));
@@ -3935,7 +3944,7 @@ export function createStudio(ui){
     renderAll,toggleRecord,getDur:dur,fmt,
     laneAudioLR,laneLevel,setLanesMS,restyleLanes,fitLanes,laneOrder,renderTracks,renderArrange,waveEnvelope,fineParent:isFineParent,FINE_PARTS:()=>Object.fromEntries(Object.entries(FINE).map(([k,v])=>[k,v.parts.map(p=>({key:p.key,name:p.name,color:p.color}))])),
     fineSplit,queueKaraoke,refreshLanes(){applyLiveMix();renderTracks();renderMixer()},setPush(on){state.push=!!on;return state.push},getPush:()=>!!state.push,setKeep(on){on=!!on;if(state.keep===on)return state.keep;state.keep=on;state._heard=null;scheduleHeard();return state.keep},getKeep:()=>!!state.keep,setDefizz,getDefizz:()=>state.defizz!==false,KEEP_CLARITY,glueInfo:()=>state._glue||null,applyStemMutes,renderTrackWav,renderMusicMono,fadeHardStarts,fadeFileStart,musicEndSec,trimExportTail,splitDualWav,heardGain,ensureMixScales,ensureHeard,needsHeard,heardReady,setMaxCut,getMaxCut:()=>!!state.maxCut,setDeepClean,getDeepClean:()=>!!state.deepClean,mixerInfo:()=>{const p=state._pull;return{mode:p?(p.wl?'worklet':'scriptprocessor'):null,wlReady:!!(state._wl&&state._wl.ready),wlErr:state._wl?.err||null,under:p?.wl?p.wl.under:null,cuts:p?.wl?p.wl.cuts:null}},setUnmix(o){Object.assign(UNMIX,o||{});state._heard=null;scheduleHeard();return{...UNMIX}},makeDualMonoBlob,makeExportClickBuf,houseSound,
-    makeClickWav,makeFlourishWav,bufToWavBlob,nativeSr,detectBeatGrid,relockBeat,nudgeNom,playheadT,
+    applyNomLanes,makeClickWav,makeFlourishWav,bufToWavBlob,nativeSr,detectBeatGrid,relockBeat,nudgeNom,playheadT,
     copySelected,pasteClipboard,ensureMidiInst,MIDI_INST,scrubTo,
     selectSection,selectBetweenMarkers,getSection:()=>state.secSel?{...state.secSel}:null,setSecArm,secArmed:()=>!!state.secArm,
     sectionSplit:t=>sectionOp('split',t),sectionDelete:()=>sectionOp('delete'),sectionDuplicate:()=>sectionOp('dup'),sectionMove:P=>sectionOp('move',P),
