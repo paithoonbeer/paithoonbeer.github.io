@@ -306,6 +306,32 @@ export function houseSound(x,sr,opt){
   glue.clarity=clar&&clar.applied?clar.gains:null;
   return{y,glue};
 }
+/** Data 1.0.101 🔇 gateQuiet: a stretch of the music that is "silent" (a break, an intro gap, a bar with the vocal lane muted) must be silent —
+ *  but the AI stems leave a faint ghost of the vocal / bleed in it (−45…−60 dB under the loud parts). Find stretches ≥ 0.4 s that stay
+ *  more than 40 dB under the song's loud level (90th-percentile 20 ms RMS; opens again above −36 dB), and cut them to true silence:
+ *  fade out over 60 ms (after a 50 ms hold) and fade back in over 20 ms that END at the first loud sample (look-ahead, an onset is never cut).
+ *  Quiet-but-real passages (soft intro, fade tail above −40 dB) and short dips between notes are untouched. chs edited in place;
+ *  opt.det = signal to detect on (default: sum of chs). */
+export function gateQuiet(chs,sr,opt){
+  opt=opt||{};const n=chs[0].length,hop=Math.max(1,Math.round(sr*0.01)),F=Math.floor(n/hop);if(F<60)return{applied:false,runs:0,closedSec:0};
+  let det=opt.det;if(!det){det=new Float32Array(n);for(const c of chs)for(let i=0;i<n;i++)det[i]+=c[i]/chs.length}
+  const cs=new Float64Array(n+1);for(let i=0;i<n;i++)cs[i+1]=cs[i]+det[i]*det[i];
+  const e=new Float32Array(F);for(let f=0;f<F;f++){const a=Math.max(0,f*hop-(hop>>1)),b=Math.min(n,a+2*hop);e[f]=10*Math.log10((cs[b]-cs[a])/Math.max(1,b-a)+1e-14)}
+  const act=[];for(let f=0;f<F;f++)if(e[f]>-90)act.push(e[f]);if(act.length<60)return{applied:false,runs:0,closedSec:0};
+  act.sort((p,q)=>p-q);const ref=act[Math.floor(act.length*0.9)],T=opt.depthDb||40,closeT=ref-T,openT=ref-T+4;
+  const runs=[];let closed=false,s0=0;
+  for(let f=0;f<F;f++){if(!closed&&e[f]<closeT){closed=true;s0=f}else if(closed&&e[f]>openT){closed=false;runs.push([s0,f])}}
+  if(closed)runs.push([s0,F]);
+  const minRun=opt.minRun||40,hold=5,fo=Math.round(sr*0.06),fi=Math.round(sr*0.02);let closedSamples=0,kept=0;const list=[];
+  const g=new Float32Array(n).fill(1);
+  for(const [a,b] of runs){if(b-a<minRun)continue;let sa=(a+hold)*hop,sb=Math.min(n,b*hop);if(sb-sa<fo+fi)continue;
+    for(let i=sa;i<sb;i++){const d=i-sa;g[i]=d<fo?0.5+0.5*Math.cos(Math.PI*d/fo):0}
+    // fade-in that ends exactly at sb (look-ahead): fi samples before sb rise 0 → 1
+    for(let i=Math.max(sa,sb-fi);i<sb;i++){const u=(i-(sb-fi))/fi;g[i]=Math.max(g[i],0.5-0.5*Math.cos(Math.PI*u))}
+    closedSamples+=sb-sa;kept++;list.push([+(sa/sr).toFixed(2),+(sb/sr).toFixed(2)])}
+  if(!kept)return{applied:false,runs:0,closedSec:0,refDb:+ref.toFixed(1)};
+  for(const c of chs)for(let i=0;i<n;i++)if(g[i]!==1)c[i]*=g[i];
+  return{applied:true,runs:kept,closedSec:+(closedSamples/sr).toFixed(1),refDb:+ref.toFixed(1),list}}
 /** Data 1.0.100 🧼 cleanSwish: the AI stems leave a faint "ซ่า / วูบวาบ" under the music — steady lines (≈9/13/15 kHz) and little blotches of
  *  high-frequency bleed that blink on and off (musical noise). The music itself never sits that far under its own loudest part, so:
  *  per bin (≥1.5 kHz) track the noise floor = minimum of the last/next ~1.5 s (min-statistics), Wiener-attenuate what is only a few dB

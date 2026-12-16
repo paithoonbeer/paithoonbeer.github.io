@@ -1,5 +1,5 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN,relayGuideByLanes,restoreQuiet,clarityEQ,cleanSwish} from './data-nom.js?v=1.0.100';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN,relayGuideByLanes,restoreQuiet,clarityEQ,cleanSwish,gateQuiet} from './data-nom.js?v=1.0.101';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.66';
 import {mxKindFrom as mxKindFrom0,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
@@ -3032,6 +3032,7 @@ export function createStudio(ui){
     // 1.0.33: music = exactly what is heard (mix − muted stems, solo, volume) — summing AI lanes ≠ the song
     const musicBuf=await renderMusicMono(null,sr,0,length/sr,2);
     fadeHardStarts(musicBuf,sr,EDGE_IN,musicStart()); // 1.0.74: 4 ms fade-in at the in-point (and any other hard start)
+    try{const mg=[];for(let c=0;c<musicBuf.numberOfChannels;c++)mg.push(musicBuf.getChannelData(c));gateQuiet(mg,sr)}catch(e){console.warn('gateQuiet',e)} // 1.0.101: music only (นอม is mixed in after this)
     const endAuto=(state.recipe&&state.recipe.endAuto)!==false;
     const musEnd=musicEndSec(musicBuf,sr,musicStart());
     if(endAuto&&musEnd>0.5)length=Math.min(length,Math.max(1,Math.ceil((musEnd+EDGE_TAIL)*sr)));
@@ -3506,6 +3507,7 @@ export function createStudio(ui){
     const n=Math.max(musicMonoBuf.length,nomBuf.length);
     const pad=x=>{if(!x)return null;if(x.length===n)return x;const o=new Float32Array(n);o.set(x.subarray(0,Math.min(n,x.length)));return o};
     const music=pad(mono(musicMonoBuf)),nom=pad(mono(nomBuf)),guide=opt.guideBuf?pad(mono(opt.guideBuf)):null;
+    if(opt.gate!==false){try{gateQuiet([music],sr)}catch(e){console.warn('gateQuiet',e)}} // 1.0.101: silent stretches = true silence (no vocal ghost)
     if(opt.swish!==false){try{cleanSwish([music],sr)}catch(e){console.warn('cleanSwish',e)}} // 1.0.100: AI-stem hiss / blinking HF bleed out of the music side
     fadeHardStarts([music],sr,EDGE_IN,opt.lead);fadeFileStart([nom],sr);if(guide)fadeFileStart([guide],sr);
     // 1.0.55 🏠 house sound on the music side only (nom/click untouched); target −12 LUFS, never above the −11 cap, TP ≤ −1 dBTP
