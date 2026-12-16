@@ -370,6 +370,39 @@ export function cleanSwish(chs0,sr,opt){
   // lowpass half of the spectrum was written conjugate-symmetric only for k≥k0 mirrors; untouched bins stay exact (re/im were not modified below k0)
   for(let c=0;c<chs.length;c++){const ch=chs0[c],oc=out[c];for(let i=0;i<n0;i++){const w=ws[i+N];ch[i]=w>1e-3?oc[i+N]/w:ch[i]}}
   return{applied:true,meanReduceDb:+(sumDb/Math.max(1,cnt)).toFixed(2)}}
+/** Data 1.0.104 — split a lane into its PERCUSSIVE part (claps, ticks: broadband, short) and the rest (held notes / sung harmonies).
+ *  The karaoke split puts the song's handclaps and the choir into one "backing" lane; the choir is what should leave the music side, the claps are music.
+ *  Harmonic–percussive masks on a 2048/1024 STFT: |X| averaged along TIME (steady partials stay high) vs along FREQUENCY (a click is flat across bins);
+ *  gain = sharpened Pm²/(Pm²+Hm²). Returns {perc:[Float32Array…]} (new arrays, same length; rest = input − perc, so the two always add back to the input),
+ *  or null when the lane is too short. Yields to the page every ~200 frames. */
+export async function hpssSplit(chs0,sr,opt){
+  opt=opt||{};const N=2048,H=1024,n0=chs0[0].length,B=N/2+1;if(n0<N*16)return null;
+  const n=n0+2*N,chs=chs0.map(c=>{const p=new Float32Array(n);p.set(c,N);return p});
+  const win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=Math.sqrt(0.5-0.5*Math.cos(2*Math.PI*i/N));
+  const F=Math.floor((n-N)/H)+1,re=new Float32Array(N),im=new Float32Array(N),M=new Float32Array(F*B);
+  const yieldNow=()=>new Promise(r=>setTimeout(r,0));
+  for(let f=0;f<F;f++){
+    for(const ch of chs){for(let i=0;i<N;i++){re[i]=ch[f*H+i]*win[i];im[i]=0}fftInPlace(re,im);for(let k=0;k<B;k++)M[f*B+k]+=Math.sqrt(re[k]*re[k]+im[k]*im[k])/chs.length}
+    if((f&255)===255)await yieldNow()}
+  const TH=(opt.tHalf!=null?opt.tHalf:6)|0,FH=(opt.fHalf!=null?opt.fHalf:8)|0,SH=opt.sharp!=null?opt.sharp:2;
+  const G=new Float32Array(F*B),sum=new Float64Array(B),pre=new Float64Array(B+1),hv=new Float32Array(B),HS=(opt.hSpread!=null?opt.hSpread:3)|0,BETA2=Math.pow(opt.beta!=null?opt.beta:2.5,2); /* a steady region (Pm≈Hm) must lean harmonic: a click needs Pm well above Hm */
+  let hi=-1,lo=0;
+  for(let f=0;f<F;f++){
+    while(hi<Math.min(F-1,f+TH)){hi++;const o=hi*B;for(let k=0;k<B;k++)sum[k]+=M[o+k]}
+    while(lo<f-TH){const o=lo*B;for(let k=0;k<B;k++)sum[k]-=M[o+k];lo++}
+    const cnt=hi-lo+1,o=f*B;pre[0]=0;for(let k=0;k<B;k++)pre[k+1]=pre[k]+M[o+k];for(let k=0;k<B;k++)hv[k]=sum[k]/cnt;
+    for(let k=0;k<B;k++){const a=Math.max(0,k-FH),b=Math.min(B-1,k+FH),pm=(pre[b+1]-pre[a])/(b-a+1);let hm=0;for(let j=Math.max(0,k-HS);j<=Math.min(B-1,k+HS);j++)if(hv[j]>hm)hm=hv[j];
+      const p2=pm*pm,h2=hm*hm*BETA2,mp=p2/(p2+h2+1e-20),mp2=Math.pow(mp,SH),mh2=Math.pow(1-mp,SH);G[o+k]=mp2/(mp2+mh2+1e-20)}
+    if((f&255)===255)await yieldNow()}
+  const out=chs.map(()=>new Float32Array(n)),ws=new Float32Array(n);
+  for(let f=0;f<F;f++){
+    for(let c=0;c<chs.length;c++){const ch=chs[c];for(let i=0;i<N;i++){re[i]=ch[f*H+i]*win[i];im[i]=0}fftInPlace(re,im);
+      for(let k=0;k<B;k++){const g=G[f*B+k];re[k]*=g;im[k]*=g;if(k>0&&k<N/2){re[N-k]=re[k];im[N-k]=-im[k]}}
+      for(let i=0;i<N;i++)im[i]=-im[i];fftInPlace(re,im);const oc=out[c];for(let i=0;i<N;i++)oc[f*H+i]+=re[i]/N*win[i]}
+    for(let i=0;i<N;i++)ws[f*H+i]+=win[i]*win[i];
+    if((f&255)===255)await yieldNow()}
+  const perc=chs0.map((c,ci)=>{const r=new Float32Array(n0),oc=out[ci];for(let i=0;i<n0;i++){const w=ws[i+N];r[i]=w>1e-3?oc[i+N]/w:c[i]}return r});
+  return{perc}}
 /** Data 1.0.99 🔎 clarity: "อู้อี้" = too much 200–500 Hz body next to the voice/keys band and too little 2–6 kHz presence / air.
  *  Measures the song's own balance (energy of each band relative to 500 Hz–2 kHz) and compares it with the clear reference
  *  (เด๋อ: 200–500 −0.4 dB, 2–6 kHz −7.2 dB, 6–16 kHz −21.1 dB). A song already at/below those numbers is untouched; otherwise

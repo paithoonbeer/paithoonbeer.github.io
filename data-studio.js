@@ -1,5 +1,5 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN,relayGuideByLanes,restoreQuiet,clarityEQ,cleanSwish,gateQuiet} from './data-nom.js?v=1.0.103';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN,relayGuideByLanes,restoreQuiet,clarityEQ,cleanSwish,gateQuiet,hpssSplit} from './data-nom.js?v=1.0.104';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.66';
 import {mxKindFrom as mxKindFrom0,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
@@ -777,8 +777,23 @@ export function createStudio(ui){
     if(state.deepClean)Object.assign(UNMIX,UNMIX_CLEAN);
     else Object.assign(UNMIX,UNMIX_DEFAULT);
     state._heard=null;state.dirty=true;applyLiveMix();renderTracks();scheduleHeard();return state.deepClean}
+  /** 1.0.104: the karaoke split puts the choir AND the song's handclaps in the "backing" lane. When the music side is built from the original with lanes taken out
+   *  (needsHeard), the lane's sustained harmonies would stay in the music as ghost vocals. So the lane is split once (hpssSplit): its percussive part stays heard,
+   *  the sustained part is treated as a muted lane (taken out of the bed). Off in 🎹 เก็บคีย์ (that mode keeps the chorus on purpose) and when the lane is muted.
+   *  Opt out: localStorage 'bp-data-bkperc' = '0'. */
+  function bkPercOn(){try{return localStorage.getItem('bp-data-bkperc')!=='0'}catch(e){return true}}
+  async function bkSplitOf(b){
+    if(!state._bkS)state._bkS=new Map();
+    if(state._bkS.has(b))return state._bkS.get(b);
+    let res=null;
+    try{
+      const chs=[Float32Array.from(b.getChannelData(0))];if(b.numberOfChannels>1)chs.push(Float32Array.from(b.getChannelData(1)));
+      const r=await hpssSplit(chs,b.sampleRate);
+      if(r&&r.perc&&r.perc.length===chs.length){res={p:r.perc,h:r.perc.map((p,c)=>{const o=chs[c],h=new Float32Array(o.length);for(let i=0;i<o.length;i++)h[i]=o[i]-p[i];return h})}}
+    }catch(e){res=null}
+    state._bkS.set(b,res);return res}
   function heardKey(){
-    const mt=musicTracks();return mt.map(t=>t.id+':'+heardGain(t,t.clips[0]).toFixed(3)+':'+(t.clips[0].mixScale!=null?(+t.clips[0].mixScale).toFixed(4):'1')+':'+t.clips[0].buf+':'+eqKey(t.eq)+':'+eqKey(cutOf(t))).join('|')+'#'+(state.mixBuf?state.mixBuf.length:0)+'#'+[UNMIX.GAMMA,UNMIX.FLOOR,UNMIX.TF,UNMIX.FF,UNMIX.RESID,UNMIX.SOFT,UNMIX.SOFT_FLOOR,UNMIX.SOFT_EXP,state.deepClean?1:0,state.keep?1:0].join('/');
+    const mt=musicTracks();return mt.map(t=>t.id+':'+heardGain(t,t.clips[0]).toFixed(3)+':'+(t.clips[0].mixScale!=null?(+t.clips[0].mixScale).toFixed(4):'1')+':'+t.clips[0].buf+':'+eqKey(t.eq)+':'+eqKey(cutOf(t))).join('|')+'#'+(state.mixBuf?state.mixBuf.length:0)+'#'+[UNMIX.GAMMA,UNMIX.FLOOR,UNMIX.TF,UNMIX.FF,UNMIX.RESID,UNMIX.SOFT,UNMIX.SOFT_FLOOR,UNMIX.SOFT_EXP,state.deepClean?1:0,state.keep?1:0,bkPercOn()?1:0].join('/');
   }
   /** the clean render is needed when a lane is muted / below 25 % (extra cleaning) or an audible lane has EQ (1.0.37);
    *  otherwise mix + (g−1)·stem is exact */
@@ -802,11 +817,20 @@ export function createStudio(ui){
     const from=state.playing?Math.max(0,srcAtT(playheadT())+0.3):0; // a bit ahead of the playhead (source time — 1.0.77 sections)
     job.p=(async()=>{
       ui.onUnmix?.(0);
-      const out=await renderHeard({mix:{L:mb.getChannelData(0),R:mb.numberOfChannels>1?mb.getChannelData(1):mb.getChannelData(0)},sr:mb.sampleRate,startSec:from,target:job.T,
-        stems:mt.map(t=>{const b=state.buffers.get(t.clips[0].buf);let g=heardGain(t,t.clips[0]),eq=t.eq,role=null;
+      const bkS=new Map(); // 1.0.104: backing lane → {p,h}
+      if(bkPercOn()&&!state.keep)for(const t of mt){if(t.stem!=='backing'||!(heardGain(t,t.clips[0])>0))continue;const b0=state.buffers.get(t.clips[0].buf);if(!b0)continue;const s=await bkSplitOf(b0);if(state._heard!==job)return null;if(s)bkS.set(t,s)}
+      const stemsIn=[];
+      for(const t of mt){const b=state.buffers.get(t.clips[0].buf);let g=heardGain(t,t.clips[0]),eq=t.eq,role=null;
           if(state.keep&&g>0&&t.stem==='backing'){g*=Math.pow(10,KEEP_CLARITY.liftDb/20);eq=keepClarityEq(t.eq);role='chorus'}
           else if(state.keep&&g>0&&(t.stem==='keys'||t.stem==='other'))role='masker';
-          return{L:b.getChannelData(0),R:b.numberOfChannels>1?b.getChannelData(1):b.getChannelData(0),g,scale:t.clips[0].mixScale!=null?+t.clips[0].mixScale:1,eq,cut:cutOf(t),role};}),
+          const sc=t.clips[0].mixScale!=null?+t.clips[0].mixScale:1,sp=bkS.get(t);
+          if(sp){const two=sp.p.length>1;
+            stemsIn.push({L:sp.p[0],R:two?sp.p[1]:sp.p[0],g,scale:sc,eq,cut:cutOf(t),role}); // claps stay heard
+            stemsIn.push({L:sp.h[0],R:two?sp.h[1]:sp.h[0],g:0,scale:sc,eq:{lo:0,mid:0,hi:0},cut:cutOf(t),role:null}); // sustained choir: taken out like a muted lane
+            continue}
+          stemsIn.push({L:b.getChannelData(0),R:b.numberOfChannels>1?b.getChannelData(1):b.getChannelData(0),g,scale:sc,eq,cut:cutOf(t),role})}
+      const out=await renderHeard({mix:{L:mb.getChannelData(0),R:mb.numberOfChannels>1?mb.getChannelData(1):mb.getChannelData(0)},sr:mb.sampleRate,startSec:from,target:job.T,
+        stems:stemsIn,
         onProgress:p=>{if(state._heard===job)ui.onUnmix?.(Math.min(0.85,p*0.85))},cancelled:()=>state._heard!==job});
       if(!out||state._heard!==job){return null}
       let L=out.L,R=out.R;
