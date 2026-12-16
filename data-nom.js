@@ -280,6 +280,7 @@ export function houseSound(x,sr,opt){
     const a0=(A+1)+(A-1)*c+sA;return[A*((A+1)-(A-1)*c+sA)/a0,2*A*((A-1)-(A+1)*c)/a0,A*((A+1)-(A-1)*c-sA)/a0,-2*((A-1)+(A+1)*c)/a0,((A+1)+(A-1)*c-sA)/a0]};
   const hp=(f,Q)=>{const w=2*Math.PI*f/sr,al=Math.sin(w)/(2*Q),c=Math.cos(w),a0=1+al;return[(1+c)/2/a0,-(1+c)/a0,(1+c)/2/a0,-2*c/a0,(1-al)/a0]};
   let y=x;for(const k of [hp(40,0.7071),ls(130,-2.5,1),pk(3200,1.5,0.7)])y=biq(y,k[0],k[1],k[2],k[3],k[4]);
+  let clar=null;if(opt.clarity!==false){try{y=Float32Array.from(y);clar=clarityEQ([y],sr)}catch(e){clar=null}}
   // transient clamp (gain only goes down): the loudest ~pct of samples are drum/transient peaks that cap the whole song's loudness;
   // tame them by at most maxDb with 2 ms look-ahead so every song can reach the same target without crackle. Skipped when 📢 already did it.
   let clampGr=0;
@@ -302,8 +303,34 @@ export function houseSound(x,sr,opt){
         g=gr>g?aA*g+(1-aA)*gr:aRel*g+(1-aRel)*gr;if(g>mx)mx=g;y[i]*=Math.pow(10,-g/20)}
       glue={thr:+thr.toFixed(1),maxGr:+mx.toFixed(2),clampGr:+clampGr.toFixed(2)}}
   }
+  glue.clarity=clar&&clar.applied?clar.gains:null;
   return{y,glue};
 }
+/** Data 1.0.99 🔎 clarity: "อู้อี้" = too much 200–500 Hz body next to the voice/keys band and too little 2–6 kHz presence / air.
+ *  Measures the song's own balance (energy of each band relative to 500 Hz–2 kHz) and compares it with the clear reference
+ *  (เด๋อ: 200–500 −0.4 dB, 2–6 kHz −7.2 dB, 6–16 kHz −21.1 dB). A song already at/below those numbers is untouched; otherwise
+ *  a gentle bell cut at 320 Hz (max −5 dB) and bells at 3.6 kHz (max +3 dB) / 9 kHz (max +3 dB) close ~100 % / 80 % / 60 % of the gap.
+ *  Several channels share one curve (stereo image stays put). Returns {gains,measure}; y is edited in place. */
+export const CLARITY_REF={mud:-0.4,pres:-7.2,air:-21.1};
+function fftInPlace(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len,wr=Math.cos(a),wi=Math.sin(a);for(let i=0;i<n;i+=len){let cr=1,ci=0;for(let k=0;k<len/2;k++){const u=i+k,v=u+len/2,xr=re[v]*cr-im[v]*ci,xi=re[v]*ci+im[v]*cr;re[v]=re[u]-xr;im[v]=im[u]-xi;re[u]+=xr;im[u]+=xi;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+/** Welch power spectrum (Hann, 4096) over at most ~300 frames spread across the song → band powers relative to 500 Hz–2 kHz, in dB. */
+export function clarityMeasure(x,sr){
+  const N=4096,w=new Float32Array(N);for(let i=0;i<N;i++)w[i]=0.5-0.5*Math.cos(2*Math.PI*i/N);
+  const F=Math.floor((x.length-N)/N);if(F<4)return{mud:0,pres:0,air:0};const step=Math.max(1,Math.floor(F/300)),P=new Float64Array(N/2),re=new Float32Array(N),im=new Float32Array(N);
+  for(let f=0;f<F;f+=step){const s=f*N;for(let i=0;i<N;i++){re[i]=x[s+i]*w[i];im[i]=0}fftInPlace(re,im);for(let k=0;k<N/2;k++)P[k]+=re[k]*re[k]+im[k]*im[k]}
+  const band=(a,b)=>{let q=0;for(let k=Math.ceil(a*N/sr);k<Math.min(N/2,Math.floor(b*N/sr));k++)q+=P[k];return q+1e-18},ref=band(500,2000),d=v=>10*Math.log10(v/ref);
+  return{mud:d(band(200,500)),pres:d(band(2000,6000)),air:d(band(6000,16000))}}
+export function clarityEQ(chs,sr,opt){
+  opt=opt||{};const n=chs[0].length;if(n<sr)return{applied:false,gains:null,measure:null};
+  const mono=new Float32Array(n);for(const c of chs)for(let i=0;i<n;i++)mono[i]+=c[i]/chs.length;
+  const m=clarityMeasure(mono,sr),R=CLARITY_REF,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const g={mud:-cl((m.mud-R.mud)*1.0,0,5),pres:cl((R.pres-m.pres)*0.8,0,3),air:cl((R.air-m.air)*0.6,0,3)};
+  if(opt.dry||(Math.abs(g.mud)<0.3&&g.pres<0.3&&g.air<0.3))return{applied:false,gains:g,measure:m};
+  const pk=(f,gd,Q)=>{const A=Math.pow(10,gd/40),w=2*Math.PI*f/sr,al=Math.sin(w)/(2*Q),c=Math.cos(w),a0=1+al/A;return[(1+al*A)/a0,-2*c/a0,(1-al*A)/a0,-2*c/a0,(1-al/A)/a0]};
+  const ks=[];if(g.mud<-0.3)ks.push(pk(320,g.mud,0.8));if(g.pres>=0.3)ks.push(pk(3600,g.pres,0.9));if(g.air>=0.3)ks.push(pk(9000,g.air,0.7));
+  for(const ch of chs){let y=ch;for(const k of ks)y=biqRun(y,k[0],k[1],k[2],k[3],k[4]);ch.set(y)}
+  return{applied:true,gains:g,measure:m}}
 /** Data 1.0.98: the mastering chain (crest compressor + house clamp/glue, then make-up gain to −12 LUFS) squeezes the loud parts and lifts
  *  EVERYTHING by the make-up gain, so a song's quiet sections (a rest, a break, hiss / stem bleed) came out ~13 dB louder relative to the
  *  loud ones than in the song — "the silent bar isn't silent". This undoes that lift: measure how much louder the quiet frames got vs the
