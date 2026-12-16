@@ -1,7 +1,7 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
 import {mxKindFrom,MXPRE,mx13Resolve,vocalOpen,envFollowDt,duckLin,duckedKind} from './mx13.js';
-const APPV='1.0.210';
+const APPV='1.0.211';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -361,7 +361,7 @@ function render(){setTimeout(sync);{const mm=$('main');if(mm){if(view!=='P')mm._
   <input id="sq" type="search" placeholder="🔍 ค้นเพลงในลิสต์ / เพิ่มเพลงเข้าลิสต์" autocomplete="off" style="margin-top:10px;width:100%"><div id="sqr"></div></div>
   <ul id="setul">${SET.map((id,i)=>{const s=SONG.get(id);if(!s)return missRow83(id,i);
    // v1.0.48: put ☰ grip first (away from ✕) so accidental taps near remove do not start a drag
-   return item({...s,t:(i+1)+'. '+s.t},`<span class="dh" data-dh="${i}" title="ลากเพื่อย้าย" aria-label="ลากเพื่อย้าย">☰</span>${fileOf(s)?fldBtn(fileOf(s)):''}<button class="add rmb" data-rm="${i}" aria-label="ลบออกจากลิสต์">✕</button>`,1)}).join('')||'<li class="small empty"><span class="ei">🎤</span>ยังไม่มีเพลง — กด ＋ ที่รายชื่อเพลงเพื่อเพิ่ม</li>'}</ul>`;/*v1.84.10: same Tonight HTML still mounted → keep DOM (no flash)*/if(!(m.__hS===HS&&m.querySelector('#setul'))){m.__hS=HS;m.innerHTML=HS}
+   return item({...s,t:(i+1)+'. '+s.t},`<span class="dh" data-dh="${i}" title="ลากเพื่อย้าย" aria-label="ลากเพื่อย้าย">☰</span>${fileOf(s)?fldBtn(fileOf(s)):''}<button class="add rmb" data-rm="${i}" aria-label="ลบออกจากลิสต์">✕</button>`,1)}).join('')||'<li class="small empty"><span class="ei">🎤</span>ยังไม่มีเพลง — กด ＋ ที่รายชื่อเพลงเพื่อเพิ่ม</li>'}</ul>`;/*v1.84.10: same Tonight HTML still mounted → keep DOM (no flash)*/if(!(m.__hS===HS&&m.querySelector('#setul'))){const sk=scrollKeep();m.__hS=HS;m.innerHTML=HS;window.__bdSk={o:sk,t:Date.now()};scrollBack(sk)}
   {const TL=setTotLabel(),el=$('stoth');if(el){const tx='คืนนี้ · '+TL;if(el.textContent!==tx)el.textContent=tx;const h2=el.closest('h2');if(h2)h2.setAttribute('aria-label','เพลย์ลิสต์คืนนี้ '+TL)}}try{svCurPaint()}catch(e){}try{updateNx()}catch(e){}};
   drawAuto();$('chk').onclick=check;$('dlall').onclick=()=>enqueue(SET);$('clr').onclick=async()=>{if(confirm('ล้างเพลย์ลิสต์คืนนี้?')){SET=[];svCurClear();await saveSet();render()}}}
  else{const X=[...SONG.values()].filter(s=>s.X);m.innerHTML=`<div class="sec"><h2>📥 นำเพลงเข้าเครื่อง</h2>
@@ -3237,7 +3237,13 @@ function bdSHtml(){let h='',n=0;for(const b of BD.bands){const r=bdRole(b),ls=BD
  return {h,n}}
 function bdSDraw(){const m=$('main');let el=$('bdsec')||bdSDraw.el;if(!CLD.user||!BD.bands.length||view!='S'||!m){if(el){el.remove();if(!CLD.user||!BD.bands.length){bdSDraw.el=null;BD.sh=''}}return}
  if(el&&!m.contains(el)){const lb=$('lvbar');if(lb)lb.after(el);else m.prepend(el)}if(!el||!m.contains(el)){el=document.createElement('details');bdSDraw.el=el;el.id='bdsec';el.className='bdsec';el.innerHTML='<summary></summary><div class="bdsi"></div>';const lb=$('lvbar');if(lb)lb.after(el);else m.prepend(el);BD.sh='';el.addEventListener('click',bdSClick)}
- const {h,n}=bdSHtml(),nn=bdNew(),sm=`👥 ลิสต์ของวง (${n})`+(nn?` · ใหม่ ${nn}`:'');if(nn&&!el.open&&el.dataset.nn!==String(nn)){el.open=true}el.dataset.nn=String(nn);const su=el.querySelector('summary');if(su.dataset.t!==sm){su.dataset.t=sm;su.textContent=sm}if(h!==BD.sh){BD.sh=h;el.querySelector('.bdsi').innerHTML=h}}
+ const {h,n}=bdSHtml(),nn=bdNew(),sm=`👥 ลิสต์ของวง (${n})`+(nn?` · ใหม่ ${nn}`:'');if(nn&&!el.open&&el.dataset.nn!==String(nn)){el.open=true}el.dataset.nn=String(nn);const su=el.querySelector('summary');if(su.dataset.t!==sm){su.dataset.t=sm;su.textContent=sm}if(h!==BD.sh){const sk=scrollKeep();BD.sh=h;el.querySelector('.bdsi').innerHTML=h;scrollBack(sk)}
+ {const k=window.__bdSk;if(k&&Date.now()-k.t<1500){scrollBack(k.o);requestAnimationFrame(()=>scrollBack(k.o))}}}
+// 1.0.211: iPad/iPhone Home Screen app scrolls the BODY. Redrawing the band list (or remounting Tonight) empties/shortens the page for a moment → the browser clamps scrollTop to 0 and the list "jumps to the top by itself". Remember the scroll offset before the redraw and put it back after.
+function scrollEls(){return [document.scrollingElement,document.body,$('main')].filter((e,i,a)=>e&&a.indexOf(e)===i)}
+function scrollKeep(){return scrollEls().map(e=>[e,e.scrollTop])}
+function scrollBack(o){for(const [e,t] of o)if(t>0&&e.scrollTop<t)e.scrollTop=t}
+['touchstart','wheel','keydown'].forEach(ev=>addEventListener(ev,()=>{window.__bdSk=null},{capture:true,passive:true}));
 function bdSeen(){try{return JSON.parse(localStorage.getItem('bp-bdseen')||'[]')}catch(e){return []}}
 function bdNew(){const s=bdSeen();let c=0;for(const b of BD.bands)for(const l of BD.lists[b.id]||[])if(!s.includes(l.id)&&!(LIVE&&LIVE.id===l.id))c++;return c}
 function bdMarkSeen(){const ids=[];for(const b of BD.bands)for(const l of BD.lists[b.id]||[])ids.push(l.id);try{localStorage.setItem('bp-bdseen',JSON.stringify(ids.slice(-300)))}catch(e){}}
@@ -4372,7 +4378,7 @@ window.__ui66={tidy:tidy66,more:more66Open};
 
 // ===== v1.70: notification bell (band activity + system notices) · one-tap “+ เพิ่มเพลงให้วง” · per-song upload/cached status =====
 const NT={a:{},un:{},sys:null,sun:null,have:{},hun:{},hw:{}};
-const NTCHG={'1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
+const NTCHG={'1.0.211':'📱 iPad/iPhone: เลื่อนรายการลิสต์ของวงแล้วไม่เด้งกลับขึ้นบนสุดเองอีก','1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
 '1.0.209':'🧾 ส่งสลิปแพ็กเกจ: อ่าน QR บนสลิปได้เก่งขึ้น (ใช้ตัวอ่านของเครื่องก่อน แล้วสแกนซ้ำตามมุมสลิปและขยายภาพที่เล็ก/ครอป) · ถ้ายังอ่านไม่ได้ ข้อความบอกวิธีแคปสลิปที่ถูกต้องและช่องทางติดต่อทีมงานให้เปิดสิทธิ์ให้ · 🔒 เชิญสมาชิกไม่ได้ — บอกสาเหตุชัดเจน: การเชิญ (อีเมล / รหัส / QR) ต้องใช้แพ็กเกจ Band ของเจ้าของวง ถ้าบัญชีเจ้าของเป็น Pro หรือฟรี จะขึ้นข้อความนี้แทน “วงเต็มแล้ว / รหัสหมดอายุ” ที่ทำให้งง · สร้างวงใหม่แล้วไม่หลอกว่ามี QR ทั้งที่ยังเชิญไม่ได้',
 '1.0.208':'👥 หน้า 2 เด็ค: ปุ่มลิสต์ (ไอคอนรายการข้างปุ่มแชร์) เปิดลิสต์ของวงได้เลย — เปิดลิสต์ · ▶ ใช้ทั้งวงคืนนี้ · ✏️ เปลี่ยนชื่อ · ลบ ไม่ต้องไปหน้าคืนนี้ (ลิสต์ที่บันทึกไว้อยู่ในปุ่ม “📂 ลิสต์ที่บันทึก”) · เอาปุ่ม “แชร์” ที่ซ้ำซ้อนออกจากหัวลิสต์',
 '1.0.207':'👥 ลิสต์ของวง: ทุกคนสร้างลิสต์ได้และเห็นกันหมด · แต่ละคนเปิดลิสต์ที่ตัวเองเลือก ระบบไม่พาไปลิสต์อื่นเองอีกแล้ว · ปุ่มใหม่ “▶ ใช้ทั้งวงคืนนี้” ทุกเครื่องในวงสลับมาลิสต์เดียวกัน (ไม่สลับถ้ากำลังแก้ค่าอยู่) · ปุ่ม ✏️ เปลี่ยนชื่อลิสต์ ทุกคนเห็นชื่อเดียวกัน · ป้ายสถานะ ตรงกับวง / รอส่ง / ออฟไลน์',
