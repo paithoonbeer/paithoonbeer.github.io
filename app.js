@@ -1,7 +1,7 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
 import {mxKindFrom,MXPRE,mx13Resolve,vocalOpen,envFollowDt,duckLin,duckedKind} from './mx13.js';
-const APPV='1.0.212';
+const APPV='1.0.213';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -2959,7 +2959,7 @@ try{if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.control
  else if(nav=='reload')blog('info','start after manual reload');
  else blog('info','start nav='+nav+(alive?' alive '+Math.round((Date.now()-alive.t)/1000)+'s ago':''));
  const T0=Date.now();const beat=()=>{try{if(document.visibilityState!='visible'&&!playing&&!cur){localStorage.removeItem('bp-alive');return}const hd=document.visibilityState!='visible',bf=cur&&cache.get(cur.id),fn=cur&&(cur.fn||cur.id)||'';let hp=0;try{hp=performance.memory?Math.round(performance.memory.usedJSHeapSize/1048576):0}catch(e){}
-  localStorage.setItem('bp-alive',JSON.stringify({t:Date.now(),c:cache.size,r:REND.size,e:window.__stw&&__stw.kind,q:cue,cur:cur&&cur.id,h:hd?1:0,p:playing?1:0,u:Math.round((Date.now()-T0)/1000),d:Math.round(window.__dur84||0),f:(String(fn).match(/\.(\w{2,4})$/)||[])[1]||'',lo:typeof MEM83!='undefined'&&MEM83.lo?1:0,hp,vw:typeof view!='undefined'?view:'',v:APPV}))}catch(e){}};beat();setInterval(beat,5000);
+  localStorage.setItem('bp-alive',JSON.stringify({t:Date.now(),c:cache.size,r:REND.size,e:window.__stw&&__stw.kind,q:cue,cur:cur&&cur.id,h:hd?1:0,p:playing?1:0,u:Math.round((Date.now()-T0)/1000),d:Math.round(window.__dur84||0),f:(String(fn).match(/\.(\w{2,4})$/)||[])[1]||'',lo:typeof MEM83!='undefined'&&MEM83.lo?1:0,bm:bufMB(),hp,vw:typeof view!='undefined'?view:'',v:APPV}))}catch(e){}};beat();setInterval(beat,5000);
  const cl=()=>{try{localStorage.removeItem('bp-alive')}catch(e){}};addEventListener('pagehide',cl);addEventListener('beforeunload',cl);addEventListener('pageshow',beat);
  document.addEventListener('visibilitychange',()=>{beat();if(document.visibilityState=='visible'&&playing)getWake()})}catch(e){}})();// v1.83.4: heartbeat kept while hidden (h:1) so background ends are told apart from foreground kills; wake lock re-taken on return
 window.__initAudio=()=>initAudio();window.__mem=()=>({cache:cache.size,rend:REND.size,peaks:PEAKS.size});
@@ -3255,6 +3255,10 @@ function bdSDraw(){const m=$('main');let el=$('bdsec')||bdSDraw.el;if(!CLD.user|
  const {h,n}=bdSHtml(),nn=bdNew(),sm=`👥 ลิสต์ของวง (${n})`+(nn?` · ใหม่ ${nn}`:'');if(nn&&!el.open&&el.dataset.nn!==String(nn)){el.open=true}el.dataset.nn=String(nn);const su=el.querySelector('summary');if(su.dataset.t!==sm){su.dataset.t=sm;su.textContent=sm}if(h!==BD.sh){const sk=scrollKeep();BD.sh=h;el.querySelector('.bdsi').innerHTML=h;scrollBack(sk)}
  {const k=window.__bdSk;if(k&&Date.now()-k.t<1500){scrollBack(k.o);requestAnimationFrame(()=>scrollBack(k.o))}}}
 // 1.0.211: iPad/iPhone Home Screen app scrolls the BODY. Redrawing the band list (or remounting Tonight) empties/shortens the page for a moment → the browser clamps scrollTop to 0 and the list "jumps to the top by itself". Remember the scroll offset before the redraw and put it back after.
+// 1.0.213: iPadOS (13+) Safari/Home Screen sends a "Macintosh" user agent, so /iPad/ alone misses it (logs said "pc" for an iPad; the stem RAM budget treated it as a desktop).
+function isIOS(){try{const u=navigator.userAgent||'';return /iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&(navigator.maxTouchPoints||0)>1)}catch(e){return false}}
+// decoded audio held in RAM (cache + key/tempo renders), float32 → MB. Safari reports no heap size, so this is the only memory number we get from iPad/iPhone kills.
+function bufMB(){let b=0;try{for(const m of [cache,REND])for(const v of m.values())if(v&&v.length&&v.numberOfChannels)b+=v.length*v.numberOfChannels*4}catch(e){}return Math.round(b/1048576)}
 function scrollEls(){return [document.scrollingElement,document.body,$('main')].filter((e,i,a)=>e&&a.indexOf(e)===i)}
 function scrollKeep(){return scrollEls().map(e=>[e,e.scrollTop])}
 function scrollBack(o){for(const [e,t] of o)if(t>0&&e.scrollTop<t)e.scrollTop=t}
@@ -3623,7 +3627,7 @@ var ST=(()=>{
  async function decode(rec){const st=rec.stems||JSON.parse(await rec.blob.text());const N=st.length;let rate=0,lowq=false;const ds=[];
   for(let i=0;i<N;i++){const r=await get('files',st[i].f);if(!r){ds.push(null);continue}let ab=await r.blob.arrayBuffer();let b;try{b=await decodeData(ab)}catch(e){try{if(r&&r.name)await dropCachedAudio(null,r.name)}catch(_){}const msg='ถอดรหัสสเต็มไม่ได้ '+(st[i]&&st[i].f||'')+' '+(((e&&e.message)||String(e||'')).slice(0,80))+memInfo();try{lg66('err',msg);blog('error','stem decode',msg)}catch(_){}throw new Error(msg)}ab=null;
    // v1.0.119: on PC keep full sample rate (Data WAV is 44.1/48k) — only downsample on mobile when over RAM budget
-  if(!rate){const desk=matchMedia('(pointer:fine)').matches&&!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)&&innerWidth>=900;const est=b.duration*b.sampleRate*4*(N+2);rate=(desk||est<=BUDGET())?b.sampleRate:22050;lowq=rate!=b.sampleRate;if(!desk&&est*22050/b.sampleRate>BUDGET())toast(`⚠️ Stems ยาว/เยอะมาก (~${(est*22050/b.sampleRate/1e6).toFixed(0)} MB) — iPhone อาจปิดแอป ลองลดจำนวนแทร็ก`,6000)}
+  if(!rate){const desk=matchMedia('(pointer:fine)').matches&&!/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)&&!isIOS()&&innerWidth>=900;const est=b.duration*b.sampleRate*4*(N+2);rate=(desk||est<=BUDGET())?b.sampleRate:22050;lowq=rate!=b.sampleRate;if(!desk&&est*22050/b.sampleRate>BUDGET())toast(`⚠️ Stems ยาว/เยอะมาก (~${(est*22050/b.sampleRate/1e6).toFixed(0)} MB) — iPhone อาจปิดแอป ลองลดจำนวนแทร็ก`,6000)}
    let d=await toMono(b);if(b.sampleRate!=rate)d=await rs(d,b.sampleRate,rate);b=null;ds.push(d)}
   const len=Math.max(...ds.map(d=>d?d.length:0));const mix=ctx.createBuffer(2,len||1,rate);
   mix.__st={id:'X:'+rec.name,st,ds,rate,lowq,mb:(ds.reduce((a,d)=>a+(d?d.length:0),0)+2*len)*4/1e6,bufs:ds.map(d=>{if(!d)return null;const x=ctx.createBuffer(1,d.length,rate);x.copyToChannel(d,0);return x})};
@@ -4393,7 +4397,7 @@ window.__ui66={tidy:tidy66,more:more66Open};
 
 // ===== v1.70: notification bell (band activity + system notices) · one-tap “+ เพิ่มเพลงให้วง” · per-song upload/cached status =====
 const NT={a:{},un:{},sys:null,sun:null,have:{},hun:{},hw:{}};
-const NTCHG={'1.0.212':'🛡️ ข้อมูลไม่หายตอนกู้คืน: กด “กู้คืนจากคลาวด์” แล้วแอปเก็บสำเนาของเดิมไว้ก่อน ย้อนได้ที่ปุ่ม “↩️ ย้อนการกู้คืนล่าสุด” ในแท็บบัญชี · สำรองอัตโนมัติจะไม่เขียนทับชุดบนคลาวด์ถ้าข้อมูลในเครื่องน้อยกว่ามาก (เช่น เครื่องใหม่/คนละที่เก็บ Safari กับหน้าจอโฮม)','1.0.211':'📱 iPad/iPhone: เลื่อนรายการลิสต์ของวงแล้วไม่เด้งกลับขึ้นบนสุดเองอีก','1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
+const NTCHG={'1.0.213':'📱 iPad: แอปรู้จัก iPad ที่ส่งตัวตนเป็น Mac (iPadOS 13+) ถูกต้อง — งบหน่วยความจำของโปรเจกต์ stems ไม่ถูกมองเป็นคอมพิวเตอร์อีก · บันทึกการปิดแอปเองบอกขนาดเสียงที่ค้างในแรม (bufMB) ช่วยไล่สาเหตุที่ iPad ถูกระบบปิดตอนเล่นเพลง','1.0.212':'🛡️ ข้อมูลไม่หายตอนกู้คืน: กด “กู้คืนจากคลาวด์” แล้วแอปเก็บสำเนาของเดิมไว้ก่อน ย้อนได้ที่ปุ่ม “↩️ ย้อนการกู้คืนล่าสุด” ในแท็บบัญชี · สำรองอัตโนมัติจะไม่เขียนทับชุดบนคลาวด์ถ้าข้อมูลในเครื่องน้อยกว่ามาก (เช่น เครื่องใหม่/คนละที่เก็บ Safari กับหน้าจอโฮม)','1.0.211':'📱 iPad/iPhone: เลื่อนรายการลิสต์ของวงแล้วไม่เด้งกลับขึ้นบนสุดเองอีก','1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
 '1.0.209':'🧾 ส่งสลิปแพ็กเกจ: อ่าน QR บนสลิปได้เก่งขึ้น (ใช้ตัวอ่านของเครื่องก่อน แล้วสแกนซ้ำตามมุมสลิปและขยายภาพที่เล็ก/ครอป) · ถ้ายังอ่านไม่ได้ ข้อความบอกวิธีแคปสลิปที่ถูกต้องและช่องทางติดต่อทีมงานให้เปิดสิทธิ์ให้ · 🔒 เชิญสมาชิกไม่ได้ — บอกสาเหตุชัดเจน: การเชิญ (อีเมล / รหัส / QR) ต้องใช้แพ็กเกจ Band ของเจ้าของวง ถ้าบัญชีเจ้าของเป็น Pro หรือฟรี จะขึ้นข้อความนี้แทน “วงเต็มแล้ว / รหัสหมดอายุ” ที่ทำให้งง · สร้างวงใหม่แล้วไม่หลอกว่ามี QR ทั้งที่ยังเชิญไม่ได้',
 '1.0.208':'👥 หน้า 2 เด็ค: ปุ่มลิสต์ (ไอคอนรายการข้างปุ่มแชร์) เปิดลิสต์ของวงได้เลย — เปิดลิสต์ · ▶ ใช้ทั้งวงคืนนี้ · ✏️ เปลี่ยนชื่อ · ลบ ไม่ต้องไปหน้าคืนนี้ (ลิสต์ที่บันทึกไว้อยู่ในปุ่ม “📂 ลิสต์ที่บันทึก”) · เอาปุ่ม “แชร์” ที่ซ้ำซ้อนออกจากหัวลิสต์',
 '1.0.207':'👥 ลิสต์ของวง: ทุกคนสร้างลิสต์ได้และเห็นกันหมด · แต่ละคนเปิดลิสต์ที่ตัวเองเลือก ระบบไม่พาไปลิสต์อื่นเองอีกแล้ว · ปุ่มใหม่ “▶ ใช้ทั้งวงคืนนี้” ทุกเครื่องในวงสลับมาลิสต์เดียวกัน (ไม่สลับถ้ากำลังแก้ค่าอยู่) · ปุ่ม ✏️ เปลี่ยนชื่อลิสต์ ทุกคนเห็นชื่อเดียวกัน · ป้ายสถานะ ตรงกับวง / รอส่ง / ออฟไลน์',
@@ -5463,7 +5467,7 @@ function resume83(){window.__r83=(window.__r83||0)+1;try{const b=$('rs83');if(b)
  else if(/^stw no audio|^render /.test(m))setTimeout(()=>{try{lg66('stall',m.slice(0,280))}catch(e){}},0)}catch(e){}return r}}
 function k83(m){try{const k=JSON.parse(localStorage.getItem('bp-kills')||'[]').filter(t=>Date.now()-t<864e5);k.push(Date.now());localStorage.setItem('bp-kills',JSON.stringify(k.slice(-20)))}catch(e){}setTimeout(()=>{try{lg66('kill',(String(m)+' '+songMemLog(cur&&cur.id)).slice(0,300))}catch(e){}},8000);try{resume83()}catch(e){}}
 function kInfo84(){const a=window.__alive83||{};let k=0;try{k=JSON.parse(localStorage.getItem('bp-kills')||'[]').filter(t=>Date.now()-t<864e5).length}catch(e){}
- return ' | eng='+(a.e||'-')+' rend='+(a.r??'-')+' cache='+(a.c??'-')+' lowmem='+(a.lo?1:0)+' up='+(a.u??'-')+'s play='+(a.p?1:0)+' dur='+(a.d||'-')+'s fmt='+(a.f||'-')+' heap='+(a.hp||'-')+'MB devmem='+(navigator.deviceMemory||'-')+'GB'+memInfo()+' kills24h='+k+' view='+(a.vw||'-')+' beat='+(a.t?Math.round(((window.__kill83||window.__kbg84)-a.t)/1000):'-')+'s'}
+ return ' | eng='+(a.e||'-')+' rend='+(a.r??'-')+' cache='+(a.c??'-')+' lowmem='+(a.lo?1:0)+' bufMB='+(a.bm??'-')+' up='+(a.u??'-')+'s play='+(a.p?1:0)+' dur='+(a.d||'-')+'s fmt='+(a.f||'-')+' heap='+(a.hp||'-')+'MB devmem='+(navigator.deviceMemory||'-')+'GB'+memInfo()+' kills24h='+k+' view='+(a.vw||'-')+' beat='+(a.t?Math.round(((window.__kill83||window.__kbg84)-a.t)/1000):'-')+'s'}
 if(window.__kill83&&Date.now()-window.__kill83<60000)k83('start after unexpected end (kill/crash) v'+APPV+kInfo84()+' | cur='+(()=>{try{return JSON.parse(localStorage.getItem('bp-state')).id}catch(e){return''}})());
 if(window.__kbg84&&Date.now()-window.__kbg84<60000)setTimeout(()=>{try{lg66('kill',('ended while in background (screen off / OS) v'+APPV+kInfo84()+' | cur='+((window.__alive83||{}).cur||'')).slice(0,300))}catch(e){}},8000);
 
@@ -5974,7 +5978,7 @@ function busy846(){try{if(playing||loadingId||cd)return true;try{if(CNT)return t
 // v1.84.7: playback incidents are ALWAYS reported (stored first, sent at once, re-sent on next launch). Sent as ty 'kill' with a [tag] so the admin error page shows them.
 const INC847={k:'bp-inc847'};
 function incLoad847(){try{return JSON.parse(localStorage.getItem(INC847.k)||'[]')}catch(_){return []}}
-function incSt847(){try{return {cur:cur&&cur.id||'',pos:Math.round(pos()),dur:cur&&cur.buf?Math.round(cur.buf.duration):0,live:!!document.body.classList.contains('live'),view,vis:document.visibilityState,ctx:ctx?ctx.state:'none',dv:/Android/.test(navigator.userAgent)?'and':/iPhone|iPad/.test(navigator.userAgent)?'ios':'pc'}}catch(_){return {}}}
+function incSt847(){try{return {cur:cur&&cur.id||'',pos:Math.round(pos()),dur:cur&&cur.buf?Math.round(cur.buf.duration):0,live:!!document.body.classList.contains('live'),view,vis:document.visibilityState,ctx:ctx?ctx.state:'none',dv:/Android/.test(navigator.userAgent)?'and':isIOS()?'ios':'pc'}}catch(_){return {}}}
 function inc847(kind,why,send=true){try{const st=incSt847();const m='['+kind+'] '+(why||'')+' v'+APPV+' '+st.dv+(st.live?' LIVE':' '+st.view)+' cur='+st.cur+' '+st.pos+'/'+st.dur+'s ctx='+st.ctx+' vis='+st.vis;blog('warn','incident '+m);
   const L=incLoad847();L.push({m:m.slice(0,290),t:Date.now()});localStorage.setItem(INC847.k,JSON.stringify(L.slice(-20)));if(send)incFlush847()}catch(_){}}
 function incFlush847(){try{const L=incLoad847();if(!L.length)return;localStorage.setItem(INC847.k,'[]');for(const x of L)lg66('kill',x.m+(Date.now()-x.t>60000?' @'+new Date(x.t).toISOString().slice(0,16)+'Z':''));clearTimeout(LG66.t);lgFlush66()}catch(_){}}
@@ -6291,7 +6295,7 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
   function fbPlat(){
     try{if(window.Capacitor&&Capacitor.getPlatform)return String(Capacitor.getPlatform())}catch(e){}
     const ua=navigator.userAgent||'';
-    if(/iPhone|iPad|iPod/.test(ua))return 'ios-web';
+    if(isIOS())return 'ios-web';
     if(/Android/.test(ua))return 'android-web';
     return 'web';
   }
