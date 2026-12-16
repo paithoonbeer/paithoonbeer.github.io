@@ -1,7 +1,7 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
 import {mxKindFrom,MXPRE,mx13Resolve,vocalOpen,envFollowDt,duckLin,duckedKind} from './mx13.js';
-const APPV='1.0.213';
+const APPV='1.0.214';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -4397,7 +4397,7 @@ window.__ui66={tidy:tidy66,more:more66Open};
 
 // ===== v1.70: notification bell (band activity + system notices) · one-tap “+ เพิ่มเพลงให้วง” · per-song upload/cached status =====
 const NT={a:{},un:{},sys:null,sun:null,have:{},hun:{},hw:{}};
-const NTCHG={'1.0.213':'📱 iPad: แอปรู้จัก iPad ที่ส่งตัวตนเป็น Mac (iPadOS 13+) ถูกต้อง — งบหน่วยความจำของโปรเจกต์ stems ไม่ถูกมองเป็นคอมพิวเตอร์อีก · บันทึกการปิดแอปเองบอกขนาดเสียงที่ค้างในแรม (bufMB) ช่วยไล่สาเหตุที่ iPad ถูกระบบปิดตอนเล่นเพลง','1.0.212':'🛡️ ข้อมูลไม่หายตอนกู้คืน: กด “กู้คืนจากคลาวด์” แล้วแอปเก็บสำเนาของเดิมไว้ก่อน ย้อนได้ที่ปุ่ม “↩️ ย้อนการกู้คืนล่าสุด” ในแท็บบัญชี · สำรองอัตโนมัติจะไม่เขียนทับชุดบนคลาวด์ถ้าข้อมูลในเครื่องน้อยกว่ามาก (เช่น เครื่องใหม่/คนละที่เก็บ Safari กับหน้าจอโฮม)','1.0.211':'📱 iPad/iPhone: เลื่อนรายการลิสต์ของวงแล้วไม่เด้งกลับขึ้นบนสุดเองอีก','1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
+const NTCHG={'1.0.214':'💳 แพ็กเกจใหม่: Solo ฿290 (แยกช่องเสียงออก) · Band เล็ก 3 คน ฿790 · Band 5 คน ฿1,290 · Band ใหญ่ 8 คน ฿1,890 ต่อปี — หน้าเลือกแพ็กเกจออกแบบใหม่ · ต่ออายุได้ไม่ติดเพดานจำนวนสลิป · iPhone/iPad รุ่นเก่า (iOS 14) แนบและอ่านสลิปได้','1.0.213':'📱 iPad: แอปรู้จัก iPad ที่ส่งตัวตนเป็น Mac (iPadOS 13+) ถูกต้อง — งบหน่วยความจำของโปรเจกต์ stems ไม่ถูกมองเป็นคอมพิวเตอร์อีก · บันทึกการปิดแอปเองบอกขนาดเสียงที่ค้างในแรม (bufMB) ช่วยไล่สาเหตุที่ iPad ถูกระบบปิดตอนเล่นเพลง','1.0.212':'🛡️ ข้อมูลไม่หายตอนกู้คืน: กด “กู้คืนจากคลาวด์” แล้วแอปเก็บสำเนาของเดิมไว้ก่อน ย้อนได้ที่ปุ่ม “↩️ ย้อนการกู้คืนล่าสุด” ในแท็บบัญชี · สำรองอัตโนมัติจะไม่เขียนทับชุดบนคลาวด์ถ้าข้อมูลในเครื่องน้อยกว่ามาก (เช่น เครื่องใหม่/คนละที่เก็บ Safari กับหน้าจอโฮม)','1.0.211':'📱 iPad/iPhone: เลื่อนรายการลิสต์ของวงแล้วไม่เด้งกลับขึ้นบนสุดเองอีก','1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
 '1.0.209':'🧾 ส่งสลิปแพ็กเกจ: อ่าน QR บนสลิปได้เก่งขึ้น (ใช้ตัวอ่านของเครื่องก่อน แล้วสแกนซ้ำตามมุมสลิปและขยายภาพที่เล็ก/ครอป) · ถ้ายังอ่านไม่ได้ ข้อความบอกวิธีแคปสลิปที่ถูกต้องและช่องทางติดต่อทีมงานให้เปิดสิทธิ์ให้ · 🔒 เชิญสมาชิกไม่ได้ — บอกสาเหตุชัดเจน: การเชิญ (อีเมล / รหัส / QR) ต้องใช้แพ็กเกจ Band ของเจ้าของวง ถ้าบัญชีเจ้าของเป็น Pro หรือฟรี จะขึ้นข้อความนี้แทน “วงเต็มแล้ว / รหัสหมดอายุ” ที่ทำให้งง · สร้างวงใหม่แล้วไม่หลอกว่ามี QR ทั้งที่ยังเชิญไม่ได้',
 '1.0.208':'👥 หน้า 2 เด็ค: ปุ่มลิสต์ (ไอคอนรายการข้างปุ่มแชร์) เปิดลิสต์ของวงได้เลย — เปิดลิสต์ · ▶ ใช้ทั้งวงคืนนี้ · ✏️ เปลี่ยนชื่อ · ลบ ไม่ต้องไปหน้าคืนนี้ (ลิสต์ที่บันทึกไว้อยู่ในปุ่ม “📂 ลิสต์ที่บันทึก”) · เอาปุ่ม “แชร์” ที่ซ้ำซ้อนออกจากหัวลิสต์',
 '1.0.207':'👥 ลิสต์ของวง: ทุกคนสร้างลิสต์ได้และเห็นกันหมด · แต่ละคนเปิดลิสต์ที่ตัวเองเลือก ระบบไม่พาไปลิสต์อื่นเองอีกแล้ว · ปุ่มใหม่ “▶ ใช้ทั้งวงคืนนี้” ทุกเครื่องในวงสลับมาลิสต์เดียวกัน (ไม่สลับถ้ากำลังแก้ค่าอยู่) · ปุ่ม ✏️ เปลี่ยนชื่อลิสต์ ทุกคนเห็นชื่อเดียวกัน · ป้ายสถานะ ตรงกับวง / รอส่ง / ออฟไลน์',
@@ -4740,16 +4740,20 @@ window.__lvE70=id=>lvEntry(id);
 /* ---- v1.76-preview: plans + 7-day trial + self-serve PromptPay (provisional 72h). Core player stays free. ----
    Prices/IDs are constants: edit PLANCFG only. PROMPTPAY_ID '' = QR hidden until the owner gives a number. */
 window.PLANCFG={PROMPTPAY_ID:'004999077926565',PROMPTPAY_NAME:'นาย ไพฑูรย์ อินกรัด',CONTACT:'paithooningrad@gmail.com',PROV_H:24,SEATS:5,
- price:{pro:490,band:1290,seat:150,ai:290,mo:290},per:'ปี',
- name:{pro:'Pro',band:'Band',seat:'เพิ่มสมาชิกวง 1 คน',ai:'แพ็กเสริม: แยก Stems ด้วย AI',mo:'แพ็กเสริม: แยกช่องเสียงออก'}};
+ // 1.0.214: sold plans = SALE (Solo = id 'pro', so existing Pro buyers keep working). seat/ai/mo stay only so old records and prices still resolve; they are no longer for sale.
+ price:{pro:290,bands:790,band:1290,bandl:1890,seat:150,ai:290,mo:290},per:'ปี',SALE:['pro','bands','band','bandl'],TIER:{bands:3,band:5,bandl:8},
+ name:{pro:'Solo',bands:'Band เล็ก',band:'Band',bandl:'Band ใหญ่',seat:'เพิ่มสมาชิกวง 1 คน',ai:'แพ็กเสริม: แยก Stems ด้วย AI',mo:'แพ็กเสริม: แยกช่องเสียงออก'}};
+// 1.0.214: slip photo → drawable. Safari < 15 (iOS 14) has no createImageBitmap, which made slip reading and shrinking fail; fall back to an <img>.
+async function slipBmp(file){if(window.createImageBitmap){try{return await createImageBitmap(file)}catch(e){}}
+ const u=URL.createObjectURL(file);try{const im=new Image();im.src=u;if(im.decode)await im.decode();else await new Promise((ok,no)=>{im.onload=ok;im.onerror=no});im.close=()=>URL.revokeObjectURL(u);return im}catch(e){URL.revokeObjectURL(u);throw e}}
 // Thai bank slip mini-QR (TLV): 00{00 api id,01 sending bank code,02 transaction ref} 51 TH 91 CRC16. Returns null if not a slip QR.
 const BANKS={'002':'กรุงเทพ','004':'กสิกรไทย','006':'กรุงไทย','011':'ทีทีบี','014':'ไทยพาณิชย์','022':'ซีไอเอ็มบี','024':'ยูโอบี','025':'กรุงศรี','030':'ออมสิน','033':'ธอส.','034':'ธ.ก.ส.','066':'อิสลาม','067':'ทิสโก้','069':'เกียรตินาคินภัทร','070':'ไอซีบีซี','071':'ไทยเครดิต','073':'แลนด์ แอนด์ เฮ้าส์'};
 function tlv(t){const o={};let i=0;while(i+4<=t.length){const k=t.slice(i,i+2),n=+t.slice(i+2,i+4);if(isNaN(n)||i+4+n>t.length)return null;o[k]=t.slice(i+4,i+4+n);i+=4+n}return i==t.length?o:null}
 function crc16(p){let c=0xFFFF;for(const ch of p){c^=ch.charCodeAt(0)<<8;for(let i=0;i<8;i++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')}
 function slipQR(t){t=String(t||'').trim();if(t.startsWith('000201'))return {err:'pay'};const o=tlv(t);if(!o||!o['00'])return null;const a=tlv(o['00']);if(!a||!a['02']||!/^[A-Za-z0-9]{6,40}$/.test(a['02']))return null;
  const crcOk=o['91']?crc16(t.slice(0,t.length-4))==o['91']:null;return {raw:t,bank:a['01']||'',bn:BANKS[a['01']]||'',ref:a['02'],cc:o['51']||'',crcOk}}
-async function slipScan(file){if(!window.jsQR)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='jsqr.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
- const bm=await createImageBitmap(file);
+async function slipScan(file){const bm=await slipBmp(file);try{return await slipScan1(bm)}finally{try{bm.close&&bm.close()}catch(e){}}}
+async function slipScan1(bm){if(!window.jsQR)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='jsqr.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
  // 1.0.209: (1) the browser's own barcode reader first (handles photos / blur / small QR far better than jsQR)
  if(typeof BarcodeDetector!=='undefined'){try{const bd=new BarcodeDetector({formats:['qr_code']});for(const x of await bd.detect(bm)){const q=slipQR(x.rawValue);if(q)return q}}catch(e){}}
  // (2) jsQR over the whole image AND over crops (the QR sits in a corner), each re-scaled so the QR is neither tiny nor huge — small / cropped screenshots used to be only down-scaled
@@ -4765,7 +4769,7 @@ function ppPayload(id,amt){const f=(k,v)=>k+String(v.length).padStart(2,'0')+v;c
  const p=f('00','01')+f('01',amt?'12':'11')+f('29',f('00','A000000677010111')+acc)+f('58','TH')+f('53','764')+(amt?f('54',(+amt).toFixed(2)):'')+'6304';
  let c=0xFFFF;for(const ch of p){c^=ch.charCodeAt(0)<<8;for(let i=0;i<8;i++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return p+c.toString(16).toUpperCase().padStart(4,'0')}
 var PLAN=(()=>{const DAY=864e5,TRIAL=7*DAY,C=PLANCFG;const S={me:null,pay:null,cfg:{on:false},owners:{},at:0};const PR=()=>({...C.price,...((S.cfg&&S.cfg.price)||{})}),PH=()=>(S.cfg&&S.cfg.h)||C.PROV_H,payOn=()=>!!(C.PROMPTPAY_ID&&S.cfg&&S.cfg.on);
- const FEAT={trial:['ai','mo','band'],band:['ai','mo','band'],pro:['ai','mo'],ai:['ai'],mo:['mo'],seat:[],free:[]};
+ const FEAT={trial:['ai','mo','band'],band:['ai','mo','band'],bands:['ai','mo','band'],bandl:['ai','mo','band'],pro:['ai','mo'],ai:['ai'],mo:['mo'],seat:[],free:[]};
  const act=r=>!!r&&(r.p=='trial'?Date.now()<r.s+TRIAL:(r.p=='pro'||r.p=='band')&&(!r.e||Date.now()<r.e));
  const prov=y=>!!y&&y.st=='pending'&&!!(S.cfg&&S.cfg.on)&&Date.now()<y.s+PH()*36e5;
  const own=(r,y)=>{const f=new Set(act(r)?FEAT[r.p]:[]);if(r)for(const x of r.x||[])if(!r.xe||Date.now()<r.xe)f.add(x);if(prov(y))for(const x of FEAT[y.pl]||[])f.add(x);return f};
@@ -4776,7 +4780,7 @@ var PLAN=(()=>{const DAY=864e5,TRIAL=7*DAY,C=PLANCFG;const S={me:null,pay:null,c
   try{S.me=await CLD.mod.planEnsure();if(CLD.mod.payCfg)S.cfg=await CLD.mod.payCfg();S.pay=await CLD.mod.payGet().catch(()=>null);
    for(const b of (typeof BD!=='undefined'&&BD.bands)||[])for(const k of [b.owner,b.pp])if(k&&k!=CLD.user.uid&&(force||!(k in S.owners)))S.owners[k]={r:await CLD.mod.planGet(k).catch(()=>null),y:await CLD.mod.payGet(k).catch(()=>null)}}catch(e){blog('warn','plan '+e.message)}
   draw()}
- const NAME={trial:'ทดลองใช้',pro:'Pro',band:'Band',free:'ฟรี'};const fdt=t=>new Date(t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+ const NAME={trial:'ทดลองใช้',pro:'Solo',band:'Band',free:'ฟรี'};const fdt=t=>new Date(t).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
  function status(){const r=S.me,y=S.pay;if(!CLD.user)return '';if(!r)return 'กำลังตรวจสอบแพ็กเกจ…';
   if(prov(y))return `${C.name[y.pl]||y.pl} · ใช้ได้แล้ว (รอยืนยันสลิป ถึง ${fdt(y.s+PH()*36e5)})`;
   if(y&&y.st=='revoked'&&!act(r))return 'การชำระเงินไม่ผ่านการตรวจสอบ · ติดต่อทีมงาน';
@@ -4784,7 +4788,7 @@ var PLAN=(()=>{const DAY=864e5,TRIAL=7*DAY,C=PLANCFG;const S={me:null,pay:null,c
   const ad=(r.x||[]).length?' + '+r.x.map(x=>x=='ai'?'AI Stems':'แยกช่อง').join(', '):'';
   if(r.p=='trial'){const left=r.s+TRIAL-Date.now();return left>0?`ทดลองใช้ฟีเจอร์ทั้งหมด · เหลือ ${Math.ceil(left/DAY)} วัน`:'หมดช่วงทดลองแล้ว · ใช้แบบฟรีต่อได้'+ad}
   if(r.p=='free')return (level()==2?'ใช้ฟีเจอร์ Band ผ่านวงของคุณ':'แพ็กเกจฟรี')+ad;
-  return `${NAME[r.p]}${r.e?' · ถึง '+new Date(r.e).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'}):' · ตลอดไป'}${act(r)?'':' (หมดอายุ)'}`+ad}
+  return `${(r.p=='band'&&y&&y.st=='ok'&&/^band/.test(y.pl)&&C.name[y.pl])||NAME[r.p]}${r.e?' · ถึง '+new Date(r.e).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'}):' · ตลอดไป'}${act(r)?'':' (หมดอายุ)'}`+ad}
  function draw(){const b=document.querySelector('#acctc .accb');if(!b||!CLD.user)return;let e=$('plan75');if(!e){e=document.createElement('div');e.id='plan75';e.className='plan75';const u=b.querySelector('.acu');u?u.after(e):b.prepend(e)}
   const st=status(),up=CLD.user&&S.me&&(level()<2||(S.pay&&/^(short|wait|over)$/.test(S.pay.st)));const h=`<span>${esc(st)}</span>${up?' <button class="lnk" id="plup">ดูแพ็กเกจ</button>':''}`;if(e.dataset.h!==h){e.innerHTML=h;e.dataset.h=h;const x=$('plup');if(x)x.onclick=()=>sheet()}}
  const B=n=>'฿'+(+n||0).toLocaleString('en-US');
@@ -4795,17 +4799,26 @@ var PLAN=(()=>{const DAY=864e5,TRIAL=7*DAY,C=PLANCFG;const S={me:null,pay:null,c
    :y.st=='wait'?`ทีมงานรอโอนเพิ่มอีก ${B(d)} — แนบสลิปโอนเพิ่มได้`
    :y.st=='refunded'?'ทีมงานคืนเงินให้แล้ว · ส่งสลิปใหม่ได้ถ้าต้องการซื้อ':''}
  // slip → small JPEG data URL (≤ ~250 KB) so it fits one Firestore doc
- async function shrink(file){const bm=await createImageBitmap(file);const k=Math.min(1,1100/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);
+ async function shrink(file){const bm=await slipBmp(file);const k=Math.min(1,1100/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);try{bm.close&&bm.close()}catch(e){}
   for(let q=.7;q>.2;q-=.15){const u=cv.toDataURL('image/jpeg',q);if(u.length<330000)return u}return cv.toDataURL('image/jpeg',.2)}
- function sheet(why,pick){let o=$('pl75s');if(o)o.remove();o=document.createElement('div');o.id='pl75s';o.className='pl75s';const P=PR(),uid=CLD.user?CLD.user.uid:'';
-  const y=S.pay,on=payOn(),capd=y&&S.cfg&&y.c>=(S.cfg.cap||3),canPay=on&&CLD.user&&!capd&&!(y&&/^(pending|revoked|short|over|wait)$/.test(y.st)),canTop=on&&CLD.user&&y&&/^(short|wait)$/.test(y.st)&&!y.top;
+ // 1.0.214: plan cards. A plan is offered only if the admin has set its price in bp_cfg/pay (the rules read that price; a missing key would reject the slip AFTER the customer paid).
+ function sheetPlans(){const cp=(S.cfg&&S.cfg.price)||{};const own2=S.me&&S.me.p=='band'&&act(S.me);return C.SALE.filter(k=>typeof cp[k]=='number'&&!(k=='pro'&&(level()==2||own2)))}
+ function curKey(){const r=S.me;if(!r)return '';if(r.p=='band'&&act(r)){const y=S.pay;return y&&y.st=='ok'&&/^band/.test(y.pl)?y.pl:'band'}if(r.p=='pro'&&act(r))return 'pro';return r.p=='trial'&&act(r)?'trial':'free'}
+ const PK={pro:{w:'นักดนตรีเดี่ยวที่ใช้ audio interface',f:['ทุกอย่างในแพ็กเกจฟรี','<b>แยกช่องเสียงออก</b> ส่งแต่ละแทร็กออกคนละช่อง','ใช้ได้ 1 คน']},
+  bands:{w:'วงเล็ก · ดูโอ้ ทริโอ',f:['สมาชิกในวง <b>3 คน</b>','ส่งเพลง/ลิสต์ให้ทั้งวงผ่านคลาวด์ · เชิญสมาชิก','ทุกคนได้ Solo (แยกช่องเสียงออก)']},
+  band:{w:'วงมาตรฐาน',f:['สมาชิกในวง <b>5 คน</b>','ส่งเพลง/ลิสต์ให้ทั้งวงผ่านคลาวด์ · เชิญสมาชิก','ทุกคนได้ Solo (แยกช่องเสียงออก)']},
+  bandl:{w:'วงใหญ่ · มีนักดนตรีเสริม',f:['สมาชิกในวง <b>8 คน</b>','ส่งเพลง/ลิสต์ให้ทั้งวงผ่านคลาวด์ · เชิญสมาชิก','ทุกคนได้ Solo (แยกช่องเสียงออก)']}};
+ function pkHtml(canPay){const P=PR(),cur=curKey(),av=new Set(sheetPlans());
+  const card=(k,t)=>{const x=PK[k],pr=P[k],n=C.TIER[k],per=n?`<div class="pk-h">คนละ ${B(Math.round(pr/n))} ต่อ${C.per}</div>`:`<div class="pk-h">เฉลี่ยเดือนละ ${B(Math.round(pr/12))}</div>`;
+   const btn=cur==k?'<button class="pk-b pk-g" disabled>ใช้งานอยู่</button>':av.has(k)&&canPay?`<button class="pk-b" data-pk="${k}">เลือก ${esc(C.name[k])}</button>`:canPay?'<button class="pk-b pk-g" disabled>เร็วๆ นี้</button>':'';
+   return `<div class="pk${k=='band'?' pk-rec':''}">${k=='band'?'<span class="pk-t">คุ้มที่สุด</span>':''}<div class="pk-n">${esc(C.name[k])}${n?` <i>${n} คน</i>`:''}</div><div class="pk-w">${x.w}</div><div class="pk-p"><b>${B(pr)}</b><span>/ ${C.per}</span></div>${per}<ul>${x.f.map(z=>'<li>'+z+'</li>').join('')}</ul>${btn}</div>`};
+  return `<div class="pk-g1">แพ็กเกจปัจจุบัน: <b>${esc(cur=='free'?'ฟรี':cur=='trial'?'ทดลองใช้':C.name[cur]||cur)}</b> · ฟรี = เครื่องเล่น ลิสต์ Live คีย์/ความเร็ว คลิก นำเข้า stems มิกเซอร์ สำรองข้อมูล · ทดลองทุกฟีเจอร์ฟรี 7 วัน</div><div class="pk-sec">สำหรับคนเดียว</div>${card('pro')}<div class="pk-sec">สำหรับวง · ทุกคนในวงได้ Solo</div>${card('bands')}${card('band')}${card('bandl')}<p class="pk-nt">อัปเกรดทีหลังได้ · แจ้งทีมงานเพื่อหักค่าแพ็กเกจเดิมที่ยังไม่หมดอายุ</p>`}
+ function sheet(why,pick){let o=$('pl75s');if(o)o.remove();o=document.createElement('div');o.id='pl75s';o.className='pl75s';const P=PR(),uid=CLD.user?CLD.user.uid:'';const opts=sheetPlans(),pk0=opts.includes(({mo:'pro',ai:'pro',seat:'band'})[pick]||pick)?(({mo:'pro',ai:'pro',seat:'band'})[pick]||pick):(opts.includes('pro')?'pro':opts[0]);
+  const y=S.pay,on=payOn(),capd=y&&y.st!='ok'&&S.cfg&&y.c>=(S.cfg.cap||3),canPay=on&&CLD.user&&opts.length>0&&!capd&&!(y&&/^(pending|revoked|short|over|wait)$/.test(y.st)),canTop=on&&CLD.user&&y&&/^(short|wait)$/.test(y.st)&&!y.top;
   o.innerHTML=`<div class="pl75w" role="dialog"><button class="pl75x" aria-label="ปิด">✕</button>
-   ${why?`<p class="pl75y">${esc(why)} เป็นฟีเจอร์ของแพ็กเกจ Pro/Band</p>`:''}<h3>แพ็กเกจ · ราคาต่อ${C.per}</h3>
-   <div class="pl75r"><b>ฟรี</b><span>เครื่องเล่น เซ็ตลิสต์ โหมด Live คีย์/ความเร็ว คลิก นำเข้า stems มิกเซอร์ สำรองข้อมูล · ทดลองทุกฟีเจอร์ฟรี 7 วัน</span><i>฿0</i></div>
-   <div class="pl75r"><b>Pro</b><span>+ แยก Stems ด้วย AI · แยกช่องเสียงออก (audio interface) · 1 คน</span><i>${B(P.pro)}</i></div>
-   <div class="pl75r"><b>Band</b><span>Pro ทุกคนในวง ${C.SEATS} คน · ส่งเพลงให้วงผ่านคลาวด์ · เชิญสมาชิก · เพิ่มคน ${B(P.seat)}/คน</span><i>${B(P.band)}</i></div>
-   <div class="pl75r pl76a"><b>เสริม</b><span>AI Stems อย่างเดียว ${B(P.ai)} · แยกช่องเสียงออกอย่างเดียว ${B(P.mo)}</span><i></i></div>
-   ${canPay?`<div class="pl76p"><label>เลือก <select id="ppl">${['pro','band','seat','ai','mo'].map(k=>`<option value="${k}" ${k==(pick||'pro')?'selected':''}>${C.name[k]} · ${B(P[k])}</option>`).join('')}</select></label>
+   ${why?`<p class="pl75y">${esc(why)} เป็นฟีเจอร์ของแพ็กเกจ Solo/Band</p>`:''}<h3>เลือกแพ็กเกจ</h3><p class="pk-s">ราคาต่อ${C.per} · จ่ายผ่าน PromptPay · เปิดใช้ได้ทันทีหลังส่งสลิป</p>
+   ${pkHtml(canPay)}
+   ${canPay?`<div class="pl76p"><label>แพ็กเกจที่เลือก <select id="ppl">${opts.map(k=>`<option value="${k}" ${k==pk0?'selected':''}>${C.name[k]} · ${B(P[k])}</option>`).join('')}</select></label>
     <div id="pqr" class="pl76q"></div>
     <label>เวลาที่โอน <input id="pat" type="datetime-local"></label>
     <label class="pl76f">แนบสลิป (แคปทั้งหน้าสลิปจากแอปธนาคาร ต้องเห็น QR ท้ายสลิปชัดเจน · ไม่ครอป)<input id="pimg" type="file" accept="image/*"></label>
@@ -4823,7 +4836,9 @@ var PLAN=(()=>{const DAY=864e5,TRIAL=7*DAY,C=PLANCFG;const S={me:null,pay:null,c
    :capd&&y.st!='pending'?`<p class="small">บัญชีนี้ส่งสลิปครบจำนวนแล้ว กรุณาติดต่อ ${esc(C.CONTACT)}</p>`
    :CLD.user?`<p class="small">${y&&y.st=='pending'?'ได้รับสลิปแล้ว ใช้งานได้ระหว่างรอยืนยัน':'การชำระเงินครั้งก่อนไม่ผ่าน กรุณาติดต่อ '+esc(C.CONTACT)}</p>`:'<p class="small">เข้าสู่ระบบก่อน เพื่อซื้อแพ็กเกจ</p>'}
    ${ct81Html()}${uid?`<div class="pl75id"><code data-noi18n>${esc(uid)}</code><button class="lnk" id="plcp">คัดลอก</button></div>`:''}</div>`;
-  document.body.appendChild(o);o.onclick=e=>{if(e.target===o||e.target.closest('.pl75x'))o.remove()};const c=$('plcp');if(c)c.onclick=()=>{navigator.clipboard?.writeText(uid);toast('คัดลอกรหัสแล้ว',1500,true)};
+  document.body.appendChild(o);o.onclick=e=>{if(e.target===o||e.target.closest('.pl75x'))o.remove()};
+  o.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{const s=$('ppl');if(!s)return;s.value=b.dataset.pk;s.dispatchEvent(new Event('change'));try{s.scrollIntoView({behavior:'smooth',block:'center'})}catch(e){}});
+  const c=$('plcp');if(c)c.onclick=()=>{navigator.clipboard?.writeText(uid);toast('คัดลอกรหัสแล้ว',1500,true)};
   if(canTop){let SQ2=null;const a2=$('pat2'),p2=$('ppd2'),h2=()=>{const s=(y.pd||0)+(+p2.value||0),d=s-y.amt;$('pdh2').textContent=d==0?'✅ รวมแล้วครบพอดี':d<0?`ยังขาดอีก ${B(-d)}`:`รวมแล้วเกิน ${B(d)}`};p2.oninput=h2;h2();
    {const d=new Date(Date.now()-new Date().getTimezoneOffset()*6e4);a2.value=d.toISOString().slice(0,16)}
    $('pimg2').onchange=async()=>{const f=$('pimg2').files[0],m=$('psq2');SQ2=null;if(!f)return;m.textContent='กำลังอ่าน QR บนสลิป…';
@@ -5326,7 +5341,7 @@ const AI21={typing:false,note:'',cfg:null,cfgT:0,busy:false,
 - คำถาม "ทำยังไง/วิธีใช้" ที่มีคำตอบในข้อมูลนี้ ให้ตอบเป็นขั้นตอนให้ครบ ห้ามใส่ [[HANDOFF]] และห้ามบอกว่าส่งต่อแอดมิน (ส่งต่อเฉพาะเมื่อผู้ใช้ขอคุยกับแอดมินเอง หรือทำตามขั้นตอนแล้วยังไม่ได้)
 ข้อมูลแอป:
 - ใช้ฟรี: เครื่องเล่น เซ็ตลิสต์ โหมด Live คีย์/ความเร็ว คลิก(เมโทรนอม) นำเข้า stems มิกเซอร์ สำรองข้อมูลขึ้นคลาวด์ (ต้องเข้าสู่ระบบ) ทดลองทุกฟีเจอร์ฟรี 7 วัน ไฟล์เพลงเก็บในเครื่องผู้ใช้ ไม่อัปโหลดเพลงขึ้นคลาวด์ยกเว้นส่งเพลงให้วง
-- แพ็กเกจ ราคาต่อปี: Pro 490 บาท (แยก Stems ด้วย AI + แยกช่องเสียงออก audio interface, 1 คน) · Band 1,290 บาท (Pro ทุกคนในวง 5 คน, ส่งเพลงให้วงผ่านคลาวด์, เชิญสมาชิก) · เพิ่มสมาชิกวง 150 บาท/คน · แพ็กเสริม AI Stems อย่างเดียว 290 บาท · แยกช่องเสียงออกอย่างเดียว 290 บาท
+- แพ็กเกจ ราคาต่อปี: Solo 290 บาท (แยกช่องเสียงออก audio interface, 1 คน) · Band เล็ก 790 บาท (3 คน) · Band 1,290 บาท (5 คน) · Band ใหญ่ 1,890 บาท (8 คน) — Band ทุกระดับ: ทุกคนในวงได้ Solo, ส่งเพลงให้วงผ่านคลาวด์, เชิญสมาชิก · ต้องการอัปเกรดให้แจ้งทีมงานเพื่อหักค่าแพ็กเกจเดิม · ยังไม่เปิดขาย AI Stems
 - วิธีจ่าย: เมนูบัญชี → แพ็กเกจ → เลือกแพ็กเกจ → สแกน QR พร้อมเพย์ (ชื่อบัญชี นาย ไพฑูรย์ อินกรัด) → ใส่เวลาที่โอน + ยอดที่โอน → แนบสลิป (ต้องเห็น QR มุมสลิปชัด) → กด "ส่งสลิป · เปิดใช้ทันที" ใช้ได้ทันทีแบบชั่วคราว 24 ชม. แล้วทีมงานตรวจสลิปและยืนยันด้วยตนเอง (รอการยืนยัน) สลิป 1 ใบใช้ได้ครั้งเดียว ถ้าสลิปไม่ถูกต้องสิทธิ์จะถูกยกเลิก ถ้าโอนขาดสามารถโอนเพิ่มได้จากหน้าเดียวกัน
 - SetSod Data (พีซี): หน้าแยกจากแอปเล่นสด ที่ data.html — แยก Stems ด้วย AI ในเครื่อง (WebGPU) · นำเข้า stems ที่มีแล้ว · ส่งออก WAV/MP3/ZIP · ส่งเข้า SetSod ได้
 - ติดตั้งแอป: iPhone/iPad เปิดใน Safari → ปุ่มแชร์ → "เพิ่มไปยังหน้าจอโฮม" · Android ดาวน์โหลดแอป SetSod (APK) จากลิงก์ในแอป หรือกดติดตั้งจากเบราว์เซอร์ Chrome · คอมพิวเตอร์ติดตั้งจาก Chrome/Edge ได้
@@ -5339,7 +5354,7 @@ const AI21={typing:false,note:'',cfg:null,cfgT:0,busy:false,
 function ai21Day(){return new Date(Date.now()+7*3600e3).toISOString().slice(0,10)}
 async function ai21Cfg(){if(AI21.cfg&&Date.now()-AI21.cfgT<120000)return AI21.cfg;AI21.cfg=await CLD.mod.aiCfg();AI21.cfgT=Date.now();return AI21.cfg}
 async function ai21Call(c,hist){const mock=localStorage.getItem('bp-aimock');if(mock){await new Promise(r=>setTimeout(r,600));if(mock=='429')throw Object.assign(new Error('quota'),{q:1});const q=hist[hist.length-1].parts[0].text;
-  return /โอน|สลิป|คืนเงิน|ยืนยัน/.test(q)?'ระบบจะเปิดใช้ชั่วคราว 24 ชม. ทันทีหลังส่งสลิป แล้วทีมงานจะตรวจสลิปและยืนยันด้วยตนเองครับ เรื่องสถานะการชำระเงิน ขอส่งต่อให้แอดมินตรวจสอบนะครับ [[HANDOFF]]':'แพ็กเกจ Pro ราคา 490 บาท/ปี (1 คน: แยก Stems ด้วย AI + แยกช่องเสียงออก) ส่วน Band ราคา 1,290 บาท/ปี (Pro ทุกคนในวง 5 คน ส่งเพลงให้วงผ่านคลาวด์ เชิญสมาชิก) เพิ่มสมาชิกได้คนละ 150 บาทครับ'}
+  return /โอน|สลิป|คืนเงิน|ยืนยัน/.test(q)?'ระบบจะเปิดใช้ชั่วคราว 24 ชม. ทันทีหลังส่งสลิป แล้วทีมงานจะตรวจสลิปและยืนยันด้วยตนเองครับ เรื่องสถานะการชำระเงิน ขอส่งต่อให้แอดมินตรวจสอบนะครับ [[HANDOFF]]':'แพ็กเกจ Solo ราคา 290 บาท/ปี (1 คน: แยกช่องเสียงออก) ส่วน Band มี 3 ระดับ: เล็ก 790 บาท (3 คน) · มาตรฐาน 1,290 บาท (5 คน) · ใหญ่ 1,890 บาท (8 คน) ต่อปี ทุกคนในวงได้ Solo ส่งเพลงให้วงผ่านคลาวด์ เชิญสมาชิกได้ครับ'}
  let last;for(const m of [c.m||'gemini-3.5-flash-lite',c.m2||'gemini-3.1-flash-lite']){
   const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);
   try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':c.k},

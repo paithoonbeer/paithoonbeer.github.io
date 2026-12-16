@@ -314,7 +314,7 @@ export async function payPut(o){const u=uidOf();const ref0=F.doc(db,'bp_pay',u),
  const ref=String(o.ref||''),b=F.writeBatch(db);
  b.set(F.doc(db,'bp_slips',ref),{u,t:F.serverTimestamp()});
  const pd=Math.round(+o.pd||0)||(o.amt|0),st=pd==(o.amt|0)?'pending':pd<(o.amt|0)?'short':'over';
- b.set(ref0,{pl:o.pl,amt:o.amt|0,pd,at:String(o.at||'').slice(0,40),ref,qr:String(o.qr||'').slice(0,300),bk:String(o.bk||'').slice(0,3),rq:Math.round(o.rq||0),ua:Math.round(+new Date(user.metadata&&user.metadata.creationTime)||0),c:(old.exists()?(old.data().c||0):0)+1,st,s:F.serverTimestamp(),t:F.serverTimestamp()});
+ b.set(ref0,{pl:o.pl,amt:o.amt|0,pd,at:String(o.at||'').slice(0,40),ref,qr:String(o.qr||'').slice(0,300),bk:String(o.bk||'').slice(0,3),rq:Math.round(o.rq||0),ua:Math.round(+new Date(user.metadata&&user.metadata.creationTime)||0),c:(old.exists()&&old.data().st!='ok'?(old.data().c||0):0)+1,st,s:F.serverTimestamp(),t:F.serverTimestamp()});
  await TO(b.commit(),15000);await stSync(true).catch(()=>{});return payGet(u)}
 
 // v1.81: opening the app clears an inactivity mark (account / bands I'm in) → automatic restore

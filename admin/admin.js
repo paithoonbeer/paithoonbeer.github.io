@@ -240,11 +240,12 @@ async function plans(){const d0=t=>t&&t.toDate?t.toDate():null,fd=d=>d?d.toLocal
    await F.setDoc(F.doc(db,'bp_plan',u),d);toast('บันทึกแล้ว')}catch(e){toast('❌ '+(e.code||e.message))}}}
 
 // ---- v1.76-preview: self-serve PromptPay queue (bp_pay), band seats, one-off grandfather action ----
-const PAYN={pro:'Pro',band:'Band',seat:'+1 ที่นั่ง',ai:'AI Stems',mo:'แยกช่อง'};const YEAR=365*864e5;
+const PAYN={pro:'Solo',bands:'Band เล็ก (3 คน)',band:'Band (5 คน)',bandl:'Band ใหญ่ (8 คน)',seat:'+1 ที่นั่ง',ai:'AI Stems',mo:'แยกช่อง'};const TIERS={bands:3,band:5,bandl:8};const YEAR=365*864e5;
 const BKN={'002':'กรุงเทพ','004':'กสิกรไทย','006':'กรุงไทย','011':'ทีทีบี','014':'ไทยพาณิชย์','022':'ซีไอเอ็มบี','024':'ยูโอบี','025':'กรุงศรี','030':'ออมสิน','033':'ธอส.','034':'ธ.ก.ส.','066':'อิสลาม','067':'ทิสโก้','069':'เกียรตินาคินภัทร','070':'ไอซีบีซี','071':'ไทยเครดิต','073':'แลนด์ แอนด์ เฮ้าส์'};
 const crc16=p=>{let c=0xFFFF;for(const ch of p){c^=ch.charCodeAt(0)<<8;for(let i=0;i<8;i++)c=c&0x8000?(c<<1)^0x1021:c<<1;c&=0xFFFF}return c.toString(16).toUpperCase().padStart(4,'0')};
 const fat=a=>{const d=new Date(a);return isNaN(d)?esc(a||'–'):d.toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
-let PCFG={on:false,h:24,cap:3,age:24,price:{pro:490,band:1290,seat:150,ai:290,mo:290}};
+const PRICE0={pro:290,bands:790,band:1290,bandl:1890,seat:150,ai:290,mo:290}; // 1.0.214: pro = Solo; seat/ai/mo are no longer sold (kept for old records)
+let PCFG={on:false,h:24,cap:3,age:24,price:{...PRICE0}};
 // fraud hints for the admin (client-supplied values: hints, not proof)
 function flags(x){const f=[],s=x.s&&x.s.toMillis?x.s.toMillis():Date.now(),at=+new Date(x.at);
  if(!x.qr)f.push('ไม่มี QR');else{const m=/91(04)([0-9A-F]{4})$/.exec(x.qr);if(m&&crc16(x.qr.slice(0,-4))!=m[2])f.push('QR checksum ผิด')}
@@ -262,7 +263,15 @@ async function payConfirm(x){const ref=F.doc(db,'bp_plan',x.id),o=(await F.getDo
   if(q.size>1){const nm=prompt('เพิ่มที่นั่งให้วงไหน?\n'+q.docs.map((d,i)=>(i+1)+'. '+d.data().name).join('\n'),'1');b=q.docs[(+nm||1)-1]||b}
   await F.updateDoc(b.ref,{seats:(b.data().seats||5)+1})}
  else{const d={p:o.p||'free',s:o.s||F.serverTimestamp(),em:o.em||'',t:F.serverTimestamp()};if(o.e)d.e=o.e;if(o.x)d.x=o.x;if(o.xe)d.xe=o.xe;if(o.n)d.n=o.n;
-  if(x.pl=='pro'||x.pl=='band'){d.p=x.pl;d.e=ext(o.p==x.pl?o.e:null)}else{d.x=[...new Set([...(o.x||[]),x.pl])];d.xe=ext(o.xe)}
+  if(x.pl=='pro'||TIERS[x.pl]){const bp=x.pl=='pro'?'pro':'band';
+   // 1.0.214: Solo must not silently replace a Band that is still running
+   if(bp=='pro'&&o.p=='band'&&(!o.e||o.e.toMillis()>now)&&!confirm('ผู้ใช้นี้ยังมี Band ที่ยังไม่หมดอายุ — ยืนยัน Solo จะลดเป็น Solo ทันที\nทำต่อไหม? (ยกเลิก แล้วคืนเงิน/ปรับด้วยมือ)'))throw new Error('ยกเลิกแล้ว ยังไม่ได้ยืนยันสลิป');
+   if(TIERS[x.pl]){const n=TIERS[x.pl],q=await F.getDocs(F.query(F.collection(db,'bands'),F.where('owner','==',x.id)));
+    if(q.size){let b=q.docs[0];if(q.size>1){const nm=prompt('ตั้งที่นั่งให้วงไหน?\n'+q.docs.map((z,i)=>(i+1)+'. '+z.data().name).join('\n'),'1');b=q.docs[(+nm||1)-1]||b}
+     const cur=b.data().seats||5,mem=(b.data().mu||[]).length,ns=Math.max(n==3?n:Math.max(n,cur),mem);
+     if(mem>n&&!confirm(`วง ${b.data().name} ตอนนี้ ${mem} คน / ที่นั่ง ${cur} — จะตั้งที่นั่งเป็น ${ns} (ไม่ใช่ ${n}) ทำต่อไหม?`))throw new Error('ยกเลิกแล้ว ยังไม่ได้ยืนยันสลิป');
+     await F.updateDoc(b.ref,{seats:ns})}else toast('ผู้ใช้นี้ยังไม่มีวง — ตั้งที่นั่ง '+n+' ให้วงทีหลังเอง (หน้า วง · ที่นั่ง)',6000)}
+   d.p=bp;d.e=ext(o.p==bp?o.e:null)}else{d.x=[...new Set([...(o.x||[]),x.pl])];d.xe=ext(o.xe)}
   d.n=('PromptPay ฿'+x.amt+' '+(x.at||'')+' '+(x.ref||'')).slice(0,300);await F.setDoc(ref,d)}
  await F.updateDoc(F.doc(db,'bp_pay',x.id),{st:'ok',t:F.serverTimestamp()})}
 // ---- v1.80.2: แพ็กเกจ/สลิป redesign — flow explainer, slip cards, history, collapsed settings, DEMO ----
@@ -419,7 +428,7 @@ async function grandfather(){const q=await F.getDocs(F.collection(db,'bands'));c
   const d={p:'band',s:o.s||F.serverTimestamp(),em:o.em||'',n:'grandfather 1.76 (วงเดิม ให้ฟรี)',t:F.serverTimestamp()};if(o.x)d.x=o.x;if(o.xe)d.xe=o.xe;await F.setDoc(ref,d);p++}
  return{p,s}}
 window.__grandfather=grandfather;
-async function cfgCard(){const c=$('cfgc');if(!c)return;try{const d=await Promise.race([F.getDoc(F.doc(db,'bp_cfg','pay')),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),6000))]);if(d.exists())PCFG={...PCFG,...d.data()}}catch(e){}const P=PCFG.price;
+async function cfgCard(){const c=$('cfgc');if(!c)return;try{const d=await Promise.race([F.getDoc(F.doc(db,'bp_cfg','pay')),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),6000))]);if(d.exists()){PCFG={...PCFG,...d.data()};PCFG.price={...PRICE0,...(d.data().price||{})}}}catch(e){}const P=PCFG.price;
  const row=(lab,inp,help)=>`<div class="fr82"><label>${lab}</label><div>${inp}<small>${help}</small></div></div>`;
  c.innerHTML=`<details id="cfgd82"><summary><h2>⚙️ ตั้งค่าการรับเงิน (ตั้งครั้งเดียว) ${PCFG.on?'<span class="chip82 g">เปิดรับสลิป</span>':'<span class="chip82 w">ปิดอยู่</span>'}</h2></summary>
   <p class="mut">ปกติไม่ต้องแตะส่วนนี้ ตั้งครั้งเดียวตอนเริ่มขาย ราคาที่นี่ต้องตรงกับในแอป (ระบบเตือนเมื่อยอดสลิปไม่ตรง)</p>
