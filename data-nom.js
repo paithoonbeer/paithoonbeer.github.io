@@ -306,6 +306,44 @@ export function houseSound(x,sr,opt){
   glue.clarity=clar&&clar.applied?clar.gains:null;
   return{y,glue};
 }
+/** Data 1.0.100 🧼 cleanSwish: the AI stems leave a faint "ซ่า / วูบวาบ" under the music — steady lines (≈9/13/15 kHz) and little blotches of
+ *  high-frequency bleed that blink on and off (musical noise). The music itself never sits that far under its own loudest part, so:
+ *  per bin (≥1.5 kHz) track the noise floor = minimum of the last/next ~1.5 s (min-statistics), Wiener-attenuate what is only a few dB
+ *  above it, and ONLY touch bins that are > 30 dB below the loudest bin of that frame (real cymbals / air / clicks are never that low).
+ *  Gain is smoothed across frequency and eases in over time (no new flutter), floor −10 dB, all channels share one gain (image stays put).
+ *  chs are edited in place. */
+export function cleanSwish(chs0,sr,opt){
+  opt=opt||{};const N=2048,H=1024,n0=chs0[0].length,B=N/2+1;if(n0<N*16)return{applied:false};
+  // pad N zeros each end so the first/last real samples sit in the flat part of the window overlap
+  const n=n0+2*N,chs=chs0.map(c=>{const p=new Float32Array(n);p.set(c,N);return p});
+  const win=new Float32Array(N);for(let i=0;i<N;i++)win[i]=Math.sqrt(0.5-0.5*Math.cos(2*Math.PI*i/N));
+  const k0=Math.ceil(1500*N/sr),Bh=B-k0,F=Math.floor((n-N)/H)+1,P=new Float32Array(F*Bh),pk=new Float32Array(F),re=new Float32Array(N),im=new Float32Array(N);
+  for(let f=0;f<F;f++){const o=f*Bh;let mx=0;
+    for(const ch of chs){for(let i=0;i<N;i++){re[i]=ch[f*H+i]*win[i];im[i]=0}fftInPlace(re,im);
+      for(let k=0;k<B;k++){const p=(re[k]*re[k]+im[k]*im[k])/chs.length;if(k>=k0)P[o+k-k0]+=p;if(p>mx)mx=p}}
+    pk[f]=mx+1e-20}
+  const BL=24,NB=Math.ceil(F/BL),bm=new Float32Array(NB*Bh).fill(Infinity);
+  for(let f=0;f<F;f++){const b=(f/BL|0)*Bh,o=f*Bh,o0=Math.max(0,f-1)*Bh,o1=Math.min(F-1,f+1)*Bh;
+    for(let k=0;k<Bh;k++){const v=(P[o0+k]+P[o+k]+P[o1+k])/3;if(v<bm[b+k])bm[b+k]=v}}
+  const out=chs.map(()=>new Float32Array(n)),ws=new Float32Array(n),gprev=new Float32Array(Bh).fill(1),gr=new Float32Array(Bh),gs=new Float32Array(Bh);
+  const srt=Float32Array.from(pk).sort(),pkRef=srt[Math.floor(srt.length*0.95)]; // the song's loud level: a bin this far under it is noise even in a quiet frame
+  const pkC=pkRef*Math.pow(10,-(opt.ceilDb||68)/10),ALPHA=opt.alpha||1.5,BIAS=1.6,FLOOR=Math.pow(10,-(opt.floorDb||10)/20);let sumDb=0,cnt=0;
+  for(let f=0;f<F;f++){const bi=f/BL|0,o=f*Bh,o0=Math.max(0,f-1)*Bh,o1=Math.min(F-1,f+1)*Bh;
+    for(let k=0;k<Bh;k++){
+      let nz=bm[bi*Bh+k];if(bi>0&&bm[(bi-1)*Bh+k]<nz)nz=bm[(bi-1)*Bh+k];if(bi<NB-1&&bm[(bi+1)*Bh+k]<nz)nz=bm[(bi+1)*Bh+k];nz*=BIAS;
+      if(nz<pkC)nz=pkC; // anything > 60 dB under the song's loudest bins counts as noise level (blinking blotches have no steady floor)
+      const pm=(P[o0+k]+P[o+k]+P[o1+k])/3+1e-20;let g=pm/(pm+ALPHA*nz);
+      const rel=10*Math.log10(pk[f]/pm),relG=10*Math.log10(pkRef/pm),w=Math.max(0,Math.min(1,(rel-30)/12),Math.min(1,(relG-42)/12));g=1-w*(1-g);
+      const fr=(k+k0)*sr/N,r=Math.max(0,Math.min(1,(fr-1500)/1500));g=1-r*(1-g);gr[k]=g<FLOOR?FLOOR:g}
+    for(let k=0;k<Bh;k++){let s=0,c=0;for(let j=Math.max(0,k-2);j<=Math.min(Bh-1,k+2);j++){s+=gr[j];c++}gs[k]=s/c;const e=gs[k]>gprev[k]?gs[k]:Math.max(gs[k],gprev[k]*0.72);gprev[k]=e;gs[k]=e;sumDb+=-20*Math.log10(e);cnt++}
+    for(let c=0;c<chs.length;c++){const ch=chs[c];for(let i=0;i<N;i++){re[i]=ch[f*H+i]*win[i];im[i]=0}fftInPlace(re,im);
+      for(let k=k0;k<B;k++){const g=gs[k-k0];re[k]*=g;im[k]*=g;if(k>0&&k<N/2){re[N-k]=re[k];im[N-k]=-im[k]}}
+      // inverse via conjugate trick
+      for(let i=0;i<N;i++)im[i]=-im[i];fftInPlace(re,im);const oc=out[c];for(let i=0;i<N;i++)oc[f*H+i]+=re[i]/N*win[i]}
+    for(let i=0;i<N;i++)ws[f*H+i]+=win[i]*win[i]}
+  // lowpass half of the spectrum was written conjugate-symmetric only for k≥k0 mirrors; untouched bins stay exact (re/im were not modified below k0)
+  for(let c=0;c<chs.length;c++){const ch=chs0[c],oc=out[c];for(let i=0;i<n0;i++){const w=ws[i+N];ch[i]=w>1e-3?oc[i+N]/w:ch[i]}}
+  return{applied:true,meanReduceDb:+(sumDb/Math.max(1,cnt)).toFixed(2)}}
 /** Data 1.0.99 🔎 clarity: "อู้อี้" = too much 200–500 Hz body next to the voice/keys band and too little 2–6 kHz presence / air.
  *  Measures the song's own balance (energy of each band relative to 500 Hz–2 kHz) and compares it with the clear reference
  *  (เด๋อ: 200–500 −0.4 dB, 2–6 kHz −7.2 dB, 6–16 kHz −21.1 dB). A song already at/below those numbers is untouched; otherwise

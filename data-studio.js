@@ -1,5 +1,5 @@
 /* SetSod Data Studio — arrangement, MIDI piano roll, record, FX, project save */
-import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN,relayGuideByLanes,restoreQuiet,clarityEQ} from './data-nom.js?v=1.0.99';
+import {beepAt,clickGrid,cueWords,countSlots,stretchCue,countPaceNorm,meterBeats,barBeats,ciBeats,normMeter,meterInfo,meterAccent,meterWords,SAY_NUM,NUMW,masterMusic,masterLinked,masterNom,houseSound,wav16,autoEnd,peakAbs,SAY_TEXT,SAY_GAIN,relayGuideByLanes,restoreQuiet,clarityEQ,cleanSwish} from './data-nom.js?v=1.0.100';
 import {detectBeat,musicStartSec as nomMusicStart} from './data-beat.js?v=1.0.33';
 import {renderHeard,denoiseBed,UNMIX,UNMIX_CLEAN,UNMIX_DEFAULT,eqFlat} from './data-unmix.js?v=1.0.66';
 import {mxKindFrom as mxKindFrom0,mx13Resolve,mxPreset,vocalOpen,envFollowDt,duckLin,duckedKind,EqChain,EQ_MODES,DUCK} from './mx13.js?v=1.0.65';
@@ -3074,6 +3074,7 @@ export function createStudio(ui){
       let tgt=pick(lufsEl?+lufsEl.value:+(state.recipe&&state.recipe.lufs));
       if(tgt==null)tgt=-12;
       if((loudEl&&!loudEl.checked)||(!loudEl&&state.recipe&&state.recipe.loud===false))tgt=null;
+      try{cleanSwish(ch,sr)}catch(e){console.warn('cleanSwish',e)} // 1.0.100
       try{clarityEQ(ch,sr)}catch(e){console.warn('clarity',e)} // 1.0.99: same "ชัด ไม่อู้อี้" balance as the dual-mono file
       if(tgt!=null){const m=masterLinked(ch,sr,tgt,-1);for(let c=0;c<m.y.length;c++)rendered.getChannelData(c).set(m.y[c])}
     }catch(e){console.warn('mixdown master',e)}
@@ -3505,6 +3506,7 @@ export function createStudio(ui){
     const n=Math.max(musicMonoBuf.length,nomBuf.length);
     const pad=x=>{if(!x)return null;if(x.length===n)return x;const o=new Float32Array(n);o.set(x.subarray(0,Math.min(n,x.length)));return o};
     const music=pad(mono(musicMonoBuf)),nom=pad(mono(nomBuf)),guide=opt.guideBuf?pad(mono(opt.guideBuf)):null;
+    if(opt.swish!==false){try{cleanSwish([music],sr)}catch(e){console.warn('cleanSwish',e)}} // 1.0.100: AI-stem hiss / blinking HF bleed out of the music side
     fadeHardStarts([music],sr,EDGE_IN,opt.lead);fadeFileStart([nom],sr);if(guide)fadeFileStart([guide],sr);
     // 1.0.55 🏠 house sound on the music side only (nom/click untouched); target −12 LUFS, never above the −11 cap, TP ≤ −1 dBTP
     let hs=null,musicIn=music;
