@@ -1969,3 +1969,17 @@ html.ios-standalone.phone-land body.op18:not(.live) #pl.open #plx{
   flex:1 1 auto!important;min-height:0!important;
 }
 html.ios-standalone.phone-land body.op18:not(.live) #pl.open #studio{display:contents!important}
+
+/* ===== 1.0.201 iPad / iPhone Home Screen app: Studio lists could not be scrolled =====
+   1.0.181 made body static + height:auto so the page would "paint into the chin", but html and body both stay
+   overflow:hidden → nothing scrolls by touch (library, Import, Metronome tabs). Give the body a fixed viewport
+   height and let it scroll itself (the fixed mini player is unaffected). Live view (body.live) is not touched. */
+html.ios-standalone body.op18:not(.live){
+  height:100vh!important;
+  height:100dvh!important;
+  max-height:100dvh!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
+}
