@@ -324,7 +324,7 @@ function payDraw(){const c=$('payc');if(!c)return;const Q=payQ();
 async function bandsCard(){const c=$('bandc');if(!c)return;const q=await F.getDocs(F.collection(db,'bands'));const r=q.docs.map(d=>({id:d.id,...d.data()}));await sp81Load(r);
  c.innerHTML=`<h2>วง · ที่นั่ง</h2>`+(r.length?`${sp81Filter('b')}<table class="tb" id="sp81b"><tr><th>วง</th><th>เจ้าของ</th><th>สมาชิก</th><th>ที่นั่ง</th><th>ใช้งานล่าสุด</th><th>สถานะ</th></tr>${r.map(b=>`<tr data-sp="${SP81.s.has('b_'+b.id)?'s':'a'}"><td>${esc(b.name)}</td><td class="s">${esc((b.names||{})[b.owner]||b.owner.slice(0,10))}</td><td>${(b.mu||[]).length}</td><td><input type="number" min="5" max="100" value="${b.seats||5}" data-b="${esc(b.id)}" class="seatin" style="width:64px"> <button class="seatok" data-b="${esc(b.id)}">บันทึก</button> <button class="ownx" data-b="${esc(b.id)}" title="โอนหัวหน้าวง">👑 โอนหัวหน้า</button></td>${sp81Cells('b',b.id)}</tr>`).join('')}</table>`:'<p class="mut">ยังไม่มีวง</p>')+
   `<p class="mut">วงละ 5 คนเป็นค่าเริ่มต้น · เพิ่มได้เมื่อลูกค้าซื้อที่นั่งเพิ่ม</p>`+
-  `<div id="sfxcp" style="margin:14px 0;padding:12px;border:1px solid var(--line,#333);border-radius:10px"><h3 style="margin:0 0 6px">🔊 คัดลอก SFX ให้วง</h3><p class="mut" style="margin:0 0 8px">เลือกวงต้นทาง ใส่อีเมลสมาชิกวงปลายทาง ระบบหาวงให้แล้วคัดลอก SFX ทุกเสียงของวงต้นทางไปให้ (เฉพาะบัญชีเจ้าของแอป · วงปลายทางต้องมีแพ็กเกจ Band · เสียงที่เก็บใน B2 ข้าม)</p>`+
+  `<div id="sfxcp" style="margin:14px 0;padding:12px;border:1px solid var(--line,#333);border-radius:10px"><h3 style="margin:0 0 6px">🔊 คัดลอก SFX ให้วง</h3><p class="mut" style="margin:0 0 8px">เลือกวงต้นทาง ใส่อีเมลสมาชิกวงปลายทาง ระบบหาวงให้แล้วคัดลอก SFX ทุกเสียงของวงต้นทางไปให้ (เฉพาะบัญชีเจ้าของแอป · วงปลายทางต้องมีแพ็กเกจ Band · เสียงที่เก็บใน B2 ต้อง deploy Worker รุ่นใหม่ก่อน)</p>`+
   `<select id="sfxsrc">${r.map(b=>`<option value="${esc(b.id)}">${esc(b.name)} (${(b.mu||[]).length} คน)</option>`).join('')}</select> → <input id="sfxem" type="email" placeholder="อีเมลสมาชิกวงปลายทาง" style="min-width:220px"> <button id="sfxfind">ค้นหาวง</button> <span id="sfxdst"></span><div id="sfxlog" class="mut" style="margin-top:6px;white-space:pre-wrap"></div></div>`+
   `<details><summary class="mut">ก่อนเปิดใช้ระบบแพ็กเกจ (ทำครั้งเดียวตอน deploy)</summary><p class="mut">ให้ Band ฟรีกับเจ้าของวงที่มีอยู่ทุกคน และตั้งที่นั่ง = จำนวนสมาชิกปัจจุบัน (อย่างน้อย 5)</p><button id="gfgo">ให้ Band ฟรีกับเจ้าของวงเดิม</button> <span id="gfr" class="mut"></span></details>`;
  c.querySelectorAll('.seatok').forEach(b=>b.onclick=async()=>{const v=+c.querySelector(`.seatin[data-b="${b.dataset.b}"]`).value;try{await F.updateDoc(F.doc(db,'bands',b.dataset.b),{seats:v});toast('บันทึกแล้ว')}catch(e){toast('❌ '+(e.code||e.message))}});
@@ -335,11 +335,22 @@ async function bandsCard(){const c=$('bandc');if(!c)return;const q=await F.getDo
 // 1.0.210: copy a band's SFX pads (band songs with ids sfx…) into another band. Rules allow this only for the app-owner admin (sfxAdm) — deploy firestore.rules first.
 const SFXID=/^sfx[0-9A-Za-z]{3,21}$/;
 async function sfxList(bid){const q=await F.getDocs(F.collection(db,'bands',bid,'songs'));return q.docs.filter(d=>SFXID.test(d.id)).map(d=>({id:d.id,...d.data()}))}
+// B2 pads: download through the Worker (/dl) and upload to the other band (/up). The Worker lets the owner-admin do this ONLY for sfx… ids — deploy worker/b2 first.
+const B2W='https://setsod-b2.setsod.workers.dev';
+async function b2Copy(src,dst,it,uid){
+ const tok=await auth.currentUser.getIdToken(),H={Authorization:'Bearer '+tok};
+ const r=await fetch(B2W+'/dl?b='+encodeURIComponent(src)+'&s='+encodeURIComponent(it.id)+'&v='+encodeURIComponent(it.v||0),{headers:H});
+ if(!r.ok){let m='';try{m=(await r.json()).code}catch(e){}throw new Error('ดาวน์โหลดจาก B2 ไม่ได้ ('+r.status+(m?' '+m:'')+')')}
+ const buf=await r.arrayBuffer();if(!buf.byteLength)throw new Error('ไฟล์ว่าง');
+ const sha=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(x=>x.toString(16).padStart(2,'0')).join(''),fm=String(it.fm||r.headers.get('Content-Type')||'audio/mpeg').slice(0,60);
+ const u=await fetch(B2W+'/up?b='+encodeURIComponent(dst)+'&s='+encodeURIComponent(it.id),{method:'PUT',headers:{...H,'Content-Type':fm,'X-Content-Sha256':sha},body:buf});
+ if(!u.ok){let m='';try{m=(await u.json()).code}catch(e){}throw new Error('อัปโหลดเข้า B2 ไม่ได้ ('+u.status+(m?' '+m:'')+')')}
+ await F.setDoc(F.doc(db,'bands',dst,'songs',it.id),{ti:String(it.ti||it.id).slice(0,200),ar:'SFX',sd:'X',fn:String(it.fn||('sfx/'+it.id+'.mp3')).slice(0,300),gd:'b2',fz:buf.byteLength,fm,v:Date.now(),by:uid,byn:'ผู้ดูแล',t:F.serverTimestamp()})}
 async function sfxCopy(src,dst,log){
  const items=await sfxList(src),out={n:items.length,ok:0,b2:0,empty:0,fail:0},bref=F.doc(db,'bands',dst),uid=auth.currentUser.uid;
  for(const it of items){
   try{
-   if(it.gd==='b2'){out.b2++;log('⏭ '+it.ti+' — เก็บใน B2 ข้าม');continue}
+   if(it.gd==='b2'){await b2Copy(src,dst,it,uid);out.ok++;out.b2++;log('✅ '+it.ti+' (B2)');continue}
    const fc=it.fc|0;if(!fc){out.empty++;log('⏭ '+it.ti+' — ไม่มีไฟล์เสียง');continue}
    const parts=[];for(let i=0;i<fc;i++){const d=await F.getDoc(F.doc(db,'bands',src,'songs',it.id,'chunks',String(i)));if(!d.exists())throw new Error('ไฟล์ต้นทางไม่ครบ');parts.push(d.data().d.toUint8Array())}
    let fz=0;
@@ -359,11 +370,11 @@ function sfxWire(c,bands){
   find.disabled=true;try{
    const pq=await F.getDocs(F.query(F.collection(db,'bp_plan'),F.where('em','==',em)));if(!pq.size){log('❌ ไม่พบบัญชีอีเมลนี้ (ต้องเคยเข้าแอปแล้ว)');return}
    const uid=pq.docs[0].id,mine=bands.filter(b=>b.id!==src&&(b.mu||[]).includes(uid));if(!mine.length){log('❌ บัญชีนี้ยังไม่อยู่ในวงอื่นนอกวงต้นทาง');return}
-   const items=await sfxList(src),fs=items.filter(x=>x.gd!=='b2'&&(x.fc|0)>0).length,b2=items.filter(x=>x.gd==='b2').length;
+   const items=await sfxList(src),fz=items.filter(x=>x.gd!=='b2'&&(x.fc|0)>0).length,b2=items.filter(x=>x.gd==='b2').length,fs=fz+b2;
    dst.innerHTML=`<select id="sfxdsel">${mine.map(b=>`<option value="${esc(b.id)}">${esc(b.name)} (${(b.mu||[]).length} คน)</option>`).join('')}</select> <button id="sfxgo">คัดลอก ${fs} เสียง</button>`;
-   log(`วงต้นทางมี SFX ${items.length} เสียง · คัดลอกได้ ${fs} · เก็บใน B2 (ข้าม) ${b2} · ไม่มีไฟล์ ${items.length-fs-b2}`+(items.length?'':'\n(ยังไม่มีเสียงที่แชร์ขึ้นวงต้นทาง — เปิดหน้าต่าง SFX ในแอปด้วยบัญชีสมาชิกวงนั้นก่อน)'));
+   log(`วงต้นทางมี SFX ${items.length} เสียง · คัดลอกได้ ${fs} (ใน Firestore ${fz} · ใน B2 ${b2}) · ไม่มีไฟล์ ${items.length-fs}`+(items.length?'':'\n(ยังไม่มีเสียงที่แชร์ขึ้นวงต้นทาง — เปิดหน้าต่าง SFX ในแอปด้วยบัญชีสมาชิกวงนั้นก่อน)'));
    const go=c.querySelector('#sfxgo');go.onclick=async()=>{const d=c.querySelector('#sfxdsel').value;if(!fs||!confirm(`คัดลอก SFX ${fs} เสียงไปวง “${(bands.find(b=>b.id===d)||{}).name}” ?\n(เขียนทับเสียงที่มี id เดียวกันในวงนั้น)`))return;
-    go.disabled=true;lg.textContent='';const o=await sfxCopy(src,d,log);log(`\nเสร็จ: สำเร็จ ${o.ok} · ข้าม B2 ${o.b2} · ไม่มีไฟล์ ${o.empty} · ล้มเหลว ${o.fail} จาก ${o.n}`);toast(o.fail?'⚠️ มีเสียงที่คัดลอกไม่ผ่าน':'✅ คัดลอกแล้ว '+o.ok+' เสียง');go.disabled=false}
+    go.disabled=true;lg.textContent='';const o=await sfxCopy(src,d,log);log(`\nเสร็จ: สำเร็จ ${o.ok} (B2 ${o.b2}) · ไม่มีไฟล์ ${o.empty} · ล้มเหลว ${o.fail} จาก ${o.n}`);toast(o.fail?'⚠️ มีเสียงที่คัดลอกไม่ผ่าน':'✅ คัดลอกแล้ว '+o.ok+' เสียง');go.disabled=false}
   }catch(e){log('❌ '+(e.code||e.message))}finally{find.disabled=false}}}
 // v1.82.1: transfer band leadership (admin). Backup JSON is downloaded first; old owner becomes editor; Band plan follows the new owner if missing.
 async function ownXfer(b){const nm=u=>(b.names||{})[u]||u.slice(0,10);const cand=Object.keys(b.members||{}).filter(u=>u!==b.owner);if(!cand.length){toast('วงนี้ไม่มีสมาชิกอื่น');return}
