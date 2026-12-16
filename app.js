@@ -1,7 +1,7 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
 import {mxKindFrom,MXPRE,mx13Resolve,vocalOpen,envFollowDt,duckLin,duckedKind} from './mx13.js';
-const APPV='1.0.207';
+const APPV='1.0.208';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -3851,6 +3851,18 @@ async function bsActSet(b,l){const bd=BD.bands.find(x=>x.id===b),li=(BD.lists[b]
  try{await CLD.mod.bandSavedPut(b,BSACT_ID,{n:'ลิสต์คืนนี้ของวง',o:[],d:JSON.stringify(BSACT.d[b])});toast('⭐ ทั้งวงใช้ลิสต์ “'+(li.n||'')+'” คืนนี้แล้ว',2500,true)}
  catch(e){blog('warn','bsAct put',e&&(e.code||e.message));toast('❌ ส่งให้วงไม่สำเร็จ ลองใหม่',3000,true)}
  try{bdSDraw()}catch(e){}}
+// the same band-list controls as the คืนนี้ page, as a sheet for the 2-deck screen
+function bsSheet(){let o=document.getElementById('bssheet');if(o){o.remove();return}
+ o=document.createElement('div');o.id='bssheet';o.setAttribute('role','dialog');o.setAttribute('aria-label','ลิสต์ของวง');
+ o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+ const paint=()=>{const {h}=bdSHtml();o.innerHTML='<div class="bssp" style="background:#15171c;color:#eee;border:1px solid #333;border-radius:16px;max-width:640px;width:100%;max-height:80vh;overflow:auto;padding:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1;font-size:17px">👥 ลิสต์ของวง</b><button class="hw" data-bsx="saved">📂 ลิสต์ที่บันทึก</button><button class="hw" data-bsx="close" aria-label="ปิด">✕</button></div><div class="small" style="opacity:.75;margin-bottom:8px">เปิดลิสต์นี้ = เฉพาะเครื่องนี้ · ใช้ทั้งวงคืนนี้ = ทุกเครื่องในวงสลับตาม</div>'+h+'</div>'};
+ paint();document.body.appendChild(o);
+ o.addEventListener('click',e=>{if(e.target===o){o.remove();return}const t=e.target.closest('button');if(!t)return;const x=t.dataset.bsx;
+  if(x==='close'){o.remove();return}
+  if(x==='saved'){o.remove();const s=document.getElementById('op-listsw');if(s)s.click();return}
+  const a=t.dataset.a;e.stopPropagation();try{bdSClick(e)}catch(err){}
+  if(a==='sync'||a==='act'){setTimeout(()=>{const s=document.getElementById('bssheet');if(s)s.remove()},300)}else{setTimeout(()=>{if(document.getElementById('bssheet'))paint()},700);setTimeout(()=>{if(document.getElementById('bssheet'))paint()},2500)}});
+ const iv=setInterval(()=>{if(!document.getElementById('bssheet')){clearInterval(iv);return}paint()},4000)}
 async function bsRename(b,l){const li=(BD.lists[b]||[]).find(x=>x.id===l);if(!li)return;const nn=String(prompt('ชื่อลิสต์ใหม่ (ทุกคนในวงจะเห็นชื่อนี้)',li.n||'')||'').trim().slice(0,80);if(!nn||nn===li.n)return;
  if(!navigator.onLine){toast('📴 ต้องต่อเน็ต',2000,true);return}
  if(LIVE&&LIVE.b===b&&LIVE.id===l){LIVE.n=nn;LIVE._nDirty=1;try{lvSave()}catch(e){}try{lvUser('list')}catch(e){}try{svCurPut(nn,l)}catch(e){}}
@@ -4358,7 +4370,8 @@ window.__ui66={tidy:tidy66,more:more66Open};
 
 // ===== v1.70: notification bell (band activity + system notices) · one-tap “+ เพิ่มเพลงให้วง” · per-song upload/cached status =====
 const NT={a:{},un:{},sys:null,sun:null,have:{},hun:{},hw:{}};
-const NTCHG={'1.0.207':'👥 ลิสต์ของวง: ทุกคนสร้างลิสต์ได้และเห็นกันหมด · แต่ละคนเปิดลิสต์ที่ตัวเองเลือก ระบบไม่พาไปลิสต์อื่นเองอีกแล้ว · ปุ่มใหม่ “▶ ใช้ทั้งวงคืนนี้” ทุกเครื่องในวงสลับมาลิสต์เดียวกัน (ไม่สลับถ้ากำลังแก้ค่าอยู่) · ปุ่ม ✏️ เปลี่ยนชื่อลิสต์ ทุกคนเห็นชื่อเดียวกัน · ป้ายสถานะ ตรงกับวง / รอส่ง / ออฟไลน์',
+const NTCHG={'1.0.208':'👥 หน้า 2 เด็ค: ปุ่มลิสต์ (ไอคอนรายการข้างปุ่มแชร์) เปิดลิสต์ของวงได้เลย — เปิดลิสต์ · ▶ ใช้ทั้งวงคืนนี้ · ✏️ เปลี่ยนชื่อ · ลบ ไม่ต้องไปหน้าคืนนี้ (ลิสต์ที่บันทึกไว้อยู่ในปุ่ม “📂 ลิสต์ที่บันทึก”) · เอาปุ่ม “แชร์” ที่ซ้ำซ้อนออกจากหัวลิสต์',
+'1.0.207':'👥 ลิสต์ของวง: ทุกคนสร้างลิสต์ได้และเห็นกันหมด · แต่ละคนเปิดลิสต์ที่ตัวเองเลือก ระบบไม่พาไปลิสต์อื่นเองอีกแล้ว · ปุ่มใหม่ “▶ ใช้ทั้งวงคืนนี้” ทุกเครื่องในวงสลับมาลิสต์เดียวกัน (ไม่สลับถ้ากำลังแก้ค่าอยู่) · ปุ่ม ✏️ เปลี่ยนชื่อลิสต์ ทุกคนเห็นชื่อเดียวกัน · ป้ายสถานะ ตรงกับวง / รอส่ง / ออฟไลน์',
 '1.0.206':'🎹 แก้ค่าเพลงจากหน้าไหนก็เซฟให้อัตโนมัติและถึงทุกคนในวง: คีย์ · จังหวะ · ตัดหัว/ท้าย · มิกซ์ · นับเข้า ฯลฯ (เดิมส่งเฉพาะบางหน้า — แก้จาก “ตั้งค่าเพลงถัดไป” ไม่ส่ง) · ถ้าออฟไลน์/ปิดแอปก่อนส่ง จะเก็บไว้ส่งต่อ · เครื่องอื่นรับแล้ววาดหน้าจอใหม่ทันที · ถ้าสมาชิกบันทึกพร้อมกัน ระบบเช็กว่าค่าถึงวงจริงและส่งซ้ำให้ · ใครแก้ทีหลังสุดชนะ ค่าไม่ย้อนกลับ',
 '1.0.205':'🎵 ลิสต์เป็นของวงล้วน: เอาแท็บ “ของฉัน” และปุ่มเซฟ/ย้ายขึ้นวงออก · ลิสต์เก่าส่วนตัวย้ายขึ้นวงให้เอง · มีเพลงแต่ยังไม่มีลิสต์ ระบบสร้างและเซฟให้อัตโนมัติ · ลบลิสต์ที่เปิดอยู่ = ล้างหน้าคืนนี้และชื่อสีเขียวด้วย · แก้ชื่อลิสต์กะพริบรัวตอนโหลดลิสต์เก่า',
 '1.0.204':'🎵 ลิสต์ง่ายขึ้น: เมื่ออยู่ในวง ลิสต์ใหม่เป็นของวงเสมอ (ไม่ต้องเลือก “ของฉัน”) · ลิสต์ส่วนตัวเก่ากด “ย้ายขึ้นวง” ได้ (เหลือฉบับเดียว ไม่ซ้ำ) · สำเนาว่าง/เก่าในวงรวมเป็นฉบับที่มีเพลงมากกว่าให้เอง · ลบลิสต์วงแล้วหายทันที ถ้าลบไม่สำเร็จจะบอก',
@@ -7188,7 +7201,6 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
         '<div class="dd-listhead" id="dd-listhead"><h2>คืนนี้</h2><b id="dd-svcur" class="dd-svname" hidden></b><span class="n" id="dd-listn">0 เพลง</span><span class="dd-st" id="dd-st" aria-live="polite"></span>'+
         '<div class="dd-listacts">'+
         '<button type="button" class="dd-listhbtn" id="dd-listsw" data-dd-listact="sw" aria-label="สลับลิสต์สดหรือลิสต์ที่บันทึก">'+I.list+'</button>'+
-        '<button type="button" class="dd-listhbtn dd-share" id="dd-listshare" data-dd-listact="share" aria-label="แชร์ลิสต์">'+I.share+'<span class="dd-sharetx">แชร์</span></button>'+
         '<button type="button" class="dd-listhbtn" id="dd-listhelp" data-dd-listact="help" aria-label="วิธีใช้จัดลิสต์" title="วิธีใช้จัดลิสต์">'+I.help+'</button>'+
         '<button type="button" class="dd-listhbtn" id="dd-listmore" data-dd-listact="more" aria-label="เมนูลิสต์">'+I.more+'</button>'+
         '</div></div>'+
@@ -7329,6 +7341,7 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
       if(act==='help'){try{openHelp('setlist')}catch(err){}return}
       if(act==='share'){try{shareOne()}catch(err){}return}
       if(act==='more'){try{if(window.__op18&&__op18.openListMore){__op18.openListMore();return}}catch(err){}}
+      if(act==='sw'){try{if(CLD.user&&BD.bands.length){bsSheet();return}}catch(err){}} // 1.0.207: in a band, this button opens the band's lists (open / use for the whole band / rename)
       const map={sw:'op-listsw',share:'op-listshare',more:'op-listmore'};
       const t=document.getElementById(map[act]||'');
       if(t)t.click();
