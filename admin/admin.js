@@ -326,11 +326,12 @@ async function bandsCard(){const c=$('bandc');if(!c)return;const q=await F.getDo
   `<p class="mut">วงละ 5 คนเป็นค่าเริ่มต้น · เพิ่มได้เมื่อลูกค้าซื้อที่นั่งเพิ่ม</p>`+
   `<div id="sfxcp" style="margin:14px 0;padding:12px;border:1px solid var(--line,#333);border-radius:10px"><h3 style="margin:0 0 6px">🔊 คัดลอก SFX ให้วง</h3><p class="mut" style="margin:0 0 8px">เลือกวงต้นทาง ใส่อีเมลสมาชิกวงปลายทาง ระบบหาวงให้แล้วคัดลอก SFX ทุกเสียงของวงต้นทางไปให้ (เฉพาะบัญชีเจ้าของแอป · วงปลายทางต้องมีแพ็กเกจ Band · เสียงที่เก็บใน B2 ต้อง deploy Worker รุ่นใหม่ก่อน)</p>`+
   `<select id="sfxsrc">${r.map(b=>`<option value="${esc(b.id)}">${esc(b.name)} (${(b.mu||[]).length} คน)</option>`).join('')}</select> → <input id="sfxem" type="email" placeholder="อีเมลสมาชิกวงปลายทาง" style="min-width:220px"> <button id="sfxfind">ค้นหาวง</button> <span id="sfxdst"></span><div id="sfxlog" class="mut" style="margin-top:6px;white-space:pre-wrap"></div></div>`+
+  `<div id="usrck" style="margin:14px 0;padding:12px;border:1px solid var(--line,#333);border-radius:10px"><h3 style="margin:0 0 6px">🔍 ตรวจข้อมูลผู้ใช้ (อ่านอย่างเดียว)</h3><p class="mut" style="margin:0 0 8px">ใส่อีเมล → แสดงเวลา/ขนาดข้อมูลสำรองบนคลาวด์ และลิสต์ที่บันทึกไว้ในแต่ละวง (ชื่อ จำนวนเพลง เวลา) พร้อมปุ่มดาวน์โหลดเป็นไฟล์ JSON · ไม่เขียนอะไรลง Firestore</p><input id="usrem" type="email" placeholder="อีเมลผู้ใช้" style="min-width:220px"> <button id="usrgo">ตรวจ</button> <span id="usrdl"></span><div id="usrlog" class="mut" style="margin-top:6px;white-space:pre-wrap"></div></div>`+
   `<details><summary class="mut">ก่อนเปิดใช้ระบบแพ็กเกจ (ทำครั้งเดียวตอน deploy)</summary><p class="mut">ให้ Band ฟรีกับเจ้าของวงที่มีอยู่ทุกคน และตั้งที่นั่ง = จำนวนสมาชิกปัจจุบัน (อย่างน้อย 5)</p><button id="gfgo">ให้ Band ฟรีกับเจ้าของวงเดิม</button> <span id="gfr" class="mut"></span></details>`;
  c.querySelectorAll('.seatok').forEach(b=>b.onclick=async()=>{const v=+c.querySelector(`.seatin[data-b="${b.dataset.b}"]`).value;try{await F.updateDoc(F.doc(db,'bands',b.dataset.b),{seats:v});toast('บันทึกแล้ว')}catch(e){toast('❌ '+(e.code||e.message))}});
  c.querySelectorAll('.ownx').forEach(x=>x.onclick=async()=>{const b=r.find(y=>y.id==x.dataset.b);if(!b)return;try{await ownXfer(b);bandsCard()}catch(e){toast('❌ '+(e.code||e.message))}});
  sp81Wire(c,bandsCard);
- sfxWire(c,r);
+ sfxWire(c,r);usrWire(c,r);
  $('gfgo').onclick=async()=>{if(!confirm('ให้ Band ฟรี (ไม่มีวันหมดอายุ) กับเจ้าของวงที่มีอยู่ทั้งหมด?'))return;$('gfr').textContent='⏳';try{const n=await grandfather();$('gfr').textContent=`✅ ${n.p} บัญชี · ปรับที่นั่ง ${n.s} วง`}catch(e){$('gfr').textContent='❌ '+(e.code||e.message)}}}
 // 1.0.210: copy a band's SFX pads (band songs with ids sfx…) into another band. Rules allow this only for the app-owner admin (sfxAdm) — deploy firestore.rules first.
 const SFXID=/^sfx[0-9A-Za-z]{3,21}$/;
@@ -362,6 +363,31 @@ async function sfxCopy(src,dst,log){
    out.ok++;log('✅ '+it.ti)
   }catch(e){out.fail++;log('❌ '+(it.ti||it.id)+' — '+(e.code||e.message))}}
  return out}
+// Read-only user inspector: cloud backup head (bp_users/{uid}) + saved setlists of every band the user is in (bands/{b}/lists, bands/{b}/saved). Rules: isAdmin() may read both.
+const usrT=t=>{try{const d=t&&t.toDate?t.toDate():t&&t.toMillis?new Date(t.toMillis()):null;return d?d.toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}):'-'}catch(e){return '-'}};
+function usrWire(c,bands){
+ const fmtT=usrT,go=c.querySelector('#usrgo'),lg=c.querySelector('#usrlog'),dl=c.querySelector('#usrdl');if(!go)return;
+ const log=s=>{lg.textContent+=(lg.textContent?'\n':'')+s};
+ go.onclick=async()=>{lg.textContent='';dl.innerHTML='';const em=c.querySelector('#usrem').value.trim().toLowerCase();
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){toast('ใส่อีเมลให้ถูกต้อง');return}
+  go.disabled=true;try{
+   const pq=await F.getDocs(F.query(F.collection(db,'bp_plan'),F.where('em','==',em)));if(!pq.size){log('❌ ไม่พบบัญชีอีเมลนี้');return}
+   const uid=pq.docs[0].id,pl=pq.docs[0].data(),res={email:em,uid,plan:{p:pl.p,e:pl.e&&pl.e.toMillis?pl.e.toMillis():null},backup:null,bands:[]};
+   log(`บัญชี ${em} · แพ็กเกจ ${pl.p||'-'}`);
+   const h=await F.getDoc(F.doc(db,'bp_users',uid));
+   if(h.exists()){const d=h.data();res.backup={n:d.n,ver:d.ver,dev:d.dev,bytes:d.bytes,ts:fmtT(d.ts)};log(`☁️ สำรองบนคลาวด์: ล่าสุด ${fmtT(d.ts)} · ${d.bytes} ไบต์ · แอป ${d.ver} · ${String(d.dev||'').slice(0,60)}`);
+    let s='';try{for(let i=0;i<d.n;i++){const k=await F.getDoc(F.doc(db,'bp_users',uid,'bk','c'+i));if(!k.exists())throw new Error('ขาด chunk '+i);s+=k.data().d}const j=JSON.parse(s);res.backup.data=j;
+     const pr=(j.prefs||[]).length,ls=Object.keys(j.ls||{}),sl=ls.filter(k=>/list|set/i.test(k));log(`   ในสำรอง: prefs ${pr} เพลง · ls ${ls.length} คีย์ (เกี่ยวกับลิสต์ ${sl.length}: ${sl.slice(0,6).join(', ')}) · ไฟล์ ${(j.files||[]).length}`)}catch(e){log('   อ่านเนื้อหาสำรองไม่ได้: '+(e.message||e))}}
+   else log('☁️ ไม่มีข้อมูลสำรองบนคลาวด์');
+   const mine=bands.filter(b=>(b.mu||[]).includes(uid));log(`วงที่อยู่: ${mine.length} วง`);
+   for(const b of mine){const o={id:b.id,name:b.name,lists:[],saved:[]};res.bands.push(o);
+    const ls=await F.getDocs(F.collection(db,'bands',b.id,'lists')),sv=await F.getDocs(F.collection(db,'bands',b.id,'saved'));
+    ls.forEach(d=>{const x=d.data();o.lists.push({id:d.id,n:x.n||'',c:(x.o||[]).length,t:fmtT(x.t),raw:x})});
+    sv.forEach(d=>{const x=d.data();o.saved.push({id:d.id,n:x.n||'',c:(x.o||[]).length,by:x.byn||'',t:fmtT(x.t),raw:x})});
+    log(`\n▶ ${b.name} — ลิสต์สด ${o.lists.length} · ลิสต์ที่บันทึก ${o.saved.length}`);
+    o.lists.concat(o.saved).sort((a,z)=>String(z.t).localeCompare(String(a.t))).forEach(x=>log(`   • ${x.n||x.id} · ${x.c} เพลง · ${x.t}${x.by?' · โดย '+x.by:''}`))}
+   const blob=new Blob([JSON.stringify(res,null,1)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='user-'+em.replace(/[^a-z0-9]/g,'_')+'.json';a.textContent='⬇️ ดาวน์โหลด JSON';dl.appendChild(a)
+  }catch(e){log('❌ '+(e.code||e.message))}finally{go.disabled=false}}}
 function sfxWire(c,bands){
  const find=c.querySelector('#sfxfind'),dst=c.querySelector('#sfxdst'),lg=c.querySelector('#sfxlog');if(!find)return;
  const log=s=>{lg.textContent+=(lg.textContent?'\n':'')+s};
