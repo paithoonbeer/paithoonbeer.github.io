@@ -1,7 +1,7 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
 import {mxKindFrom,MXPRE,mx13Resolve,vocalOpen,envFollowDt,duckLin,duckedKind} from './mx13.js';
-const APPV='1.0.209';
+const APPV='1.0.210';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -4372,7 +4372,8 @@ window.__ui66={tidy:tidy66,more:more66Open};
 
 // ===== v1.70: notification bell (band activity + system notices) · one-tap “+ เพิ่มเพลงให้วง” · per-song upload/cached status =====
 const NT={a:{},un:{},sys:null,sun:null,have:{},hun:{},hw:{}};
-const NTCHG={'1.0.209':'🧾 ส่งสลิปแพ็กเกจ: อ่าน QR บนสลิปได้เก่งขึ้น (ใช้ตัวอ่านของเครื่องก่อน แล้วสแกนซ้ำตามมุมสลิปและขยายภาพที่เล็ก/ครอป) · ถ้ายังอ่านไม่ได้ ข้อความบอกวิธีแคปสลิปที่ถูกต้องและช่องทางติดต่อทีมงานให้เปิดสิทธิ์ให้ · 🔒 เชิญสมาชิกไม่ได้ — บอกสาเหตุชัดเจน: การเชิญ (อีเมล / รหัส / QR) ต้องใช้แพ็กเกจ Band ของเจ้าของวง ถ้าบัญชีเจ้าของเป็น Pro หรือฟรี จะขึ้นข้อความนี้แทน “วงเต็มแล้ว / รหัสหมดอายุ” ที่ทำให้งง · สร้างวงใหม่แล้วไม่หลอกว่ามี QR ทั้งที่ยังเชิญไม่ได้',
+const NTCHG={'1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
+'1.0.209':'🧾 ส่งสลิปแพ็กเกจ: อ่าน QR บนสลิปได้เก่งขึ้น (ใช้ตัวอ่านของเครื่องก่อน แล้วสแกนซ้ำตามมุมสลิปและขยายภาพที่เล็ก/ครอป) · ถ้ายังอ่านไม่ได้ ข้อความบอกวิธีแคปสลิปที่ถูกต้องและช่องทางติดต่อทีมงานให้เปิดสิทธิ์ให้ · 🔒 เชิญสมาชิกไม่ได้ — บอกสาเหตุชัดเจน: การเชิญ (อีเมล / รหัส / QR) ต้องใช้แพ็กเกจ Band ของเจ้าของวง ถ้าบัญชีเจ้าของเป็น Pro หรือฟรี จะขึ้นข้อความนี้แทน “วงเต็มแล้ว / รหัสหมดอายุ” ที่ทำให้งง · สร้างวงใหม่แล้วไม่หลอกว่ามี QR ทั้งที่ยังเชิญไม่ได้',
 '1.0.208':'👥 หน้า 2 เด็ค: ปุ่มลิสต์ (ไอคอนรายการข้างปุ่มแชร์) เปิดลิสต์ของวงได้เลย — เปิดลิสต์ · ▶ ใช้ทั้งวงคืนนี้ · ✏️ เปลี่ยนชื่อ · ลบ ไม่ต้องไปหน้าคืนนี้ (ลิสต์ที่บันทึกไว้อยู่ในปุ่ม “📂 ลิสต์ที่บันทึก”) · เอาปุ่ม “แชร์” ที่ซ้ำซ้อนออกจากหัวลิสต์',
 '1.0.207':'👥 ลิสต์ของวง: ทุกคนสร้างลิสต์ได้และเห็นกันหมด · แต่ละคนเปิดลิสต์ที่ตัวเองเลือก ระบบไม่พาไปลิสต์อื่นเองอีกแล้ว · ปุ่มใหม่ “▶ ใช้ทั้งวงคืนนี้” ทุกเครื่องในวงสลับมาลิสต์เดียวกัน (ไม่สลับถ้ากำลังแก้ค่าอยู่) · ปุ่ม ✏️ เปลี่ยนชื่อลิสต์ ทุกคนเห็นชื่อเดียวกัน · ป้ายสถานะ ตรงกับวง / รอส่ง / ออฟไลน์',
 '1.0.206':'🎹 แก้ค่าเพลงจากหน้าไหนก็เซฟให้อัตโนมัติและถึงทุกคนในวง: คีย์ · จังหวะ · ตัดหัว/ท้าย · มิกซ์ · นับเข้า ฯลฯ (เดิมส่งเฉพาะบางหน้า — แก้จาก “ตั้งค่าเพลงถัดไป” ไม่ส่ง) · ถ้าออฟไลน์/ปิดแอปก่อนส่ง จะเก็บไว้ส่งต่อ · เครื่องอื่นรับแล้ววาดหน้าจอใหม่ทันที · ถ้าสมาชิกบันทึกพร้อมกัน ระบบเช็กว่าค่าถึงวงจริงและส่งซ้ำให้ · ใครแก้ทีหลังสุดชนะ ค่าไม่ย้อนกลับ',
@@ -9165,6 +9166,26 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
     }catch(e){try{blog('warn','sfx band push',e&&(e.code||e.message))}catch(_){}
       return {ok:false,error:(e&&(e.message||e.code))||'push fail'}}
   }
+  // 1.0.210: SFX are pushed to every band you can edit only when a pad is added / replaced / renamed — pads made BEFORE you joined a second band never reached it.
+  // This pushes all of your own pads (added, replaced or renamed) to every band you can edit, one by one.
+  const SFXALL={busy:0};
+  async function bandPushAll(){
+    if(SFXALL.busy)return {ok:false,busy:1};SFXALL.busy=1;
+    try{
+      const bands=editBands();
+      if(!(typeof CLD!=='undefined'&&CLD.user&&CLD.mod&&CLD.mod.bandSongsPut))return {ok:false,error:'ต้องเข้าสู่ระบบก่อน'};
+      if(!bands.length)return {ok:false,error:'คุณยังไม่ได้อยู่ในวงที่แก้ไขได้'};
+      const ids=Object.keys(SFX.meta||{}).filter(function(id){return SFX.meta[id]&&SFX.meta[id].custom&&(isCustomId(id)||defOf(id))});
+      if(!ids.length)return {ok:false,error:'ยังไม่มี SFX ที่คุณเพิ่ม/แก้ไว้'};
+      let done=0,fail=0;
+      for(let i=0;i<ids.length;i++){
+        try{toast('📤 แชร์ SFX '+(i+1)+'/'+ids.length+' ให้ '+bands.length+' วง…',1500,true)}catch(e){}
+        const blob=await blobOf(ids[i]);const r=await bandPush(ids[i],{metaOnly:!blob});
+        if(r&&r.ok)done++;else fail++;
+      }
+      return {ok:fail===0,done:done,fail:fail,total:ids.length,bands:bands.length};
+    }finally{SFXALL.busy=0}
+  }
   async function bandDel(id){
     try{
       if(!(typeof CLD!=='undefined'&&CLD.user&&CLD.mod&&CLD.mod.bandSongDel))return;
@@ -9316,6 +9337,7 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
       '<div class="sfx-h">'+
         '<b>SFX</b>'+
         '<label class="sfx-vol"><span>ระดับ</span><input type="range" id="op-sfxvol" min="0" max="100" value="'+Math.round(SFX.vol*100)+'" aria-label="ระดับเสียงประกอบ"></label>'+
+        '<button type="button" class="sfx-x" id="op-sfxall" aria-label="แชร์ SFX ทั้งหมดให้ทุกวงที่คุณแก้ไขได้" title="แชร์ SFX ที่คุณเพิ่ม/แก้ไว้ ให้ทุกวงที่คุณแก้ไขได้">📤</button>'+
         '<button type="button" class="sfx-x" id="op-sfxx" aria-label="ปิด">×</button>'+
       '</div>'+
       '<div class="sfx-grid"></div>'+
@@ -9330,6 +9352,13 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
     if(sl)sl.addEventListener('input',function(){setVol(+sl.value/100)});
     const x=$el('op-sfxx');
     if(x)x.onclick=function(e){e.stopPropagation();close()};
+    const xa=$el('op-sfxall');
+    if(xa)xa.onclick=function(e){e.stopPropagation();
+      if(editBands().length<2&&!confirm('ตอนนี้คุณแก้ไขได้แค่ '+editBands().length+' วง — จะแชร์ SFX ให้วงนั้นอย่างเดียว (ถ้าจะส่งให้อีกวง ต้องเป็นสมาชิกที่แก้ไขได้ของวงนั้นก่อน) ทำต่อไหม?'))return;
+      xa.disabled=true;
+      bandPushAll().then(function(r){xa.disabled=false;
+        try{toast(r&&r.busy?'กำลังแชร์อยู่':r&&r.error?'❌ '+r.error:r&&r.ok?'✅ แชร์ SFX '+r.done+' เสียง ให้ '+r.bands+' วงแล้ว':'⚠️ แชร์สำเร็จ '+((r&&r.done)||0)+' จาก '+((r&&r.total)||0)+' เสียง — ลองใหม่อีกครั้ง',4500,true)}catch(e2){}
+      }).catch(function(){xa.disabled=false;try{toast('❌ แชร์ SFX ไม่สำเร็จ',3000)}catch(e3){}})};
     d.addEventListener('click',function(e){e.stopPropagation()});
   }
   function onMenu(e){
@@ -9544,7 +9573,7 @@ setInterval(async()=>{try{if(typeof BD==='undefined'||!CLD.user)return;const on=
   window.__sfx={
     play:play,open:open,close:close,toggle:toggle,preload:preload,setVol:setVol,place:placeSfxSheet,
     importFile:importFile,rename:rename,remove:remove,reset:reset,
-    list:listMeta,render:renderGrid,bandPull:bandPull,bandPush:bandPush,bandNote:bandNote,
+    list:listMeta,render:renderGrid,bandPull:bandPull,bandPush:bandPush,bandPushAll:bandPushAll,bandNote:bandNote,
     toBandId:toBandId,fromBandId:fromBandId,trimBuf:trimBuf,bufToWavBlob:bufToWavBlob,
     get vol(){return SFX.vol},
     get isOpen(){return SFX.open},
