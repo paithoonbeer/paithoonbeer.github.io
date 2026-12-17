@@ -1,7 +1,7 @@
 import {metroEl} from './metro.js';
 import {detectBeat} from './data-beat.js';
 import {mxKindFrom,MXPRE,mx13Resolve,vocalOpen,envFollowDt,duckLin,duckedKind} from './mx13.js';
-const APPV='1.0.215';
+const APPV='1.0.216';
 // v1.0.15: catalog-rule reloads never fire while the account (cloud) panel is open/#account (that reload re-opened the panel → library/account flashing),
 // at most once per kind per session (no reload loop), and drop #account so the panel is not re-opened by the reload.
 function catRl(k){try{if(sessionStorage.getItem('bp-catrl-'+k))return;if(document.body.classList.contains('acp-on')||location.hash==='#account'){window.__catRlP=k;return}sessionStorage.setItem('bp-catrl-'+k,'1');blog('info','catalog reload '+k);location.reload()}catch(e){}}
@@ -1297,7 +1297,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('#beatc [da
  const bi=sg==1?1:(n%sg)+1;if(el.textContent!==String(bi))el.textContent=bi;const on=playing&&frac<0.18;if(on&&BFL!==n)BFL=n;el.classList.toggle('fl',on);el.classList.toggle('acc',on&&bi==1&&sg>1)})();
 // build beat card + counter badge
 (function(){const g=document.querySelector('#plx .grid');if(g&&!$('beatc')){const c=document.createElement('div');c.className='card beatcard';c.id='beatc';
- c.innerHTML=`<div class="lb">บีท / BPM เพลงนี้ <span id="bbs" class="small"></span></div><div class="step"><button data-bd="-1">−</button><button data-bd="-0.1" class="bfine">−.1</button><span class="v" id="bbv" style="font-size:20px">—</span><button data-bd="0.1" class="bfine">+.1</button><button data-bd="1">+</button></div>
+ c.innerHTML=`<div class="lb">จังหวะ (BPM) <span id="bbs" class="small"></span></div><div class="step"><button data-bd="-1">−</button><button data-bd="-0.1" class="bfine">−.1</button><span class="v" id="bbv" style="font-size:20px">—</span><button data-bd="0.1" class="bfine">+.1</button><button data-bd="1">+</button></div>
  <div class="brow"><button id="btap" class="hw">👆 แตะตามจังหวะ</button><button id="bdet" class="hw" title="ตรวจ BPM ใหม่">🔍 ตรวจใหม่</button></div>
  <div class="bsig">${[1,2,3,4,6].map(x=>`<button data-bsig="${x}">${x==6?'6/8':x+'/'+(x==1?1:4)}</button>`).join('')}</div>`;g.appendChild(c)}
  const ct=document.querySelector('#studio .counter');if(ct&&!$('bcnt')){const b=document.createElement('div');b.id='bcnt';b.className='bcnt';ct.insertBefore(b,ct.children[1])}})();
@@ -1322,7 +1322,7 @@ let TSV=null;if($('tsl'))$('tsl').addEventListener('input',e=>{TSV=tempoLive(+e.
 if($('tsl'))$('tsl').addEventListener('change',()=>{if(TSV){put('prefs',TSV).catch(()=>{});try{if(cur)teamEdit103(cur.id,{tempo:1})}catch(e){}}TSV=null;renderSoon()});
 if($('trs'))$('trs').onclick=()=>{if(cur)setPref({tempo:100})};
 const _tUI=tempoUI;tempoUI=function(){_tUI();const p=cur?pref(cur.id):{tempo:100},t=p.tempo||100,b=cur&&baseBpm(cur.id);if(document.activeElement!==$('tsl'))$('tsl').value=t;
- $('tpc').textContent=(t+'').replace(/\.0$/,'')+'%'+(b?' · '+(Math.round(b*t/10)/10+'').replace(/\.0$/,'')+' BPM':'')};
+ $('tpc').textContent=(Math.round(t*10)/10+'').replace(/\.0$/,'')+'%'+(b?' · '+(Math.round(b*t/10)/10+'').replace(/\.0$/,'')+' BPM':'')};
 // ===== v1.23b accordions =====
 // v1.44: every collapsible section starts collapsed on each app start; open/closed is remembered only until the app is closed
 const ACC={};try{localStorage.removeItem('bp-acc')}catch(e){}
@@ -2810,10 +2810,9 @@ setTimeout(battCheck,4000);
 
 // ===================== b41: grid clarity, per-song gain/EQ/auto-fade/notes, Pad v2 =====================
 // ---- 1. grid card wording + legend ----
-function gridText(){const r=$('gridr');if(!r||r.dataset.v41)return;r.dataset.v41=1;const lb=r.querySelector('.lb');if(lb)lb.firstChild.textContent='🎯 จุดเริ่มจังหวะที่ 1 (ตั้งให้เส้นห้องตรงเพลง) ';
- const h=document.createElement('div');h.className='gdhelp';h.innerHTML=`<div>เลื่อนให้เส้นส้มตรงกับ “จังหวะ 1” ของเพลง เพื่อให้เมโทรนอม/มาร์กห้องตรงเพลง</div>
- <div class="gdleg"><span><i style="background:#ffb020"></i>ส้ม = จังหวะ 1 (หัวห้อง)</span><span><i style="background:#8a8f99"></i>เทา = จังหวะอื่น</span><span><i style="background:#ff453a"></i>แดง = ตำแหน่งที่เล่นอยู่</span></div>
- <div class="gdnote">💡 เพลงที่มีไฟล์นอม (คลิก) มักไม่ต้องตั้ง — ใช้เมื่อเส้นห้องไม่ตรงเท่านั้น</div>`;lb.after(h)}
+function gridText(){const r=$('gridr');if(!r||r.dataset.v41)return;r.dataset.v41=1;const lb=r.querySelector('.lb');if(lb)lb.firstChild.textContent='🎯 จุดเริ่มจังหวะที่ 1 ';
+ // 1.0.216: help text cut to one line (legend/notes removed — the orange line is the downbeat, nothing else needs explaining)
+ const h=document.createElement('div');h.className='gdhelp';h.innerHTML=`<div>เลื่อนให้เส้นส้มตรงกับจังหวะ 1 ของเพลง · เพลงที่มีไฟล์นอมมักไม่ต้องตั้ง</div>`;lb.after(h)}
 setInterval(gridText,600);
 // ---- 2. per-song music chain: gain, 3-band EQ, auto fade in/out (music side only) ----
 const SC={ok:false,n:[]};
@@ -3886,7 +3885,8 @@ async function bsActSet(b,l){const bd=BD.bands.find(x=>x.id===b),li=(BD.lists[b]
 function bsSheet(){let o=document.getElementById('bssheet');if(o){o.remove();return}
  o=document.createElement('div');o.id='bssheet';o.setAttribute('role','dialog');o.setAttribute('aria-label','ลิสต์ของวง');
  o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
- const paint=()=>{const {h}=bdSHtml();o.innerHTML='<div class="bssp" style="background:#15171c;color:#eee;border:1px solid #333;border-radius:16px;max-width:640px;width:100%;max-height:80vh;overflow:auto;padding:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1;font-size:17px">👥 ลิสต์ของวง</b><button class="hw" data-bsx="saved">📂 ลิสต์ที่บันทึก</button><button class="hw" data-bsx="close" aria-label="ปิด">✕</button></div><div class="small" style="opacity:.75;margin-bottom:8px">เปิดลิสต์นี้ = เฉพาะเครื่องนี้ · ใช้ทั้งวงคืนนี้ = ทุกเครื่องในวงสลับตาม</div>'+h+'</div>'};
+ // 1.0.216: repainting every 4s rebuilt .bssp and reset its scroll to the top while scrolling — skip when nothing changed and restore scrollTop otherwise
+ let lastH=null;const paint=()=>{const {h}=bdSHtml();if(h===lastH&&o.firstChild)return;lastH=h;const old=o.querySelector('.bssp'),st=old?old.scrollTop:0;o.innerHTML='<div class="bssp" style="background:#15171c;color:#eee;border:1px solid #333;border-radius:16px;max-width:640px;width:100%;max-height:80vh;overflow:auto;padding:16px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><b style="flex:1;font-size:17px">👥 ลิสต์ของวง</b><button class="hw" data-bsx="saved">📂 ลิสต์ที่บันทึก</button><button class="hw" data-bsx="close" aria-label="ปิด">✕</button></div><div class="small" style="opacity:.75;margin-bottom:8px">เปิดลิสต์นี้ = เฉพาะเครื่องนี้ · ใช้ทั้งวงคืนนี้ = ทุกเครื่องในวงสลับตาม</div>'+h+'</div>';if(st){const n=o.querySelector('.bssp');if(n)n.scrollTop=st}};
  paint();document.body.appendChild(o);
  o.addEventListener('click',e=>{if(e.target===o){o.remove();return}const t=e.target.closest('button');if(!t)return;const x=t.dataset.bsx;
   if(x==='close'){o.remove();return}
@@ -4401,7 +4401,7 @@ window.__ui66={tidy:tidy66,more:more66Open};
 
 // ===== v1.70: notification bell (band activity + system notices) · one-tap “+ เพิ่มเพลงให้วง” · per-song upload/cached status =====
 const NT={a:{},un:{},sys:null,sun:null,have:{},hun:{},hw:{}};
-const NTCHG={'1.0.215':'🔧 แก้ตัววัดหน่วยความจำในบันทึกการปิดแอป (bufMB เดิมนับเพลงในแคชเป็น 0) · บันทึกกรณีเปิดแอปใหม่หลังหน้าจอขาว/ถูกปิดเกิน 2 นาที เพื่อช่วยไล่สาเหตุที่ iPad หน้าขาวบ่อย','1.0.214':'💳 แพ็กเกจใหม่: Solo ฿290 (แยกช่องเสียงออก) · Band เล็ก 3 คน ฿790 · Band 5 คน ฿1,290 · Band ใหญ่ 8 คน ฿1,890 ต่อปี — หน้าเลือกแพ็กเกจออกแบบใหม่ · ต่ออายุได้ไม่ติดเพดานจำนวนสลิป · iPhone/iPad รุ่นเก่า (iOS 14) แนบและอ่านสลิปได้','1.0.213':'📱 iPad: แอปรู้จัก iPad ที่ส่งตัวตนเป็น Mac (iPadOS 13+) ถูกต้อง — งบหน่วยความจำของโปรเจกต์ stems ไม่ถูกมองเป็นคอมพิวเตอร์อีก · บันทึกการปิดแอปเองบอกขนาดเสียงที่ค้างในแรม (bufMB) ช่วยไล่สาเหตุที่ iPad ถูกระบบปิดตอนเล่นเพลง','1.0.212':'🛡️ ข้อมูลไม่หายตอนกู้คืน: กด “กู้คืนจากคลาวด์” แล้วแอปเก็บสำเนาของเดิมไว้ก่อน ย้อนได้ที่ปุ่ม “↩️ ย้อนการกู้คืนล่าสุด” ในแท็บบัญชี · สำรองอัตโนมัติจะไม่เขียนทับชุดบนคลาวด์ถ้าข้อมูลในเครื่องน้อยกว่ามาก (เช่น เครื่องใหม่/คนละที่เก็บ Safari กับหน้าจอโฮม)','1.0.211':'📱 iPad/iPhone: เลื่อนรายการลิสต์ของวงแล้วไม่เด้งกลับขึ้นบนสุดเองอีก','1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
+const NTCHG={'1.0.216':'🧹 หน้า “ลิสต์ของวง” เลื่อนดูแล้วไม่เด้งกลับขึ้นบนเองอีก · หน้า คีย์/ความเร็ว ตัดข้อความที่ไม่จำเป็นออก ปัดเลขความเร็วให้อ่านง่าย (เช่น 103.7%) และจัดปุ่ม − −.1 +.1 + ให้อยู่แถวเดียว','1.0.215':'🔧 แก้ตัววัดหน่วยความจำในบันทึกการปิดแอป (bufMB เดิมนับเพลงในแคชเป็น 0) · บันทึกกรณีเปิดแอปใหม่หลังหน้าจอขาว/ถูกปิดเกิน 2 นาที เพื่อช่วยไล่สาเหตุที่ iPad หน้าขาวบ่อย','1.0.214':'💳 แพ็กเกจใหม่: Solo ฿290 (แยกช่องเสียงออก) · Band เล็ก 3 คน ฿790 · Band 5 คน ฿1,290 · Band ใหญ่ 8 คน ฿1,890 ต่อปี — หน้าเลือกแพ็กเกจออกแบบใหม่ · ต่ออายุได้ไม่ติดเพดานจำนวนสลิป · iPhone/iPad รุ่นเก่า (iOS 14) แนบและอ่านสลิปได้','1.0.213':'📱 iPad: แอปรู้จัก iPad ที่ส่งตัวตนเป็น Mac (iPadOS 13+) ถูกต้อง — งบหน่วยความจำของโปรเจกต์ stems ไม่ถูกมองเป็นคอมพิวเตอร์อีก · บันทึกการปิดแอปเองบอกขนาดเสียงที่ค้างในแรม (bufMB) ช่วยไล่สาเหตุที่ iPad ถูกระบบปิดตอนเล่นเพลง','1.0.212':'🛡️ ข้อมูลไม่หายตอนกู้คืน: กด “กู้คืนจากคลาวด์” แล้วแอปเก็บสำเนาของเดิมไว้ก่อน ย้อนได้ที่ปุ่ม “↩️ ย้อนการกู้คืนล่าสุด” ในแท็บบัญชี · สำรองอัตโนมัติจะไม่เขียนทับชุดบนคลาวด์ถ้าข้อมูลในเครื่องน้อยกว่ามาก (เช่น เครื่องใหม่/คนละที่เก็บ Safari กับหน้าจอโฮม)','1.0.211':'📱 iPad/iPhone: เลื่อนรายการลิสต์ของวงแล้วไม่เด้งกลับขึ้นบนสุดเองอีก','1.0.210':'📤 SFX ข้ามวง: ปุ่มใหม่ 📤 บนหน้าต่าง SFX แชร์เสียงที่คุณเพิ่ม/แก้ไว้ทั้งหมดให้ “ทุกวงที่คุณแก้ไขได้” ทีเดียว (เดิมส่งเฉพาะตอนเพิ่ม/แก้ทีละเสียง เสียงที่ทำไว้ก่อนเข้าวงที่สองเลยไม่ไปถึงวงนั้น) · ต้องเป็นสมาชิกที่แก้ไขได้ของวงปลายทางก่อน',
 '1.0.209':'🧾 ส่งสลิปแพ็กเกจ: อ่าน QR บนสลิปได้เก่งขึ้น (ใช้ตัวอ่านของเครื่องก่อน แล้วสแกนซ้ำตามมุมสลิปและขยายภาพที่เล็ก/ครอป) · ถ้ายังอ่านไม่ได้ ข้อความบอกวิธีแคปสลิปที่ถูกต้องและช่องทางติดต่อทีมงานให้เปิดสิทธิ์ให้ · 🔒 เชิญสมาชิกไม่ได้ — บอกสาเหตุชัดเจน: การเชิญ (อีเมล / รหัส / QR) ต้องใช้แพ็กเกจ Band ของเจ้าของวง ถ้าบัญชีเจ้าของเป็น Pro หรือฟรี จะขึ้นข้อความนี้แทน “วงเต็มแล้ว / รหัสหมดอายุ” ที่ทำให้งง · สร้างวงใหม่แล้วไม่หลอกว่ามี QR ทั้งที่ยังเชิญไม่ได้',
 '1.0.208':'👥 หน้า 2 เด็ค: ปุ่มลิสต์ (ไอคอนรายการข้างปุ่มแชร์) เปิดลิสต์ของวงได้เลย — เปิดลิสต์ · ▶ ใช้ทั้งวงคืนนี้ · ✏️ เปลี่ยนชื่อ · ลบ ไม่ต้องไปหน้าคืนนี้ (ลิสต์ที่บันทึกไว้อยู่ในปุ่ม “📂 ลิสต์ที่บันทึก”) · เอาปุ่ม “แชร์” ที่ซ้ำซ้อนออกจากหัวลิสต์',
 '1.0.207':'👥 ลิสต์ของวง: ทุกคนสร้างลิสต์ได้และเห็นกันหมด · แต่ละคนเปิดลิสต์ที่ตัวเองเลือก ระบบไม่พาไปลิสต์อื่นเองอีกแล้ว · ปุ่มใหม่ “▶ ใช้ทั้งวงคืนนี้” ทุกเครื่องในวงสลับมาลิสต์เดียวกัน (ไม่สลับถ้ากำลังแก้ค่าอยู่) · ปุ่ม ✏️ เปลี่ยนชื่อลิสต์ ทุกคนเห็นชื่อเดียวกัน · ป้ายสถานะ ตรงกับวง / รอส่ง / ออฟไลน์',
