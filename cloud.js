@@ -237,7 +237,8 @@ export function maintSub(cb){let un=()=>{};init().then(()=>{un=rsub(()=>F.doc(db
 {const w=(fn,after)=>async function(...a){const r=await fn(...a);try{after(r,...a)}catch(e){}return r};
  bandSongsPut=w(bandSongsPut,(r,b,list)=>{if(list.length>2)actPut(b,'addn','',String(list.length));else list.forEach(it=>actPut(b,'add',it.ti,'','s:'+it.id))});
  bandFilePut=w(bandFilePut,(r,b,id)=>{F.getDoc(F.doc(db,'bands',b,'songs',id)).then(d=>actPut(b,'up',d.exists()?d.data().ti:'','','s:'+id)).catch(()=>{})});
- bandSavedPut=w(bandSavedPut,(r,b,id,it)=>actPut(b,'save',it.n,'','v:'+id));
+ // 1.0.219: bspref200 is the band's hidden per-song settings doc, not a list a person saved — never announce it (it showed "บันทึกลิสต์ ค่าตั้งเพลงของวง" twice after one key change)
+ bandSavedPut=w(bandSavedPut,(r,b,id,it)=>{if(id==='bspref200')return;actPut(b,'save',it.n,'','v:'+id)});
  bandSavedDel=w(bandSavedDel,(r,b,id)=>actPut(b,'sdel',''));
  // v1.0.186: outermost coalesce — skip identical/rapid puts so set_band logs + activity do not triple-fire
  {const _bsp186=bandSavedPut;const BSP186={want:new Map(),run:new Map(),last:new Map()};
