@@ -1926,6 +1926,7 @@ html.ios-standalone.phone-land body.op18:not(.live) .tabs.nt70{
   padding:calc(6px + env(safe-area-inset-top,0px)) 4px calc(6px + env(safe-area-inset-bottom,0px)) calc(4px + env(safe-area-inset-left,0px))!important;
   background:#0b0b0f!important;border-right:1px solid var(--op-line,#2a2a36)!important;z-index:60!important;
   box-sizing:border-box!important;
+  overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;
 }
 html.ios-standalone.phone-land body.op18:not(.live) header .tab,
 html.ios-standalone.phone-land body.op18:not(.live) .tabs .tab{

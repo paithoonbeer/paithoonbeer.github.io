@@ -552,3 +552,29 @@ body.dd-sfx-dock #op-dualui .dd-mxbody>svg{display:none}
 body.dd-kbdq #op-dualui{grid-template-rows:0 0 minmax(0,1fr) 0!important;gap:0!important}
 body.dd-kbdq #op-dualui .dd-decks,body.dd-kbdq #op-dualui .dd-master,body.dd-kbdq #op-dualui .dd-dock{display:none!important}
 body.dd-kbdq #op-dualui .dd-listwrap{min-height:0}
+/* v1.0.237: iPhone landscape (deck ~200-280px wide, <=419px tall): the narrow-deck rule above stacked the platter under the tools and they overlapped.
+   Keep the wide-short layout: platter left, 4 tools in one row + key + BPM on the right. */
+@container deck (max-width:280px) and (max-height:419px) and (min-aspect-ratio:1/1){
+  #op-dualui .dd-in{grid-template-columns:var(--p) minmax(0,1fr);grid-template-rows:30px minmax(0,1fr) 12px;grid-template-areas:"hd hd" "pl rt" "tm tm";--p:min(44cqw,calc(100cqh - 62px))}
+  #op-dualui .dd-rt{grid-area:rt;display:grid;gap:4px;align-content:center;min-width:0}
+  #op-dualui .dd-tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  #op-dualui .dd-tools,#op-dualui .dd-in .dd-adj>.grp{grid-area:auto}
+  #op-dualui .dd-adj{display:grid;grid-template-columns:1fr;gap:4px}
+  #op-dualui .dd-tool{height:clamp(26px,calc(100cqh - 139px),40px)}
+  #op-dualui .dd-plat .play{width:clamp(48px,48%,112px);height:clamp(48px,48%,112px)}
+}
+/* v1.0.237: iPhone landscape — hide the "ออก L/R" chip in the นอมสด bar (it crowded the play button) */
+@media (orientation:landscape) and (max-height:500px) and (max-width:932px){body.op-dual #op-dualui #dd-mout{display:none!important}}
+/* v1.0.237: full-screen read-only list */
+#dd-lfull{position:fixed;inset:0;z-index:200;background:#0b0b0f;color:#f2f2f6;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#dd-lfull .lf-h{display:flex;align-items:center;gap:10px;padding:6px 0 8px;border-bottom:1px solid #2a2a36}
+#dd-lfull .lf-h b{font-size:18px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dd-lfull .lf-h span{color:#9a9aa8;font-size:14px}
+#dd-lfull .lf-x{width:44px;height:44px;border-radius:10px;border:0;background:#252933;color:#fff;font-size:18px}
+#dd-lfull .lf-b{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#dd-lfull .lf-r{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid #1c1c24}
+#dd-lfull .lf-n{width:30px;text-align:right;color:#8a8a96;font-size:18px}
+#dd-lfull .lf-t{min-width:0;display:flex;flex-direction:column}
+#dd-lfull .lf-t b{font-size:clamp(18px,4.2vh,26px);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dd-lfull .lf-t small{color:#9a9aa8;font-size:13px}
+#dd-lfull .lf-e{padding:40px;text-align:center;color:#9a9aa8}
