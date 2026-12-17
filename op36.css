@@ -562,6 +562,11 @@ body.dd-kbdq #op-dualui .dd-listwrap{min-height:0}
   #op-dualui .dd-adj{display:grid;grid-template-columns:1fr;gap:4px}
   #op-dualui .dd-tool{height:clamp(26px,calc(100cqh - 139px),40px)}
   #op-dualui .dd-plat .play{width:clamp(48px,48%,112px);height:clamp(48px,48%,112px)}
+  #op-dualui .dd-tool{font-size:10px;padding:0 1px;letter-spacing:-.02em}
+  /* v1.0.239: tiny คีย์/BPM labels, bigger numbers (BPM 146 was clipped to "1") */
+  #op-dualui .grp{grid-template-columns:24px minmax(0,1fr) 24px;gap:2px}
+  #op-dualui .grp .val{font-size:15px;letter-spacing:-.02em}
+  #op-dualui .grp .val em{display:inline;font-size:8px;margin-right:2px;letter-spacing:0}
 }
 /* v1.0.237: iPhone landscape — hide the "ออก L/R" chip in the นอมสด bar (it crowded the play button) */
 @media (orientation:landscape) and (max-height:500px) and (max-width:932px){body.op-dual #op-dualui #dd-mout{display:none!important}}
