@@ -1,6 +1,6 @@
 {
-  "build": 251,
-  "ver": "1.0.260",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b251-1.0.260/SetSod.apk",
-  "notes": "1.0.260: ⌃ มินิเพลเยอร์: แตะปุ่ม ⌃ เพื่อเปิดหน้ากราฟบน iPhone แล้วเพลงไม่เริ่มเล่นเอง (กลืนการแตะซ้ำที่ iOS ยิงตามหลัง)"
+  "build": 252,
+  "ver": "1.0.261",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b252-1.0.261/SetSod.apk",
+  "notes": "1.0.261: 🎹 คีย์/เทมโปจากวง: เพื่อนแก้คีย์เพลงที่โหลดอยู่ในเด็ค A/B แล้วเด็คอัปเดตตามทันที (เดิมโชว์คีย์เก่า ไม่ตรงหน้าแก้ข้อมูล)"
 }
