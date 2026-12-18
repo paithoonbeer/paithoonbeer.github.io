@@ -1,6 +1,6 @@
 {
-  "build": 242,
-  "ver": "1.0.251",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b242-1.0.251/SetSod.apk",
-  "notes": "1.0.251: 📱 iPhone แนวนอน: หน้าเพลเยอร์/สตูดิโอไม่ทับแถบเมนูซ้ายแล้ว เห็นปุ่มคลัง / Metronome / Import / การแจ้งเตือน ตลอด กดสลับหน้าได้เลยโดยไม่ต้องพับเพลเยอร์ก่อน"
+  "build": 243,
+  "ver": "1.0.252",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b243-1.0.252/SetSod.apk",
+  "notes": "1.0.252: 📱 iPhone แนวนอน (เปิดจากไอคอนหน้าโฮม): หน้าเมโทรนอม / คลัง / Import ไม่ถูกแถบเมนูซ้ายทับแล้ว เห็นเนื้อหาครบ ไม่มีที่ว่างเปล่าด้านขวา"
 }
