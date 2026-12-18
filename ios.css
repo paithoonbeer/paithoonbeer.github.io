@@ -147,6 +147,18 @@ html.ios-standalone body.op18:not(.live) #pl.open #plx{
 }
 html.ios-standalone body.op18:not(.live) #pl.open .mini{flex:0 0 auto!important}
 html.ios-standalone body.op18:not(.live) #pl.open .bar{display:none!important}
+/* 1.0.251: iPhone landscape — the full-screen player (#pl.open, z-index 70) covered the side rail (.tabs, z-index 60, width --rail). Keep the player to the right of the rail so the rail buttons stay visible and tappable. Standalone: the rail already spans the left safe-area, so the extra left padding is dropped. */
+@media (orientation:landscape) and (max-height:500px){
+html.ios-safari-web body.op18:not(.live) #pl.open{
+  left:calc(var(--vv-left,0px) + var(--rail,0px))!important;
+  width:calc(var(--vvw,100%) - var(--rail,0px))!important;
+}
+html.ios-standalone body.op18:not(.live) #pl.open{
+  left:var(--rail,0px)!important;
+  width:calc(100% - var(--rail,0px))!important;
+  padding-left:8px!important;
+}
+}
 html.ios-standalone body.op18:not(.live) #exp{
   min-width:46px!important;min-height:44px!important;touch-action:manipulation;
   position:relative;z-index:2;
