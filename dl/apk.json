@@ -1,6 +1,6 @@
 {
-  "build": 259,
-  "ver": "1.0.268",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b259-1.0.268/SetSod.apk",
-  "notes": "1.0.268: 🎚️ หน้าสตูดิโอ: ปุ่ม L/C/R ในมิกเซอร์เป็นแถบเดียวเล็กลง เฟเดอร์เตี้ยลงบนจอ PC ให้ปุ่ม M/S กับ MASTER พอดีจอ ไม่ต้องเลื่อน"
+  "build": 260,
+  "ver": "1.0.269",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b260-1.0.269/SetSod.apk",
+  "notes": "1.0.269: 🏷️ หน้าสตูดิโอ: ปุ่ม 🔉 กับ 🎹 บนแถบเพลเยอร์มีคำบอกใต้ไอคอน (เฟดออก / Pad) บนจอกว้าง · ท่อนที่ตั้งให้ข้ามหรือวนบนคลื่นเสียงมีป้ายบอกบนแถบสี (“ข้ามท่อนนี้” / “วนท่อนนี้”)"
 }
