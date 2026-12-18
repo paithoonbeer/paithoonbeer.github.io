@@ -1,6 +1,6 @@
 {
-  "build": 243,
-  "ver": "1.0.252",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b243-1.0.252/SetSod.apk",
-  "notes": "1.0.252: 📱 iPhone แนวนอน (เปิดจากไอคอนหน้าโฮม): หน้าเมโทรนอม / คลัง / Import ไม่ถูกแถบเมนูซ้ายทับแล้ว เห็นเนื้อหาครบ ไม่มีที่ว่างเปล่าด้านขวา"
+  "build": 244,
+  "ver": "1.0.253",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b244-1.0.253/SetSod.apk",
+  "notes": "1.0.253: 📱 iPhone แนวนอน (เปิดจากไอคอนหน้าโฮม): แก้แถบเมนูซ้ายที่หายไปใน 1.0.252 — แถบกลับมาแล้ว และเนื้อหาเมโทรนอม / คลัง / Import ไม่ถูกแถบทับ ไม่มีที่ว่างเปล่าด้านขวา"
 }
