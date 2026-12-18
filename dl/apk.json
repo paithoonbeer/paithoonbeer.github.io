@@ -1,6 +1,6 @@
 {
-  "build": 250,
-  "ver": "1.0.259",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b250-1.0.259/SetSod.apk",
-  "notes": "1.0.259: 📱 iPhone แนวนอน: แท็บเมนูซ้ายไม่ทับกันแล้ว แบ่งระยะห่างเท่ากันทุกช่อง และปรับตามความสูงจอ (ทุกรุ่น) · ป้ายแท็บไม่ถูกตัด"
+  "build": 251,
+  "ver": "1.0.260",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b251-1.0.260/SetSod.apk",
+  "notes": "1.0.260: ⌃ มินิเพลเยอร์: แตะปุ่ม ⌃ เพื่อเปิดหน้ากราฟบน iPhone แล้วเพลงไม่เริ่มเล่นเอง (กลืนการแตะซ้ำที่ iOS ยิงตามหลัง)"
 }
