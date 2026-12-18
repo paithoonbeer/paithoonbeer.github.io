@@ -1,6 +1,6 @@
 {
-  "build": 239,
-  "ver": "1.0.248",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b239-1.0.248/SetSod.apk",
-  "notes": "1.0.248: ⌨️ iPad แนวนอน (จอกว้าง): แตะช่องค้นหาหน้า 2 เด็คแล้วคีย์บอร์ดขึ้น ช่องค้นหาและรายการเพลงไม่หายอีก (เดิมจอมืดเหนือคีย์บอร์ดบน iPad รุ่นจอเล็ก) · iPhone ไม่เปลี่ยน"
+  "build": 240,
+  "ver": "1.0.249",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b240-1.0.249/SetSod.apk",
+  "notes": "1.0.249: 🔧 เพิ่มตัวช่วยตรวจแถบเมนูซ้ายบน iPhone แนวนอน (เปิดเฉพาะเมื่อเติม ?diag=rail ท้ายลิงก์ ผู้ใช้ทั่วไปไม่เห็นอะไรเปลี่ยน)"
 }
