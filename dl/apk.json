@@ -1,6 +1,6 @@
 {
-  "build": 233,
-  "ver": "1.0.242",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b233-1.0.242/SetSod.apk",
-  "notes": "1.0.242: 🧩 จัดระเบียบภายใน: แยกสไตล์เฉพาะ iPhone/iPad ไปไว้ไฟล์ของตัวเอง ไม่เปลี่ยนหน้าตาหรือการใช้งาน (เตรียมแก้ iOS/iPad โดยไม่กระทบ Android/เว็บ)"
+  "build": 234,
+  "ver": "1.0.243",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b234-1.0.243/SetSod.apk",
+  "notes": "1.0.243: ⌨️ iPad แนวนอน: แตะช่องค้นหาเพลงหน้า 2 เด็คแล้วคีย์บอร์ดไม่บังรายการแล้ว (เด็คและมิกเซอร์ยุบชั่วคราว เหลือช่องค้นหากับผลลัพธ์ ปิดคีย์บอร์ดแล้วกลับมาเหมือนเดิม)"
 }
