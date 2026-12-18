@@ -198,6 +198,8 @@ html.ios-standalone.phone-land body.op18:not(.live) .tabs .tab{
   font-size:11px!important;padding:2px!important;width:auto!important;
 }
 html.ios-standalone.phone-land body.op18:not(.live) #left{
+  /* 1.0.252: index.html (1.0.225) ดึง #left ซ้ายเท่า --rail แล้วชดเชยด้วย padding-left; ที่นี่ padding เป็น 0 จึงต้องล้าง margin ด้วย ไม่งั้นเนื้อหาซ่อนใต้แถบเมนู + ว่างขวา */
+  margin-left:0!important;
   padding-left:0!important;padding-right:0!important;
   width:100%!important;max-width:none!important;
 }
