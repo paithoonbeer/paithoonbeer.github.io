@@ -24,6 +24,8 @@ html.ios-safari-web #op-top{
 html.ios-safari-web #safhint{
   position:fixed;left:0;right:0;top:var(--vv-top,0px);z-index:90;box-sizing:border-box;
 }
+/* 1.0.245: iPad landscape (>=1000px wide) keeps the normal two-column Studio (library + back button + hide-list button). These overlay rules are for narrow screens only (iPhone, iPad portrait). */
+@media not all and (min-width:1000px) and (orientation:landscape){
 html.ios-safari-web body.op18:not(.live) #pl.open{
   top:var(--vv-top,0px)!important;
   left:var(--vv-left,0px)!important;
@@ -53,6 +55,7 @@ html.ios-safari-web body.op18:not(.live) #pl.open #plx{
 }
 html.ios-safari-web body.op18:not(.live) #pl.open .mini{flex:0 0 auto!important}
 html.ios-safari-web body.op18:not(.live) #pl.open .bar{display:none!important}
+}
 html.ios-safari-web body.op18:not(.live) #exp{
   min-width:46px!important;min-height:44px!important;touch-action:manipulation;
   position:relative;z-index:2;
@@ -79,6 +82,8 @@ html.ios-standalone body{
   overflow-x:hidden!important;
   box-sizing:border-box!important;
 }
+/* 1.0.245: iPad landscape (>=1000px wide) keeps the normal two-column Studio (library + back button + hide-list button). These overlay rules are for narrow screens only (iPhone, iPad portrait). */
+@media not all and (min-width:1000px) and (orientation:landscape){
 html.ios-standalone body.op18:not(.live){
   position:static!important;
   inset:auto!important;
@@ -230,4 +235,5 @@ html.ios-standalone body.op18:not(.live){
   overflow-x:hidden!important;
   -webkit-overflow-scrolling:touch;
   overscroll-behavior-y:contain;
+}
 }
