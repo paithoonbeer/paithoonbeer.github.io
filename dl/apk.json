@@ -1,6 +1,6 @@
 {
-  "build": 240,
-  "ver": "1.0.249",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b240-1.0.249/SetSod.apk",
-  "notes": "1.0.249: 🔧 เพิ่มตัวช่วยตรวจแถบเมนูซ้ายบน iPhone แนวนอน (เปิดเฉพาะเมื่อเติม ?diag=rail ท้ายลิงก์ ผู้ใช้ทั่วไปไม่เห็นอะไรเปลี่ยน)"
+  "build": 241,
+  "ver": "1.0.250",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b241-1.0.250/SetSod.apk",
+  "notes": "1.0.250: 🔧 ตัวช่วยตรวจแถบเมนูซ้ายบน iPhone แนวนอน: เพิ่มค่าที่วัด (เปิดเฉพาะ ?diag=rail ผู้ใช้ทั่วไปไม่เห็นอะไรเปลี่ยน)"
 }
