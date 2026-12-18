@@ -4,10 +4,15 @@ const V='13.1.0',G=`https://www.gstatic.com/firebasejs/${V}/`;
 const CFG={apiKey:'AIzaSyDrGvs1pavaMgUUnHfFIjelyctflKZUAdM',authDomain:['beer-player.web.app','setsod.web.app'].includes(location.hostname)?location.hostname:'puenduang.firebaseapp.com',projectId:'puenduang',appId:'1:102670517075:web:3b5086ac710460a3a817a6',messagingSenderId:'102670517075'};
 const CH=850000;
 let A,F,app,auth,db,user=null,cbs=[];
+export let idbMode='';
+// 1.0.256: true only if IndexedDB opens (and closes) within ms; any error / block / hang → false
+function idbOK256(ms){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};try{if(!window.indexedDB)return fin(false);setTimeout(()=>fin(false),ms);const r=indexedDB.open('bp-idb-probe');r.onsuccess=()=>{try{r.result.close()}catch(e){}fin(true)};r.onerror=()=>fin(false);r.onblocked=()=>fin(false)}catch(e){fin(false)}})}
 export async function init(){if(auth)return;
  const [a,au,fs]=await Promise.all([import(G+'firebase-app.js'),import(G+'firebase-auth.js'),import(G+'firebase-firestore.js')]);A=au;F=fs;AM=a;
  app=a.initializeApp(CFG,'bp');auth=__N()?A.initializeAuth(app,{persistence:[A.indexedDBLocalPersistence,A.browserLocalPersistence]}):A.initializeAuth(app,{persistence:[A.indexedDBLocalPersistence,A.browserLocalPersistence],popupRedirectResolver:A.browserPopupRedirectResolver});
- try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentSingleTabManager({})})})}catch(e){db=F.getFirestore(app)}// v1.83: disk cache → a reload/iOS kill re-reads only changed docs
+ // 1.0.256: Safari/WebKit บางเครื่อง (iPhone จริง + เครื่องเช่า) เปิด IndexedDB ไม่ขึ้น → แคชดิสก์ของ Firestore รอเงียบๆ ทุกคำสั่งอ่านคลาวด์ค้าง (หน้าบัญชีค้าง "กำลังตรวจสอบแพ็กเกจ…", ไม่เห็นวง, ไม่ได้ค่าตั้งเพลงของวง) → ตรวจก่อน ถ้าไม่ผ่านใช้แคชในหน่วยความจำ
+ idbMode=(await idbOK256(4000))?'disk':'mem';
+ try{db=idbMode==='disk'?F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentSingleTabManager({})})}):F.initializeFirestore(app,{localCache:F.memoryLocalCache()})}catch(e){db=F.getFirestore(app)}// v1.83: disk cache → a reload/iOS kill re-reads only changed docs
  {const e=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&localStorage.getItem('bp-emu');if(e){A.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});F.connectFirestoreEmulator(db,'127.0.0.1',8080)}}
  if(!__N())try{await A.getRedirectResult(auth)}catch(e){}
  A.onAuthStateChanged(auth,u=>{const was=user;user=u;if(u&&!was)_ev('login','');cbs.forEach(f=>f(u))})}
