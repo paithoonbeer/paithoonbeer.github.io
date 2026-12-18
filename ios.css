@@ -198,10 +198,9 @@ html.ios-standalone.phone-land body.op18:not(.live) .tabs .tab{
   font-size:11px!important;padding:2px!important;width:auto!important;
 }
 html.ios-standalone.phone-land body.op18:not(.live) #left{
-  /* 1.0.252: index.html (1.0.225) ดึง #left ซ้ายเท่า --rail แล้วชดเชยด้วย padding-left; ที่นี่ padding เป็น 0 จึงต้องล้าง margin ด้วย ไม่งั้นเนื้อหาซ่อนใต้แถบเมนู + ว่างขวา */
-  margin-left:0!important;
-  padding-left:0!important;padding-right:0!important;
-  width:100%!important;max-width:none!important;
+  /* 1.0.253: index.html (1.0.225) ดึง #left ซ้ายเท่า --rail (margin ติดลบ) ให้กรอบคลุมแถบเมนู fixed — iOS ตัดแถบที่อยู่นอกกรอบกล่องเลื่อนทิ้ง (1.0.252 ล้าง margin แล้วแถบหายบน iPhone 15 จริง) จึงต้องคง margin ไว้ แล้วตั้ง padding-left = --rail ให้เนื้อหาเริ่มหลังแถบ และกว้าง 100% + --rail ให้ถึงขอบขวา */
+  padding-left:var(--rail)!important;padding-right:0!important;
+  width:calc(100% + var(--rail))!important;max-width:none!important;
 }
 html.ios-standalone.phone-land body.op18:not(.live) #hd{
   display:grid!important;grid-template-columns:1fr!important;gap:6px!important;align-items:center!important;
