@@ -83,7 +83,7 @@ async function overview(){M.innerHTML='<div class="mut">กำลังโหล
    SF(F.getDocs(F.collection(db,'bands'))),SF(F.getDocs(F.query(F.collection(db,'bp_stats'),F.where('d','>=',day(29)))))]);
   const bs=ER(bs0)?{size:0,forEach(){},docs:[]}:bs0,st=ER(st0)?{size:0,forEach(){}}:st0;
   // per-band songs count + size (collection scope: no collection-group index needed)
-  let ns=0,fz=0,sErr=ER(bs0)?bs0.__e:'';await Promise.all(bs.docs.map(async b=>{const r=await SF(F.getAggregateFromServer(F.collection(db,'bands',b.id,'songs'),{n:F.count(),z:F.sum('fz')}));if(ER(r)){sErr=r.__e;return}const d=r.data();ns+=d.n||0;fz+=d.z||0}));
+  let ns=0,fz=0,sErr=ER(bs0)?bs0.__e:'';await Promise.all(bs.docs.map(async b=>{const r=await SF(F.getAggregateFromServer(F.collection(db,'bands',b.id,'songs'),{n:F.count()}));if(ER(r)){sErr=r.__e;return}const d=r.data();ns+=d.n||0;fz+=b.data().ub|0}));/* admin fix: size =per-band ub (files actually uploaded, fc>0) — same number as the Quota tab; the old sum('fz') also counted name-only / device-only songs */
   const V=v=>ER(v)?`<span class="tag err" title="${esc(v.__e)}">—</span>`:v;
   let mem=0,uniq=new Set();bs.forEach(d=>{const m=d.data().mu||[];mem+=m.length;m.forEach(x=>uniq.add(x))});
   const S={};st.forEach(d=>S[d.id]=d.data());const days=[...Array(30)].map((_,i)=>day(29-i));
