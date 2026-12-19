@@ -28,16 +28,30 @@ function click(t,acc,sec){CLK++;if(acc)ACC++;const k=acc?1:sec?.85:.72,u=acc?1.3
  case 'clave':osc(t,'sine',2500*u,k*1.0,0.04);osc(t,'triangle',2500*u,k*0.5,0.03);break;
  case 'digi':osc(t,'square',1600*u,k*0.7,0.035);break;
  default:osc(t,'square',(acc?2000:sec?1600:1300),k*0.6,0.05);osc(t,'sine',(acc?2000:sec?1600:1300),k*0.6,0.05)}}
-function sched(){while(next<ctx.currentTime+0.12){const b=beat%S.sig;click(next,b==0&&S.sig>1,S.sig==6&&b==3);queue.push({b,t:next});next+=60/S.bpm;beat++}}
+// 1.0.272: keep the audio output awake between clicks. At low BPM the gap between short clicks is >1 s of digital silence;
+// phone audio paths (Android/Bluetooth/iOS) power the output down and then clip or swallow the next click. A ~-70 dB noise
+// bed (below 16-bit rounding of silence, inaudible) runs while the metronome plays; the context is also resumed if the OS suspends it.
+let KA=null;
+function kaStart(){kaStop();try{if(!ctx||ctx.state==='closed')return;const n=ctx.sampleRate|0,b=ctx.createBuffer(1,n,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*0.0003;
+ const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=b;s.loop=true;g.gain.value=1;s.connect(g);const m=CH&&CH._m;if(m){g.connect(m,0,0);g.connect(m,0,1)}else g.connect(ctx.destination);s.start();KA={s,g,c:ctx}}catch(e){KA=null}}
+function kaStop(){if(!KA)return;try{KA.s.stop()}catch(e){}try{KA.s.disconnect();KA.g.disconnect()}catch(e){}KA=null}
+// 1.0.272 diagnostics → admin log (type 'stall', "metro: …"); app.js forwards 'bp-ev' to lg66. Once per run each, so it can't flood.
+const DG={s:0,l:0,st:0,last:0};
+function dg(m){try{dispatchEvent(new CustomEvent('bp-ev',{detail:{ty:'stall',m:'metro: '+m}}))}catch(e){}}
+function dgState(){try{return 'state='+(ctx&&ctx.state)+' bpm='+S.bpm+' sig='+S.sig+' out='+S.out+' snd='+(S.snd||'beep')+' vis='+document.visibilityState+' lat='+(ctx&&ctx.baseLatency!=null?ctx.baseLatency.toFixed(3):'-')+'/'+(ctx&&ctx.outputLatency!=null?ctx.outputLatency.toFixed(3):'-')}catch(e){return 'state=?'}}
+function dgSched(){try{const n=performance.now();if(DG.last&&n-DG.last>300&&!DG.l){DG.l=1;dg('sched late '+Math.round(n-DG.last)+'ms '+dgState())}DG.last=n}catch(e){}}
+function kaWake(){try{if(timer&&ctx&&ctx.state!=='running'&&ctx.state!=='closed'&&!DG.s){DG.s=1;dg('ctx '+ctx.state+' while playing '+dgState())}}catch(e){}
+ try{if(ctx&&ctx.state!=='running'&&ctx.state!=='closed'){const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}if(timer&&ctx&&(!KA||KA.c!==ctx))kaStart()}catch(e){}}
+function sched(){if(timer)dgSched();kaWake();while(next<ctx.currentTime+0.12){const b=beat%S.sig;click(next,b==0&&S.sig>1,S.sig==6&&b==3);queue.push({b,t:next});next+=60/S.bpm;beat++}}
 function draw(){const now=ctx.currentTime;let cur=null;while(queue.length&&queue[0].t<=now){cur=queue.shift()}if(cur!=null)emit(cur.b);if(cur!=null&&el){el.querySelectorAll('.ml').forEach((l,i)=>l.classList.toggle('hit',i==cur.b));el.querySelector('#mbeat').textContent=cur.b+1}raf=requestAnimationFrame(draw)}
-function start(){const t0=performance.now();initCtx();try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}beat=0;queue=[];
+function start(){const t0=performance.now();initCtx();try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}beat=0;queue=[];DG.s=0;DG.l=0;DG.last=0;if(S.bpm<70&&!DG.st){DG.st=1;dg('start low bpm '+dgState())}
  // 1.0.152: schedule the first click immediately. Waiting for resume (up to 300 ms) and then
  // adding 60 ms put the beat after the finger had already left the button.
- next=ctx.currentTime+(ctx.state==='running'?0.008:0.012);sched();timer=setInterval(sched,25);raf=requestAnimationFrame(draw);
+ next=ctx.currentTime+(ctx.state==='running'?0.008:0.012);sched();timer=setInterval(sched,25);kaStart();raf=requestAnimationFrame(draw);
  const ahead=(next-60/S.bpm)-ctx.currentTime; // time of the click that was just queued first
  try{const q0=queue[0];window.__metroLat={press:t0,sched:performance.now(),aheadMs:q0?Math.round((q0.t-ctx.currentTime)*1000):null,state:ctx.state}}catch(e){}
  if('wakeLock' in navigator){navigator.wakeLock.request('screen').then(w=>{if(timer)wake=w}).catch(()=>{})}ui()}
-function stop(){clearInterval(timer);timer=null;cancelAnimationFrame(raf);queue=[];if(wake){wake.release().catch(()=>{});wake=null}if(el)el.querySelectorAll('.ml').forEach(l=>l.classList.remove('hit'));ui()}
+function stop(){clearInterval(timer);timer=null;kaStop();cancelAnimationFrame(raf);queue=[];if(wake){wake.release().catch(()=>{});wake=null}if(el)el.querySelectorAll('.ml').forEach(l=>l.classList.remove('hit'));ui()}
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState=='visible'&&timer&&!wake){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
 function setBpm(v){S.bpm=Math.max(30,Math.min(300,Math.round(v)));save();ui()}
 function tap(){const n=performance.now();taps=taps.filter(t=>n-t<2500);taps.push(n);if(taps.length>6)taps.shift();if(taps.length>=2){const d=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(60000/d)}}
@@ -210,7 +224,7 @@ export function openMetroSongsSheet(opts){
   document.body.appendChild(wrap);listView();
   return wrap}
 
-window.__metro={get ctx(){return ctx},get S(){return S},get clicks(){return CLK},get accents(){return ACC},get state(){return{...S,running:!!timer,ctxTime:ctx&&ctx.currentTime,sched:beat}},setBpm:setBpm,
+window.__metro={get ctx(){return ctx},get S(){return S},get clicks(){return CLK},get keepAlive(){return !!KA},get accents(){return ACC},get state(){return{...S,running:!!timer,ctxTime:ctx&&ctx.currentTime,sched:beat}},setBpm:setBpm,
  // v1.0.36: one-page นอมสด block drives the same engine (no second metronome)
  start:()=>{if(!timer)return start()},stop:()=>{if(timer)stop()},toggle:()=>timer?stop():start(),tap:tap,get taps(){return taps.length},
  setOut:o=>{if(o!='left'&&o!='right')o='both';S.out=o;save();route();ui()},setSig:n=>{n=+n;if(!SIGS[n])return;S.sig=n;beat=0;save();ui()},
