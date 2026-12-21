@@ -262,7 +262,7 @@ body.op36-big #op-dualui{--dk:clamp(290px,calc(var(--dd-vvh,100dvh) * .41),520px
 #op-dualui .dd-mbpm{grid-area:bpm;display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;gap:4px;min-width:0}
 #op-dualui .dd-mstep{width:32px;height:40px;border-radius:11px;background:var(--d6-card2);border:1px solid var(--d6-line);display:grid;place-items:center;color:#e5e7eb}
 #op-dualui .dd-mstep:active{background:#30303e}
-#op-dualui .dd-bpm{display:flex;flex-direction:column;align-items:center;min-width:44px;line-height:1}
+#op-dualui .dd-bpm{display:flex;flex-direction:column;align-items:center;min-width:38px;line-height:1}
 #op-dualui .dd-bpm b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
 #op-dualui .dd-bpm small{font-size:9.5px;color:var(--d6-mut);font-weight:700;margin-top:2px;white-space:nowrap}
 #op-dualui .dd-beats{display:flex;gap:3px;justify-content:center;margin-top:3px;height:6px}
@@ -299,7 +299,7 @@ body.op36-big #op-dualui .dd-metro .dd-btl{display:none}
 body.op36-big #op-dualui .dd-metro .dd-bt>svg{display:none}
 body.op36-big #op-dualui .dd-metro .dd-sp{display:none}
 body.op36-big #op-dualui .dd-metro{flex-direction:row-reverse}
-body.op36-big #op-dualui .dd-mctl{flex:1;grid-template-columns:44px auto minmax(88px,1fr);grid-template-areas:"go bpm tap";min-width:0}
+body.op36-big #op-dualui .dd-mctl{flex:1;grid-template-columns:44px auto minmax(64px,1fr);grid-template-areas:"go bpm tap";min-width:0}
 body.op36-big #op-dualui .dd-mbpm{grid-template-columns:30px auto 30px}
 body.op36-big #op-dualui .dd-mstep{width:30px;height:40px}
 body.op36-big #op-dualui .dd-bpm b{font-size:18px}
@@ -324,7 +324,7 @@ body.op36-big #op-dualui .dd-mxbody::before{content:"";display:none}
   #op-dualui .dd-blk{flex-direction:row;align-items:center;padding:3px 6px;gap:6px;height:50px}
   #op-dualui .dd-metro .dd-btl,#op-dualui .dd-metro .dd-sp,#op-dualui .dd-beats,#op-dualui .dd-tap small{display:none}
   #op-dualui .dd-metro .dd-bt{flex:none}
-  #op-dualui .dd-mctl{flex:1;grid-template-columns:42px auto minmax(96px,1fr);grid-template-areas:"go bpm tap";min-width:0}
+  #op-dualui .dd-mctl{flex:1;grid-template-columns:42px auto minmax(64px,1fr);grid-template-areas:"go bpm tap";min-width:0}
   #op-dualui .dd-mgo{width:42px;height:42px}
   #op-dualui .dd-mbpm{grid-template-columns:30px auto 30px}
   #op-dualui .dd-mstep{width:30px;height:38px}
@@ -388,7 +388,7 @@ body.op36-big #op-dualui .dd-mstep{width:30px;height:40px}
   #op-dualui .dd-blk{flex-direction:row;align-items:center;padding:4px 6px;gap:6px}
   #op-dualui .dd-metro .dd-bt,#op-dualui .dd-beats,#op-dualui .dd-tap small{display:none}
   #op-dualui .dd-mlist-bpm{display:grid}
-  #op-dualui .dd-mctl{flex:1;grid-template-columns:44px auto minmax(96px,1fr);grid-template-areas:"go bpm tap";min-width:0}
+  #op-dualui .dd-mctl{flex:1;grid-template-columns:44px auto minmax(64px,1fr);grid-template-areas:"go bpm tap";min-width:0}
   #op-dualui .dd-mbpm{grid-template-columns:30px auto 30px}
   #op-dualui .dd-mstep{width:30px;height:44px}
   #op-dualui .dd-bpm b{font-size:18px}
@@ -584,3 +584,13 @@ body.dd-kbdq #op-dualui .dd-listwrap{min-height:0}
 #dd-lfull .lf-t b{font-size:clamp(18px,4.2vh,26px);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dd-lfull .lf-t small{color:#9a9aa8;font-size:13px}
 #dd-lfull .lf-e{padding:40px;text-align:center;color:#9a9aa8}
+
+/* 1.0.287: เครื่องจอแคบมาก (iPhone SE รุ่นแรก/5s 568×320 แนวนอน) — แถบเมโทรนอมย่อให้พอดี ไม่ให้ปุ่ม TAP ทับปุ่ม + BPM */
+@media (orientation:landscape) and (max-height:520px) and (max-width:600px){
+  #op-dualui .dd-mctl,body.op36-big #op-dualui .dd-mctl{grid-template-columns:36px auto minmax(48px,1fr);gap:4px}
+  #op-dualui .dd-mgo,body.op36-big #op-dualui .dd-mgo{width:36px;height:40px}
+  #op-dualui .dd-mbpm,body.op36-big #op-dualui .dd-mbpm{grid-template-columns:26px auto 26px;gap:3px}
+  #op-dualui .dd-mstep,body.op36-big #op-dualui .dd-mstep{width:26px}
+  #op-dualui .dd-bpm{min-width:32px}
+  #op-dualui .dd-bpm b,body.op36-big #op-dualui .dd-bpm b{font-size:16px}
+}
