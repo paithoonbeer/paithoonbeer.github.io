@@ -94,6 +94,8 @@ export async function liveCreate(id,{n,o,s}){await TO(init(),8000);await TO(F.se
 export async function liveSub(id,cb,err){await TO(init(),8000);return F.onSnapshot(LD(id),{includeMetadataChanges:true},snap=>cb(snap.exists()?snap.data():null,snap.metadata),err)}
 export async function liveUpd(id,{o,set,del,n}){await init();const a=[];for(const k in (set||{}))a.push(new F.FieldPath('s',k),set[k]);for(const k of del||[])a.push(new F.FieldPath('s',k),F.deleteField());if(o)a.push('o',o);if(n!=null&&n!=='')a.push('n',String(n).slice(0,80));a.push('t',F.serverTimestamp());
  return F.updateDoc(LD(id),a[0],a[1],...a.slice(2))}
+/* 1.0.288: read the live list straight from the server (never the local cache) — heartbeat that catches a listener that went quiet on a bad network */
+export async function liveGetSrv(id){await TO(init(),8000);const G=F.getDocFromServer||F.getDoc;const s=await TO(G(LD(id)),9000);return s.exists()?s.data():null}
 export async function liveNet(on){if(!db)return;try{if(on){await F.disableNetwork(db);await F.enableNetwork(db)}}catch(e){}}
 // ---- v1.53 bands (family-style): bands/{b} {name,owner,members:{uid:role},mu:[uid],names:{uid:name},ji,t}; invites/{code}; bands/{b}/lists/{id} (live format) ----
 // v1.63: listeners auto-resubscribe after an error (e.g. permission race right after join, network drop on iOS) instead of dying silently
