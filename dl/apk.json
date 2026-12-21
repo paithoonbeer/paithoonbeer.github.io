@@ -1,6 +1,6 @@
 {
-  "build": 278,
-  "ver": "1.0.287",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b278-1.0.287/SetSod.apk",
-  "notes": "1.0.287: 🎚 หน้า 2 เด็คบนจอแนวนอนเล็ก (iPhone SE/8 ฯลฯ) ปุ่ม TAP ไม่ทับปุ่ม + BPM ของเมโทรนอมอีกต่อไป"
+  "build": 279,
+  "ver": "1.0.288",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b279-1.0.288/SetSod.apk",
+  "notes": "1.0.288: 📻 ลิสต์สดของวง: แอปตรวจกับเซิร์ฟเวอร์ทุก 45 วินาทีและดึงเพลงที่เพื่อนแทรกมาให้เอง · ถ้าเน็ตช้าจนลิสต์อาจไม่ล่าสุด จะมีแถบเตือน แตะเพื่อดึงใหม่"
 }
