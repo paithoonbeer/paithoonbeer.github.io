@@ -134,6 +134,7 @@ export async function bandRole(b,who,role){uidOf();await TO(F.updateDoc(F.doc(db
 export async function bandRename(b,name){uidOf();await TO(F.updateDoc(F.doc(db,'bands',b),'name',String(name).slice(0,60),'t',F.serverTimestamp()),10000)}
 export async function bandDelete(b){uidOf();await TO(F.deleteDoc(F.doc(db,'bands',b)),10000)}
 export function bandListsSub(b,cb,err){uidOf();return rsub(()=>F.collection(db,'bands',b,'lists'),s=>cb(s.docs.map(d=>({id:d.id,n:d.data().n||'',c:(d.data().o||[]).length,ts:d.data().t&&d.data().t.toMillis?d.data().t.toMillis():0}))),err)}
+export async function bandListsGet(b){uidOf();await init();const s=await TO(F.getDocsFromServer(F.collection(db,'bands',b,'lists')));return s.docs.map(d=>({id:d.id,n:d.data().n||'',c:(d.data().o||[]).length,ts:d.data().t&&d.data().t.toMillis?d.data().t.toMillis():0}))}/* 1.0.297: server read (not the disk cache) */
 export async function bandListDel(b,id){uidOf();await TO(F.deleteDoc(F.doc(db,'bands',b,'lists',id)),10000)}
 // ---- v1.62 band saved setlists: bands/{b}/saved/{id} = {n, o:[songId], d:json(prefs/notes/titles), by:uid, byn:name, t} ----
 export function bandSavedSub(b,cb,err){uidOf();return rsub(()=>F.collection(db,'bands',b,'saved'),s=>cb(s.docs.map(d=>{const x=d.data();return {id:d.id,n:x.n||'',o:x.o||[],d:x.d||'{}',by:x.by||'',byn:x.byn||'',t:x.t&&x.t.toMillis?x.t.toMillis():Date.now()}})),err)}
