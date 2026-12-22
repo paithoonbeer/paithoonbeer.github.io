@@ -24,8 +24,8 @@ body.op18.live{overflow:hidden}
 #op-top .op-band{margin-left:auto;display:flex;align-items:center;gap:6px;min-width:0;color:var(--op-mut);font-size:13px;font-weight:600;max-width:46%;cursor:pointer;border:1px solid rgba(245,158,11,.55);border-radius:10px;padding:4px 8px;min-height:32px;-webkit-tap-highlight-color:transparent}
 #op-top .op-band:active{background:rgba(245,158,11,.14)}
 #op-top .op-bchev{font-style:normal;color:#f59e0b;font-size:12px;flex:none}
-#op-top .op-band b{color:var(--op-tx);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#op-top .op-sync{display:none;align-items:center;gap:4px;color:var(--op-acc);font-size:12px;font-weight:700;background:var(--op-acc-dim);border:1px solid rgba(48,209,88,.28);padding:3px 8px;border-radius:999px;white-space:nowrap;max-width:38vw;min-width:0}
+#op-top .op-band b{color:var(--op-tx);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:3.2em;max-width:9em}
+#op-top .op-sync{display:none;align-items:center;gap:4px;color:var(--op-acc);font-size:12px;font-weight:700;background:var(--op-acc-dim);border:1px solid rgba(48,209,88,.28);padding:3px 8px;border-radius:999px;white-space:nowrap;max-width:38vw;min-width:30px;flex:1 1 0}
 #op-top .op-sync.on{display:inline-flex}
 #op-top .op-sync #op-synct{overflow:hidden;text-overflow:ellipsis}
 #op-top .op-sync i{width:7px;height:7px;border-radius:50%;background:var(--op-acc);box-shadow:0 0 8px var(--op-acc);display:block}
