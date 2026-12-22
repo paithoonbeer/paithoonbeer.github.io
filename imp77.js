@@ -4,6 +4,7 @@
 const G=[
   ['app','แอป'],
   ['acc','บัญชีและวง'],
+  ['show','ก่อนขึ้นโชว์'],
   ['look','การแสดงผลและเสียง'],
   ['help','ช่วยเหลือ'],
   ['sys','ระบบ (ขั้นสูง)']
@@ -37,6 +38,13 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
   b.onclick=function(){try{window.__acp&&__acp.open()}catch(e){}};
   g('acc').appendChild(b);
  }
+ /* 1.0.300: one row opens the old "ก่อนขึ้นโชว์" checklist (no calls / chat pings during the show); the n/m badge turns green when all ticked */
+ {let cb=g('show').querySelector('[data-st77="ck"]');
+  if(!cb){cb=document.createElement('button');cb.type='button';cb.className='hw r68 r68c';cb.dataset.st77='ck';
+   cb.innerHTML='<span class="ici">🛡</span><span>เตรียมเครื่องก่อนเล่น <span class="st77ckn small"></span><br><span class="small">กันสายเข้า/แชทเด้งแทรกเสียง</span></span>';
+   cb.onclick=function(){try{window.__showck.sheet()}catch(e){}};
+   g('show').appendChild(cb)}
+  try{const c=window.__showck.count(),nb=cb.querySelector('.st77ckn'),t=c[0]+'/'+c[1]+(c[0]==c[1]?' ✅':' ⚠️');if(nb&&nb.textContent!==t)nb.textContent=t}catch(e){}}
  const place=(parent,el)=>{if(el&&parent&&el.parentNode!==parent)parent.appendChild(el)};/* 1.0.184: idempotent — re-appending an element already in place fired DOM mutations every tick (Import tab churn) */
  const mv=(el,k)=>{place(g(k),el)};
  const look=g('look');
