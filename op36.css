@@ -623,3 +623,25 @@ html.th-stage body.live.dd-land #op-dualui #dd-list .btns button[data-to]{width:
 html.th-stage body.live.dd-land #op-dualui #dd-list .btns button.mo{width:30px!important;min-width:30px!important;padding:0!important}
 html.th-stage body.live.dd-land #op-dualui #dd-list .dd-grip{width:20px!important;min-width:20px!important}
 }
+/* 1.0.309: narrow phone landscape — readable song titles (title wraps to 2 lines, artist hidden, tighter buttons) */
+@media (orientation:landscape) and (max-height:500px) and (max-width:799px){
+html.th-stage body.live.dd-land #op-dualui #dd-list .dd-song{gap:3px!important;padding-right:0!important}
+html.th-stage body.live.dd-land #op-dualui #dd-list .dd-grip{width:14px!important;min-width:14px!important;padding:0!important}
+html.th-stage body.live.dd-land #op-dualui #dd-list .dd-song .no{width:12px!important;min-width:12px!important}
+html.th-stage body.live.dd-land #op-dualui #dd-list .dd-song .ti .t{display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal!important;overflow:hidden!important;font-size:13px!important;line-height:1.3!important}
+html.th-stage body.live.dd-land #op-dualui #dd-list .dd-song .ti .a{display:none!important}
+html.th-stage body.live.dd-land #op-dualui #dd-list .dd-song .btns{gap:3px!important}
+html.th-stage body.live.dd-land #op-dualui #dd-list .btns button[data-to]{width:34px!important;min-width:34px!important}
+html.th-stage body.live.dd-land #op-dualui #dd-list .btns button.mo{width:24px!important;min-width:24px!important;padding:0!important}
+}
+/* 1.0.309: short phone landscape — deck controls must not overlap */
+@media (orientation:landscape) and (max-height:500px){
+@container deck (max-aspect-ratio:1/1) and (max-height:215px){
+html.th-stage body.live.dd-land #op-dualui .dd-deck .dd-in{row-gap:3px!important;grid-template-rows:36px 63px 30px 30px 12px!important}
+html.th-stage body.live.dd-land #op-dualui .dd-deck .dd-tools{row-gap:3px!important;height:63px!important;align-content:center}
+}
+@container deck (min-aspect-ratio:1/1) and (max-height:205px){
+html.th-stage body.live.dd-land #op-dualui .dd-deck .dd-in{padding-top:4px!important;padding-bottom:4px!important;row-gap:2px!important;grid-template-rows:34px minmax(0,1fr) 10px!important}
+html.th-stage body.live.dd-land #op-dualui .dd-deck .dd-rt{row-gap:2px!important}
+html.th-stage body.live.dd-land #op-dualui .dd-deck .dd-tools,html.th-stage body.live.dd-land #op-dualui .dd-deck .dd-adj{row-gap:2px!important}
+}}
