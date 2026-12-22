@@ -793,3 +793,55 @@ html:root body.live #dd-A#dd-A .dd-tools .dd-tool,html:root body.live #dd-B#dd-B
 html:root body.live .dd-deck .dd-adj .grp{height:34px!important;min-height:34px!important}
 html:root body.live .dd-deck .dd-adj .grp button{width:42px!important;min-width:42px!important;height:32px!important;min-height:32px!important}
 }
+
+/* 1.0.313: tool panels + library phone landscape */
+/* ปุ่มสวิตช์ในแผงเครื่องมือมีชื่อและสถานะ (ข้อความมาจาก title ของปุ่ม) */
+html body #bs60b .tg16{display:flex!important;align-items:center!important;justify-content:center!important;gap:10px!important;width:100%!important}
+html body #bs60b .tg16::after{content:attr(title);font-size:15px;font-weight:700;white-space:nowrap}
+/* ความดัง/EQ: บอกว่าตัวปรับชุดที่สองมีผลเฉพาะฝั่งเพลง */
+html body #bs60b #gainc::before{content:'ปรับละเอียดเฉพาะฝั่งเพลง (นอมไม่เปลี่ยน)';display:block;font-weight:700;font-size:14px;margin-bottom:8px}
+html[lang="en"] body #bs60b #gainc::before{content:'Fine trim, music side only (click unchanged)'}
+html body #bs60b #gainc .small{display:none!important}
+/* Pad: แถบความดังไม่ล้นขอบ */
+html body #bs60b #padv{width:100%!important;max-width:100%!important;box-sizing:border-box!important;margin-left:0!important;margin-right:0!important}
+/* ท่อนเพลง: ยังไม่เลือกเพลง บอกว่าต้องทำอะไร */
+html body #bs60b>#mkbar:not(:has(.mkchips))::after{content:'ยังไม่ได้เลือกเพลง — แตะเพลงในคลังหรือลิสต์ก่อน แล้วกลับมามาร์กท่อน';display:block;padding:18px 16px;text-align:center;font-size:14px;line-height:1.6;color:#c9cbd6}
+html[lang="en"] body #bs60b>#mkbar:not(:has(.mkchips))::after{content:'No song selected — tap a song in the library or list first, then mark sections'}
+/* คลังเพลง มือถือแนวนอน: หัวเตี้ยลง แถวเพลงบรรทัดเดียว เห็นเพลงมากขึ้น */
+@media (orientation:landscape) and (max-height:500px){
+html:root body:not(.live):not(.sheet-open) #left#left #seg#seg{height:32px!important;min-height:0!important;margin-top:0!important;margin-bottom:0!important;padding-top:0!important;padding-bottom:0!important}
+html:root body:not(.live):not(.sheet-open) #left#left #seg#seg>.sg{display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;gap:6px!important;height:32px!important;min-height:0!important;padding:0!important}
+html:root body:not(.live):not(.sheet-open) #left#left #seg#seg>.sg small{margin:0!important}
+html:root body:not(.live):not(.sheet-open) #left#left #hd#hd{grid-template-columns:minmax(0,260px) minmax(0,1fr)!important;grid-template-rows:44px!important;column-gap:8px!important;align-items:center;padding-top:2px!important;padding-bottom:2px!important}
+html:root body:not(.live):not(.sheet-open) #left#left #hd#hd>.qw16{grid-area:1/1!important;margin:0!important;min-width:0}
+html:root body:not(.live):not(.sheet-open) #left#left #hd#hd>.chipw{grid-area:1/2!important;height:44px!important;margin:0!important;min-width:0}
+html:root body:not(.live):not(.sheet-open) #left#left #main#main ul>li:has(>.pbtn):has(>.lictl){display:grid!important;grid-template-columns:44px minmax(0,1fr) auto!important;grid-template-rows:auto!important;column-gap:10px!important;align-items:center!important;min-height:0!important;padding-top:6px!important;padding-bottom:6px!important}
+html:root body:not(.live):not(.sheet-open) #left#left #main#main ul>li:has(>.lictl)>.pbtn{grid-area:1/1!important;width:44px!important;height:44px!important;min-width:0!important}
+html:root body:not(.live):not(.sheet-open) #left#left #main#main ul>li:has(>.lictl)>.i{grid-area:1/2!important}
+html:root body:not(.live):not(.sheet-open) #left#left #main#main ul>li:has(>.pbtn)>.lictl{grid-area:1/3!important;align-self:center!important}
+}
+
+/* 1.0.313b: add-song sheet landscape + iPad mixer banner + Thai metronome labels */
+/* ปุ่มหน้านอมสด: ภาษาไทยแสดงชื่อไทย ภาษาอังกฤษแสดงชื่อสั้นเดิม */
+html:not([lang="en"]) .acch[data-m16]>.m16en{display:none!important}
+html[lang="en"] .acch[data-m16]>.m16th{display:none!important}
+/* iPad แนวนอน: กล่องเตือนข้างนอมไม่ยืดกินที่มิกเซอร์ */
+@media (orientation:landscape) and (min-width:900px) and (min-height:700px){
+html:root body:not(.live) #pl#pl #studio>#mixer:has(>#ckfix){grid-template-rows:auto minmax(0,1fr)!important}
+}
+/* หน้าต่างเพิ่มเพลง: หัวค้นหาชิดบนของหน้าต่าง ไม่ค้างระยะของโหมดสตูดิโอมาทับแถวหมวด */
+html:root body.sheet-open #left#left #hd#hd{top:0!important}
+/* หน้าต่างเพิ่มเพลงเข้าลิสต์ มือถือแนวนอน */
+@media (orientation:landscape) and (max-height:500px){
+html:root body.sheet-open #left#left #seg#seg{height:32px!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important}
+html:root body.sheet-open #left#left #seg#seg>.sg{display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;gap:6px!important;height:32px!important;min-height:0!important;padding:0!important}
+html:root body.sheet-open #left#left #seg#seg>.sg small{margin:0!important}
+html:root body.sheet-open #left#left #hd#hd{display:grid!important;grid-template-columns:minmax(0,220px) minmax(0,1fr)!important;grid-template-rows:44px!important;column-gap:8px!important;align-items:center}
+html:root body.sheet-open #left#left #hd#hd>.qw16{grid-area:1/1!important;margin:0!important;min-width:0}
+html:root body.sheet-open #left#left #hd#hd>.chipw{grid-area:1/2!important;height:44px!important;margin:0!important;min-width:0}
+html:root body.sheet-open #left#left #main#main ul>li:has(>.pbtn):has(>.lictl){display:grid!important;grid-template-columns:44px minmax(0,1fr) auto auto!important;grid-template-rows:auto!important;column-gap:8px!important;align-items:center!important;min-height:0!important;padding-top:6px!important;padding-bottom:6px!important}
+html:root body.sheet-open #left#left #main#main ul>li:has(>.lictl)>.pbtn{grid-area:1/1!important;width:44px!important;height:44px!important;min-width:0!important}
+html:root body.sheet-open #left#left #main#main ul>li:has(>.lictl)>.i{grid-area:1/2!important}
+html:root body.sheet-open #left#left #main#main ul>li:has(>.pbtn)>.op36ab{grid-area:1/3!important;position:static!important;align-self:center!important;margin:0!important}
+html:root body.sheet-open #left#left #main#main ul>li:has(>.pbtn)>.lictl{grid-area:1/4!important;align-self:center!important;margin:0!important}
+}
