@@ -1,6 +1,6 @@
 {
-  "build": 307,
-  "ver": "1.0.319",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b307-1.0.319/SetSod.apk",
-  "notes": "1.0.319: 🎨 ธีมใหม่: สตูดิโอ · เครื่องเล่นยุค 90 · Future (ธีมเวทียังอยู่) เลือกที่ การตั้งค่า → ธีม · ธีมใช้งานง่าย/อนาล็อก/ขาวดำถูกถอด เครื่องที่เคยเลือกจะกลับเป็นเวที"
+  "build": 308,
+  "ver": "1.0.320",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b308-1.0.320/SetSod.apk",
+  "notes": "1.0.320: 🛠 แก้เพลงของวงบางเพลงโหลดใหม่ทุกครั้งที่เปิดแอป · แก้หน้าการตั้งค่ากระพริบ"
 }
