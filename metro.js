@@ -103,10 +103,11 @@ function listNorm(o){
     const bpm=Math.max(30,Math.min(300,Math.round(+it.bpm||0)));if(!name||!bpm)continue;
     let sig=+it.sig||4;if(!SIGS[sig])sig=4;
     const id=String(it.id||('m'+Math.random().toString(36).slice(2,10)));
-    items.push({id,name,bpm,sig});if(items.length>=LCAP)break}
+    items.push({id,name,bpm,sig,u:+it.u||0});if(items.length>=LCAP)break}
   const ids=new Set(items.map(x=>x.id));
   const activeId=(o&&o.activeId&&ids.has(o.activeId))?o.activeId:null;
-  return{v:1,items,activeId,t:+(o&&o.t)||0}}
+  const del=Object.fromEntries(Object.entries((o&&o.del)||{}).map(([k,v])=>[k,+v||0]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,200));
+  return{v:2,items,activeId,t:+(o&&o.t)||0,del}}
 function listLoad(){try{return listNorm(JSON.parse(localStorage.getItem(LSK)||'{}'))}catch(e){return listNorm({})}}
 function listWrite(o,opt){
   const n=listNorm(o);n.t=(opt&&opt.cloud)?(+o.t||+n.t||Date.now()):Date.now();
@@ -117,15 +118,15 @@ function listWrite(o,opt){
   return n}
 function listNewId(){return 'm'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function listAdd(row){
-  const L=listLoad();const one=listNorm({items:[{...row,id:listNewId()}]}).items[0];if(!one)return null;
+  const L=listLoad();const one=listNorm({items:[{...row,id:listNewId(),u:Date.now()}]}).items[0];if(!one)return null;
   L.items.unshift(one);if(L.items.length>LCAP)L.items=L.items.slice(0,LCAP);L.activeId=one.id;listWrite(L);return one}
 function listUpdate(id,row){
   const L=listLoad();const it=L.items.find(x=>x.id===id);if(!it)return null;
   if(row&&row.name!=null)it.name=String(row.name||'').trim().slice(0,80);
   if(row&&row.bpm!=null)it.bpm=Math.max(30,Math.min(300,Math.round(+row.bpm||it.bpm)));
   if(row&&row.sig!=null&&SIGS[+row.sig])it.sig=+row.sig;
-  if(!it.name)return null;listWrite(L);return it}
-function listDelete(id){const L=listLoad();L.items=L.items.filter(x=>x.id!==id);if(L.activeId===id)L.activeId=null;listWrite(L);return L}
+  if(!it.name)return null;it.u=Date.now();listWrite(L);return it}
+function listDelete(id){const L=listLoad();L.items=L.items.filter(x=>x.id!==id);L.del[id]=Date.now();if(L.activeId===id)L.activeId=null;listWrite(L);return L}
 function listSetActive(id){const L=listLoad();if(id&&!L.items.some(x=>x.id===id))id=null;L.activeId=id||null;listWrite(L);return L.items.find(x=>x.id===L.activeId)||null}
 function listSelect(id,applyEngine){
   const L=listLoad();const it=L.items.find(x=>x.id===id);if(!it)return null;
@@ -133,31 +134,43 @@ function listSelect(id,applyEngine){
   if(applyEngine!==false){setBpm(it.bpm);if(SIGS[it.sig]){S.sig=it.sig;beat=0;save();ui()}}
   return it}
 function listActive(){const L=listLoad();return L.items.find(x=>x.id===L.activeId)||null}
+// 1.0.322: merge per song — replacing the whole list by whichever device moved last lost songs added on another device
+function listMerge(a,b){const del={...b.del};for(const k in a.del)del[k]=Math.max(a.del[k],del[k]||0);
+  const m=new Map(a.items.map(x=>[x.id,x]));for(const it of b.items){const x=m.get(it.id);if(!x||it.u>x.u)m.set(it.id,it)}
+  return{items:[...m.values()].filter(x=>!(del[x.id]&&del[x.id]>=x.u)),del}}
+const listKey=L=>JSON.stringify([L.items.map(x=>[x.id,x.name,x.bpm,x.sig]).sort(),Object.keys(L.del).sort()]);
 function listApplyCloud(ml){
   if(!ml||typeof ml!=='object')return 0;
-  const loc=listLoad(),cloud=listNorm(ml),ct=+ml.t||+cloud.t||0,lt=+loc.t||0;
-  const same=JSON.stringify({i:loc.items,a:loc.activeId})===JSON.stringify({i:cloud.items,a:cloud.activeId});
-  if(ct<lt)return 0;if(same&&(ct<=lt||!ct))return 0;
-  cloud.t=ct||Date.now();listWrite(cloud,{cloud:1});return 1}
+  const loc=listLoad(),cloud=listNorm(ml),ct=+ml.t||0,lt=+loc.t||0;
+  if(!(+ml.v>=2)&&ct<lt)return 0;// older app version: keep ignoring its stale list
+  const M=ct>=lt?listMerge(cloud,loc):listMerge(loc,cloud);
+  const has=id=>id&&M.items.some(x=>x.id===id);
+  M.activeId=has(loc.activeId)?loc.activeId:has(cloud.activeId)?cloud.activeId:null;// the picked song stays per device
+  const mine=listKey(M)!==listKey(loc)||M.activeId!==loc.activeId,behind=listKey(M)!==listKey(cloud);
+  if(mine){M.t=Math.max(ct,lt)||Date.now();listWrite(M,{cloud:1})}
+  if(behind)setTimeout(()=>{try{window.dispatchEvent(new CustomEvent('bp-metro-songs',{detail:{list:listLoad(),cloud:false}}))}catch(e){}},1500);
+  return mine?1:0}
 try{window.addEventListener('storage',e=>{if(e.key!==LSK)return;const n=listLoad();LISL.forEach(f=>{try{f(n,{list:n,cloud:0,storage:1})}catch(err){}})})}catch(e){}
 
 const MSICO='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>';
 function msEnsureCss(){if(document.getElementById('msongs-css'))return;
   const s=document.createElement('style');s.id='msongs-css';s.textContent=`
-#msongs{position:fixed;inset:0;z-index:12000;display:flex;align-items:flex-end;justify-content:center;font-family:inherit;color:#f2f2f7}
-#msongs .ms-bk{position:absolute;inset:0;background:rgba(0,0,0,.5)}
-#msongs .ms-pn{position:relative;width:min(440px,100%);max-height:min(82vh,680px);background:#1c1c24;border:1px solid #3a3a48;border-radius:18px 18px 0 0;display:flex;flex-direction:column;box-shadow:0 -8px 40px rgba(0,0,0,.45);padding-bottom:env(safe-area-inset-bottom,0)}
-#msongs .ms-hd{display:flex;align-items:center;gap:8px;padding:12px 12px 8px;border-bottom:1px solid #2e2e3a;flex:none}
-#msongs .ms-hd b{flex:1;font-size:15px;font-weight:800}
+#msongs{position:fixed;inset:0;z-index:12000;display:flex;padding:16px;box-sizing:border-box;align-items:center;justify-content:center;font-family:inherit;color:#f2f2f7}
+#msongs .ms-bk{position:absolute;inset:0;background:rgba(4,4,10,.66);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#msongs .ms-pn{position:relative;width:min(400px,100%);max-height:min(100%,600px);overflow:hidden;background:#1c1c24;border:1px solid #3a3a48;border-radius:22px;display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.65)}
+#msongs .ms-hd{display:flex;align-items:center;gap:8px;padding:14px 14px 12px 18px;border-bottom:1px solid #2e2e3a;flex:none}
+#msongs .ms-hd b{flex:1;font-size:17px;font-weight:800}
 #msongs .ms-hd button,#msongs .ms-ft button,#msongs .ms-row button.ms-more{background:#2a2a36;border:1px solid #3a3a48;color:#f2f2f7;border-radius:10px;height:36px;min-width:36px;padding:0 10px;font:inherit;font-weight:700;cursor:pointer}
-#msongs .ms-hd .ms-add{background:#30d158;color:#04210d;border-color:transparent}
-#msongs .ms-bd{overflow:auto;-webkit-overflow-scrolling:touch;padding:8px 10px 16px;flex:1}
-#msongs .ms-empty{color:#8e8e9a;font-size:13px;text-align:center;padding:28px 12px;line-height:1.5}
-#msongs .ms-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#252530;border:1px solid #343446;border-radius:12px;padding:10px 8px 10px 12px;margin:0 0 8px;color:inherit;cursor:pointer;font:inherit;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#msongs .ms-hd #msX{width:40px;height:40px;border-radius:50%;padding:0}
+#msongs .ms-pn>.ms-add{flex:none;height:50px;margin:0 14px 14px;background:#30d158;color:#04210d;border:0;border-radius:14px;font:inherit;font-size:16px;font-weight:800;cursor:pointer}
+#msongs .ms-pn>.ms-add[hidden]{display:none}
+#msongs .ms-bd{overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 14px;flex:1;min-height:0}
+#msongs .ms-empty{color:#8e8e9a;font-size:13px;text-align:center;padding:18px 12px;line-height:1.5}
+#msongs .ms-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#252530;border:1px solid #343446;border-radius:14px;padding:13px 14px;min-height:60px;margin:0 0 8px;color:inherit;cursor:pointer;font:inherit;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 #msongs .ms-row.on{border-color:#30d158;background:#16321f}
 #msongs .ms-row .ms-t{flex:1;min-width:0}
-#msongs .ms-row .ms-t b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#msongs .ms-row .ms-t small{display:block;margin-top:2px;font-size:11px;font-weight:700;color:#9a9aaa}
+#msongs .ms-row .ms-t b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#msongs .ms-row .ms-t small{display:block;margin-top:2px;font-size:13px;font-weight:700;color:#9a9aaa}
 #msongs .ms-row button.ms-more{height:32px;min-width:32px;padding:0;flex:none;background:transparent;border-color:transparent;color:#9a9aaa;font-size:18px;letter-spacing:.05em}
 #msongs .ms-form{display:flex;flex-direction:column;gap:10px;padding:6px 4px 8px}
 #msongs .ms-form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#9a9aaa}
@@ -166,7 +179,6 @@ function msEnsureCss(){if(document.getElementById('msongs-css'))return;
 #msongs .ms-ft .ms-del{background:#3a1518;color:#ff8a80;border-color:#5a2024;margin-right:auto}
 #msongs .ms-ft .ms-save{background:#30d158;color:#04210d;border-color:transparent}
 #msongs .ms-q{width:100%;height:36px;border-radius:10px;border:1px solid #3a3a48;background:#12121a;color:#f2f2f7;padding:0 10px;font:inherit;margin:0 0 8px;font-size:13px}
-@media (min-width:900px){#msongs{align-items:center}#msongs .ms-pn{border-radius:18px;max-height:70vh}}
 `;document.head.appendChild(s)}
 export function openMetroSongsSheet(opts){
   opts=opts||{};msEnsureCss();
@@ -181,7 +193,7 @@ export function openMetroSongsSheet(opts){
   const onKey=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
   document.addEventListener('keydown',onKey);
   const formView=(edit)=>{
-    const it=edit||{name:hint(),bpm:getBpm(),sig:getSig()};
+    const it=edit||{name:hint(),bpm:getBpm(),sig:getSig()};wrap.querySelector('#msAdd').hidden=true;
     const sigOpts=Object.entries(SIGS).map(([k,v])=>`<option value="${k}"${+k===+it.sig?' selected':''}>${v}</option>`).join('');
     wrap.querySelector('.ms-bd').innerHTML=`<form class="ms-form" id="msForm">
       <label>ชื่อเพลง<input id="msNameIn" maxlength="80" required placeholder="เช่น ซ่อนกลิ่น" value="${escH(it.name||'')}"></label>
@@ -192,7 +204,7 @@ export function openMetroSongsSheet(opts){
     const f=wrap.querySelector('#msForm');
     f.querySelector('#msCancel').onclick=e=>{e.preventDefault();listView()};
     f.onsubmit=e=>{e.preventDefault();const name=f.querySelector('#msNameIn').value.trim();const bpm=+f.querySelector('#msBpmIn').value;const sig=+f.querySelector('#msSigIn').value;
-      if(!name||!bpm)return;if(edit){listUpdate(edit.id,{name,bpm,sig});applyTo(listLoad().items.find(x=>x.id===edit.id)||{id:edit.id,name,bpm,sig})}
+      if(!name||!bpm)return;if(edit){listUpdate(edit.id,{name,bpm,sig})}
       else{const row=listAdd({name,bpm,sig});if(row)applyTo(row)}close()};
     if(edit){f.querySelector('#msDel').onclick=()=>confirmDel(edit)}
     setTimeout(()=>{try{f.querySelector('#msNameIn').focus()}catch(e){}},40);
@@ -204,7 +216,7 @@ export function openMetroSongsSheet(opts){
     wrap.querySelector('#msYes').onclick=()=>{listDelete(it.id);if(opts.apply)opts.apply(null);listView()};
   };
   const listView=()=>{
-    const L=listLoad();let items=L.items.slice();
+    wrap.querySelector('#msAdd').hidden=false;const L=listLoad();let items=L.items.slice();
     const q=(wrap.querySelector('.ms-q')&&wrap.querySelector('.ms-q').value||'').trim().toLowerCase();
     if(q)items=items.filter(x=>(x.name+' '+x.bpm).toLowerCase().includes(q));
     const rows=items.map(it=>`<button type="button" class="ms-row${it.id===L.activeId?' on':''}" data-id="${escH(it.id)}"><span class="ms-t"><b>${escH(it.name)}</b><small>${escH(it.bpm)} BPM · ${escH(SIGS[it.sig]||(it.sig+'/4'))}</small></span></button>`).join('');
@@ -221,7 +233,7 @@ export function openMetroSongsSheet(opts){
         if(lp){e.preventDefault();return}const it=listLoad().items.find(x=>x.id===id);if(it){applyTo(it);close()}});
     });
   };
-  wrap.innerHTML=`<div class="ms-bk" data-close="1"></div><div class="ms-pn"><div class="ms-hd">${MSICO}<b>เพลงนอมสด</b><button type="button" class="ms-add" id="msAdd" aria-label="เพิ่มเพลง">+</button><button type="button" id="msX" aria-label="ปิด">✕</button></div><div class="ms-bd"></div></div>`;
+  wrap.innerHTML=`<div class="ms-bk" data-close="1"></div><div class="ms-pn"><div class="ms-hd">${MSICO}<b>เพลงนอมสด</b><button type="button" id="msX" aria-label="ปิด">✕</button></div><div class="ms-bd"></div><button type="button" class="ms-add" id="msAdd">+ เพิ่มเพลง</button></div>`;
   wrap.querySelector('.ms-bk').onclick=close;wrap.querySelector('#msX').onclick=close;
   wrap.querySelector('#msAdd').onclick=()=>formView(null);
   wrap.querySelector('.ms-pn').addEventListener('click',e=>e.stopPropagation());
