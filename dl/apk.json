@@ -1,6 +1,6 @@
 {
-  "build": 310,
-  "ver": "1.0.322",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b310-1.0.322/SetSod.apk",
-  "notes": "1.0.322: 🛠 แก้คีย์และค่าเพลงเด้งกลับหลังปรับ · 🥁 รายการเพลงนอมสดเป็นหน้าต่างกลางจอ แก้ไขเพลงแล้วจังหวะไม่กระโดด และซิงก์หลายเครื่องแล้วเพลงไม่หาย"
+  "build": 311,
+  "ver": "1.0.323",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b311-1.0.323/SetSod.apk",
+  "notes": "1.0.323: 🎚 เปลี่ยนคีย์/ความเร็วระหว่างเล่นลื่นขึ้น ไม่สะดุด"
 }
