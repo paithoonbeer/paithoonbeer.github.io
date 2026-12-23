@@ -56,16 +56,20 @@ document.addEventListener('visibilitychange',async()=>{if(document.visibilitySta
 function setBpm(v){S.bpm=Math.max(30,Math.min(300,Math.round(v)));save();ui()}
 function tap(){const n=performance.now();taps=taps.filter(t=>n-t<2500);taps.push(n);if(taps.length>6)taps.shift();if(taps.length>=2){const d=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(60000/d)}}
 const LIS=new Set();function emit(b){LIS.forEach(f=>{try{f(b,S,!!timer)}catch(e){}})}
-function ui(){emit(null);if(!el)return;el.querySelector('#mbpm').textContent=S.bpm;el.querySelector('#kbpm').textContent=S.bpm;el.querySelector('#kcap').style.transform=`rotate(${(S.bpm-30)*6}deg)`;el.querySelector('#knob').setAttribute('aria-valuenow',S.bpm);const g=el.querySelector('#mgo');g.textContent=timer?'⏹ หยุด':'▶ เริ่ม';g.classList.toggle('on',!!timer);g.classList.toggle('playing',!!timer);
+function ui(){emit(null);if(!el)return;el.querySelector('#mbpm').textContent=S.bpm;el.querySelector('#kbpm').textContent=S.bpm;el.querySelector('#mrt').style.transform=`translateX(${(30-S.bpm)*10}px)`;el.querySelector('#mruler').setAttribute('aria-valuenow',S.bpm);const g=el.querySelector('#mgo');g.textContent=timer?'⏹ หยุด':'▶ เริ่ม';g.classList.toggle('on',!!timer);g.classList.toggle('playing',!!timer);
  el.querySelectorAll('[data-sig]').forEach(b=>b.classList.toggle('on',+b.dataset.sig==S.sig));el.querySelectorAll('[data-snd]').forEach(b=>b.classList.toggle('on',b.dataset.snd==(S.snd||'beep')));el.querySelectorAll('[data-out]').forEach(b=>b.classList.toggle('on',b.dataset.out==S.out));
  el.querySelector('#mvol').value=Math.round(S.vol*100);el.querySelector('#mvv').textContent=Math.round(S.vol*100)+'%';
  const L=el.querySelector('#mlights');if(L.children.length!=S.sig)L.innerHTML=Array.from({length:S.sig},(_,i)=>`<span class="ml ${i==0&&S.sig>1?'acc':''}">${i+1}</span>`).join('')}
 export function metroEl(){if(el)return el;el=document.createElement('div');el.id='metro';el.innerHTML=`
 <div class="mwrap">
  <div class="mcard mtop" style="display:none" aria-hidden="true"><!-- v1.84.2: big BPM card removed (dial shows BPM); elements kept for JS --><div class="small">จังหวะ <span id="mbeat"></span></div><div class="mbig"><span id="mbpm">100</span><small> BPM</small></div><div id="mlights"></div></div>
- <div class="kwrap"><div id="knob" aria-label="หมุนปรับ BPM" role="slider" tabindex="0"><div class="kticks">${Array.from({length:60},(_,i)=>`<i style="transform:rotate(${i*6}deg)" class="${i%5?'':'maj'}"></i>`).join('')}</div><div class="kcap" id="kcap"><b class="knotch"></b><span class="kgrip"></span></div><div class="kval" id="mtap" role="button" tabindex="0" aria-label="แตะจับจังหวะ"><span id="kbpm">100</span><small>👆 แตะ</small></div></div></div>
- <div class="small" style="text-align:center">หมุนวงนอกเพื่อปรับ BPM • แตะตรงกลางเพื่อจับจังหวะ</div>
- <div class="mgrid4"><button data-d="-5">−5</button><button data-d="-1">−1</button><button data-d="1">+1</button><button data-d="5">+5</button></div>
+ <div class="kwrap mdial">
+  <div class="mbpmrow"><button class="mstep" data-d="-1" aria-label="ลด 1 BPM">−</button><div class="mnum"><span id="kbpm">100</span><small>BPM</small></div><button class="mstep" data-d="1" aria-label="เพิ่ม 1 BPM">+</button></div>
+  <div id="mruler" role="slider" tabindex="0" aria-label="เลื่อนปรับ BPM" aria-valuemin="30" aria-valuemax="300"><div id="mrt">${Array.from({length:271},(_,i)=>`<i style="left:${i*10}px"${(i+30)%5?'':' class="maj"'}></i>${(i+30)%10?'':`<span style="left:${i*10}px">${i+30}</span>`}`).join('')}</div><b class="mrn"></b></div>
+  <button type="button" id="mtap" class="mtap" aria-label="แตะจับจังหวะ"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-4 0"/><path d="M14 10V9a2 2 0 0 0-4 0v1"/><path d="M10 9.5V4a2 2 0 0 0-4 0v10"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></svg><span>แตะจับจังหวะ</span></button>
+ </div>
+ <div class="small" style="text-align:center">เลื่อนแถบเพื่อปรับ • กดแป้นตามจังหวะเพลง</div>
+ <div class="mgrid4"><button data-d="-10">−10</button><button data-d="-5">−5</button><button data-d="5">+5</button><button data-d="10">+10</button></div>
  <button id="mgo" class="mgo">▶ เริ่ม</button>
  <div class="mcard"><div class="lb">เสียงคลิก</div><div class="mgrid4 msnd">${Object.entries(SOUNDS).map(([k,v])=>`<button data-snd="${k}">${v}</button>`).join('')}</div></div>
  <div class="mcard"><div class="lb">ห้องเพลง</div><div class="mgrid4 msig">${Object.entries(SIGS).map(([k,v])=>`<button data-sig="${k}">${v}</button>`).join('')}</div></div>
@@ -75,17 +79,17 @@ export function metroEl(){if(el)return el;el=document.createElement('div');el.id
 </div>`;
  el.addEventListener('pointerdown',e=>{const b=e.target.closest('#mgo');if(!b||e.button>0)return;e.preventDefault();b._pd=performance.now();timer?stop():start()});
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.d)setBpm(S.bpm+(+b.dataset.d));else if(b.id=='mgo'){if(performance.now()-(b._pd||0)<800)return;timer?stop():start()}
+  if(b.dataset.d)setBpm(S.bpm+(+b.dataset.d));else if(b.id=='mtap'){if(!e.detail)tap()}else if(b.id=='mgo'){if(performance.now()-(b._pd||0)<800)return;timer?stop():start()}
   else if(b.dataset.snd){S.snd=b.dataset.snd;save();ui();initCtx();ctx.resume().then(()=>click(ctx.currentTime+0.02,true,false))}else if(b.dataset.sig){S.sig=+b.dataset.sig;beat=0;save();ui()}else if(b.dataset.out){S.out=b.dataset.out;save();route();ui()}});
- const kn=el.querySelector('#knob');let drag=null;
- const ang=e=>{const r=kn.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2))*180/Math.PI};
- const step=n=>{const o=S.bpm;setBpm(S.bpm+n);if(S.bpm!=o){if(navigator.vibrate)try{navigator.vibrate(4)}catch(e){}kn.classList.remove('tick');void kn.offsetWidth;kn.classList.add('tick')}};
- const inC=e=>{const r=kn.getBoundingClientRect();const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);return Math.hypot(dx,dy)<r.width*0.25};
- kn.addEventListener('pointerdown',e=>{e.preventDefault();kn.setPointerCapture(e.pointerId);drag={a:ang(e),acc:0,x:e.clientX,y:e.clientY,t:performance.now(),c:inC(e),moved:false,turned:0};kn.classList.add('turning');if(drag.c)el.querySelector('#mtap').classList.add('press')});
- kn.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>10)drag.moved=true;if(inC(e)){drag.a=ang(e);return}const a=ang(e);let d=a-drag.a;if(d>180)d-=360;if(d<-180)d+=360;drag.a=a;drag.acc+=d;const n=Math.trunc(drag.acc/6);if(n){drag.acc-=n*6;step(n)}});
- const end=e=>{if(drag&&e&&e.type=='pointerup'&&drag.c&&!drag.moved&&performance.now()-drag.t<600)tap();drag=null;kn.classList.remove('turning');el.querySelector('#mtap').classList.remove('press')};kn.addEventListener('pointerup',end);kn.addEventListener('pointercancel',end);
- kn.addEventListener('wheel',e=>{e.preventDefault();step(e.deltaY<0?1:-1)},{passive:false});
- kn.addEventListener('keydown',e=>{if(e.key=='ArrowUp'||e.key=='ArrowRight'){e.preventDefault();step(1)}if((e.key==' '||e.key=='Enter')&&e.target.id=='mtap'){e.preventDefault();tap()}if(e.key=='ArrowDown'||e.key=='ArrowLeft'){e.preventDefault();step(-1)}});
+ const ru=el.querySelector('#mruler'),tp=el.querySelector('#mtap');let drag=null;
+ const move=v=>{const o=S.bpm;setBpm(v);if(S.bpm!=o&&navigator.vibrate)try{navigator.vibrate(4)}catch(e){}};
+ ru.addEventListener('pointerdown',e=>{if(e.button>0)return;ru.setPointerCapture(e.pointerId);drag={x:e.clientX,bpm:S.bpm};ru.classList.add('turning')});
+ ru.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();move(drag.bpm-(e.clientX-drag.x)/10)});
+ const end=()=>{drag=null;ru.classList.remove('turning')};ru.addEventListener('pointerup',end);ru.addEventListener('pointercancel',end);
+ ru.addEventListener('wheel',e=>{e.preventDefault();move(S.bpm+(e.deltaY<0?1:-1))},{passive:false});
+ ru.addEventListener('keydown',e=>{const d=e.key=='ArrowUp'||e.key=='ArrowRight'?1:e.key=='ArrowDown'||e.key=='ArrowLeft'?-1:0;if(d){e.preventDefault();move(S.bpm+d)}});
+ tp.addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();tp.classList.add('press');tap()});
+ const up=()=>tp.classList.remove('press');tp.addEventListener('pointerup',up);tp.addEventListener('pointercancel',up);tp.addEventListener('pointerleave',up);
  el.querySelector('#mvol').oninput=e=>{S.vol=e.target.value/100;save();if(CH)CH.vol.gain.setTargetAtTime(S.vol,ctx.currentTime,0.01);ui()};
  ui();return el}
 
