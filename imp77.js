@@ -26,7 +26,7 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
  if(up&&!g('app').contains(up)){
   const wr=document.createElement('div');wr.appendChild(up);g('app').appendChild(wr);
   const v=document.createElement('div');v.className='small st77v';
-  v.textContent='เวอร์ชัน '+(document.querySelector('meta[name="bp-ver"]')||{}).content;
+  const rv=(document.querySelector('meta[name="bp-ver"]')||{}).content;v.textContent='เวอร์ชัน '+(window.dispVer?window.dispVer(rv):rv);
   wr.appendChild(v);
  }
  // keep buried sys copy as fallback; also move any leftover data-unhide149 from Import HTML into app
