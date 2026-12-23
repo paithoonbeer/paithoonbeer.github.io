@@ -657,14 +657,14 @@ html:root body:not(.live):not(.sheet-open) #hd .chipw{min-height:0!important}
 html:root body:not(.live):not(.sheet-open) #libband291{display:block;width:100%;padding:2px!important;margin:0!important;min-height:28px!important;height:28px!important;font-size:12px!important;box-shadow:none!important;background:none!important;border:0!important}
 }
 @media (orientation:portrait) and (min-width:360px) and (max-width:599px){
-html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm):not(:has(>.lictl>[data-dl])){grid-template-columns:48px minmax(0,1fr) auto!important;grid-template-rows:auto!important;align-items:center!important;column-gap:10px!important;row-gap:0!important;padding:8px!important;min-height:0!important}
-html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm):not(:has(>.lictl>[data-dl]))>.pbtn{grid-column:1!important;grid-row:1!important;width:48px!important;height:48px!important;min-width:0!important;min-height:0!important;margin:0!important;align-self:center!important}
-html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm):not(:has(>.lictl>[data-dl]))>.i{grid-column:2!important;grid-row:1!important;display:block!important;min-width:0!important}
-html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm):not(:has(>.lictl>[data-dl]))>.i:has(>.th65){display:grid!important;grid-template-columns:36px minmax(0,1fr)!important}
-html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm):not(:has(>.lictl>[data-dl]))>.i>.t{font-size:16px!important;line-height:1.3!important;display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;overflow:hidden!important;white-space:normal!important}
-html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm):not(:has(>.lictl>[data-dl]))>.i>.nxb{display:inline-block;grid-column:2;justify-self:start;margin:0 0 2px!important;font-size:10px!important}
-html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm):not(:has(>.lictl>[data-dl]))>.lictl{grid-column:3!important;grid-row:1!important;align-self:center!important;margin:0!important;gap:6px!important}
-html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm):not(:has(>.lictl>[data-dl]))>.lictl>button{width:40px!important;min-width:40px!important;height:44px!important;min-height:44px!important;margin:0!important}
+html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm){grid-template-columns:48px minmax(0,1fr) auto!important;grid-template-rows:auto!important;align-items:center!important;column-gap:10px!important;row-gap:0!important;padding:8px!important;min-height:0!important}
+html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm)>.pbtn{grid-column:1!important;grid-row:1!important;width:48px!important;height:48px!important;min-width:0!important;min-height:0!important;margin:0!important;align-self:center!important}
+html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm)>.i{grid-column:2!important;grid-row:1!important;display:block!important;min-width:0!important}
+html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm)>.i:has(>.th65){display:grid!important;grid-template-columns:36px minmax(0,1fr)!important}
+html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm)>.i>.t{font-size:16px!important;line-height:1.3!important;display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;overflow:hidden!important;white-space:normal!important}
+html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm)>.i>.nxb{display:inline-block;grid-column:2;justify-self:start;margin:0 0 2px!important;font-size:10px!important}
+html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm)>.lictl{grid-column:3!important;grid-row:1!important;align-self:center!important;margin:0!important;gap:6px!important}
+html:root body:not(.live):not(.sheet-open) #left #main>ul>li:has(>.lictl>.lixm)>.lictl>button{width:40px!important;min-width:40px!important;height:44px!important;min-height:44px!important;margin:0!important}
 }
 /* 1.0.311: studio player, phone portrait */
 @media (orientation:portrait) and (max-width:599px){
@@ -933,3 +933,12 @@ html.th-stage:root body.live.dd-land #op-dualui#op-dualui .dd-deck .dd-plat .pla
 html.th-stage:root body.live.dd-land #op-dualui#op-dualui .dd-deck .dd-adj .grp{grid-template-columns:26px minmax(0,1fr) 26px!important;gap:2px!important}
 html.th-stage:root body.live.dd-land #op-dualui#op-dualui .dd-deck .dd-adj .grp button{width:26px!important;min-width:26px!important;flex:0 0 26px!important}
 }}
+/* 1.0.317: แถวเพลงที่ยังไม่โหลด (มีปุ่ม 3 ปุ่ม) ปุ่มแคบลงเล็กน้อย จอแคบซ่อนรูปปก ให้ชื่อเพลงมีที่พอ */
+@media (orientation:portrait) and (min-width:360px) and (max-width:599px){
+html:root body:not(.live):not(.sheet-open) #left#left #main>ul>li:has(>.lictl>.lixm):has(>.lictl>[data-dl])>.lictl{gap:4px!important}
+html:root body:not(.live):not(.sheet-open) #left#left #main>ul>li:has(>.lictl>.lixm):has(>.lictl>[data-dl])>.lictl>button{width:36px!important;min-width:36px!important}
+}
+@media (orientation:portrait) and (min-width:360px) and (max-width:399px){
+html:root body:not(.live):not(.sheet-open) #left#left #main>ul>li:has(>.lictl>.lixm):has(>.lictl>[data-dl])>.i:has(>.th65){display:block!important}
+html:root body:not(.live):not(.sheet-open) #left#left #main>ul>li:has(>.lictl>.lixm):has(>.lictl>[data-dl])>.i>.th65{display:none!important}
+}
