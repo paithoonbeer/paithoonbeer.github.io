@@ -1,6 +1,6 @@
 {
-  "build": 315,
-  "ver": "1.0.327",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b315-1.0.327/SetSod.apk",
-  "notes": "1.0.327: 🥁 แก้นอมสดเสียงหาย: ตอนเครื่องหน่วงหรือสลับไปหน้าอื่น จังหวะยังเดินต่อเนื่อง · ค่าที่บันทึกเสียไม่ทำให้เงียบอีก · กดหยุดและเปลี่ยน BPM ยังมีผลทันทีเหมือนเดิม"
+  "build": 316,
+  "ver": "1.0.328",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b316-1.0.328/SetSod.apk",
+  "notes": "1.0.328: ✨ เริ่มนับเวอร์ชันใหม่เป็น 1.00 · การใช้งานและข้อมูลของคุณเหมือนเดิมทุกอย่าง"
 }
