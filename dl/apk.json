@@ -1,6 +1,6 @@
 {
-  "build": 312,
-  "ver": "1.0.324",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b312-1.0.324/SetSod.apk",
-  "notes": "1.0.324: 🛠 หน้า 2 เด็ค: กดคีย์/ความเร็วซ้ำเร็วๆ แล้วค่าไม่เด้งกลับ"
+  "build": 313,
+  "ver": "1.0.325",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b313-1.0.325/SetSod.apk",
+  "notes": "1.0.325: ✏️ หน้าข้อมูลเพลงใช้ง่ายขึ้น: เลือกคีย์ช่องเดียว เห็นคีย์ที่เล่นจริงชัด จอแนวนอนไม่ต้องเลื่อน"
 }
