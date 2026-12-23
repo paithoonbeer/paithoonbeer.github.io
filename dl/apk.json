@@ -1,6 +1,6 @@
 {
-  "build": 305,
-  "ver": "1.0.317",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b305-1.0.317/SetSod.apk",
-  "notes": "1.0.317: 📚 คลังเพลง: เพลงของวงที่ยังไม่ได้โหลด ปุ่มเล่นขนาดเท่าเพลงอื่นแล้ว และปุ่มดาวน์โหลดอยู่แถวเดียวกัน"
+  "build": 306,
+  "ver": "1.0.318",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b306-1.0.318/SetSod.apk",
+  "notes": "1.0.318: 🥁 หน้านอมสดโฉมใหม่: ตัวเลข BPM ใหญ่อ่านจากไกลได้ · เลื่อนแถบไม้บรรทัดปรับความเร็ว · แป้น “แตะจับจังหวะ” เต็มความกว้าง · ปุ่มลัด −10 −5 +5 +10"
 }
