@@ -1,6 +1,6 @@
 {
-  "build": 309,
-  "ver": "1.0.321",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b309-1.0.321/SetSod.apk",
-  "notes": "1.0.321: 🛠 แก้แถบ “โหลดเพลงจากวง · SFX” ค้างบนจอ · เสียง SFX ของวงที่มีในเครื่องแล้วไม่โหลดซ้ำ"
+  "build": 310,
+  "ver": "1.0.322",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b310-1.0.322/SetSod.apk",
+  "notes": "1.0.322: 🛠 แก้คีย์และค่าเพลงเด้งกลับหลังปรับ · 🥁 รายการเพลงนอมสดเป็นหน้าต่างกลางจอ แก้ไขเพลงแล้วจังหวะไม่กระโดด และซิงก์หลายเครื่องแล้วเพลงไม่หาย"
 }
