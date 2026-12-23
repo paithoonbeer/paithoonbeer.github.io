@@ -1,6 +1,6 @@
 {
-  "build": 304,
-  "ver": "1.0.316",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b304-1.0.316/SetSod.apk",
-  "notes": "1.0.316: 📱 แก้ปุ่มในเด็คซ้อนกันบนจอแนวตั้งที่เตี้ยหรือกว้าง (เช่น มือถือจอใหญ่ที่เปิดผ่านเบราว์เซอร์ หรือย่อหน้าต่างบนคอม)"
+  "build": 305,
+  "ver": "1.0.317",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b305-1.0.317/SetSod.apk",
+  "notes": "1.0.317: 📚 คลังเพลง: เพลงของวงที่ยังไม่ได้โหลด ปุ่มเล่นขนาดเท่าเพลงอื่นแล้ว และปุ่มดาวน์โหลดอยู่แถวเดียวกัน"
 }
