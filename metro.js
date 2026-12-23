@@ -3,6 +3,8 @@ const LS='bp-metro';const S=Object.assign({bpm:100,sig:4,vol:1,out:'both'},JSON.
 const save=()=>localStorage.setItem(LS,JSON.stringify(S));
 let ctx,timer=null,next=0,beat=0,queue=[],raf=0,wake=null,master,el,taps=[];
 const SIGS={1:'1/1',2:'2/4',3:'3/4',4:'4/4',6:'6/8'};
+// 1.0.327: ค่าที่บันทึกเสีย (BPM/ห้อง/ความดัง) ทำให้เงียบถาวร
+S.bpm=Math.max(30,Math.min(300,Math.round(+S.bpm||100)));if(!SIGS[S.sig])S.sig=4;if(!Number.isFinite(S.vol))S.vol=1;
 // v1.24 loud chain: voices -> drive -> compressor -> makeup -> volume(0..2) -> limiter -> soft clip -> L/R
 function chain(c){const inp=c.createGain(),drive=c.createGain(),cmp=c.createDynamicsCompressor(),mk=c.createGain(),vol=c.createGain(),lim=c.createDynamicsCompressor(),sh=c.createWaveShaper();
  drive.gain.value=1.6;cmp.threshold.value=-20;cmp.knee.value=6;cmp.ratio.value=5;cmp.attack.value=0.0008;cmp.release.value=0.06;mk.gain.value=2.4;
@@ -16,8 +18,8 @@ function route(){if(!CH)return;const m=CH._m,o=CH.out;o.disconnect();if(S.out!='
 const SOUNDS={beep:'บี๊บ',wood:'เคาะไม้',cow:'คาวเบลล์',rim:'ริมช็อต',hat:'ไฮแฮต',kick:'กระเดื่อง',clave:'คลาฟ',digi:'ดิจิทัล'};
 let NB=null;function noise(){if(NB)return NB;NB=ctx.createBuffer(1,ctx.sampleRate*0.2,ctx.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NB}
 function env(g,t,pk,dec){g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(pk,t+0.001);g.gain.setValueAtTime(pk,t+0.004);g.gain.exponentialRampToValueAtTime(0.0001,t+dec)}
-function osc(t,type,f,pk,dec,f2){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dec);env(g,t,pk,dec);o.connect(g);g.connect(master);o.start(t);o.stop(t+dec+0.02)}
-function nz(t,ft,f,q,pk,dec){const n=ctx.createBufferSource(),bq=ctx.createBiquadFilter(),g=ctx.createGain();n.buffer=noise();bq.type=ft;bq.frequency.value=f;bq.Q.value=q;env(g,t,pk,dec);n.connect(bq);bq.connect(g);g.connect(master);n.start(t);n.stop(t+dec+0.02)}
+function osc(t,type,f,pk,dec,f2){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dec);env(g,t,pk,dec);o.connect(g);g.connect(OUT||master);o.start(t);o.stop(t+dec+0.02)}
+function nz(t,ft,f,q,pk,dec){const n=ctx.createBufferSource(),bq=ctx.createBiquadFilter(),g=ctx.createGain();n.buffer=noise();bq.type=ft;bq.frequency.value=f;bq.Q.value=q;env(g,t,pk,dec);n.connect(bq);bq.connect(g);g.connect(OUT||master);n.start(t);n.stop(t+dec+0.02)}
 let CLK=0,ACC=0;
 function click(t,acc,sec){CLK++;if(acc)ACC++;const k=acc?1:sec?.85:.72,u=acc?1.3:sec?1.12:1;switch(S.snd||'beep'){
  case 'wood':nz(t,'bandpass',2400*u,5,k*3.2,0.045);osc(t,'triangle',1250*u,k*0.9,0.035);break;
@@ -42,18 +44,27 @@ function dgState(){try{return 'state='+(ctx&&ctx.state)+' bpm='+S.bpm+' sig='+S.
 function dgSched(){try{const n=performance.now();if(DG.last&&n-DG.last>300&&!DG.l){DG.l=1;dg('sched late '+Math.round(n-DG.last)+'ms '+dgState())}DG.last=n}catch(e){}}
 function kaWake(){try{if(timer&&ctx&&ctx.state!=='running'&&ctx.state!=='closed'&&!DG.s){DG.s=1;dg('ctx '+ctx.state+' while playing '+dgState())}}catch(e){}
  try{if(ctx&&ctx.state!=='running'&&ctx.state!=='closed'){const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}if(timer&&ctx&&(!KA||KA.c!==ctx))kaStart()}catch(e){}}
-function sched(){if(timer)dgSched();kaWake();while(next<ctx.currentTime+0.12){const b=beat%S.sig;click(next,b==0&&S.sig>1,S.sig==6&&b==3);queue.push({b,t:next});next+=60/S.bpm;beat++}}
+// 1.0.327: เสียงหายเมื่อตัวจับเวลามาช้า (พับจอ/สลับแท็บ/เครื่องหน่วง) — เตรียมเสียงล่วงหน้า 1.5 วิ และข้ามจังหวะที่เลยเวลาแล้ว
+// แทนการยิงย้อนหลังซึ่งเงียบ คลิกของรอบเล่นผ่าน BUS เดียว จึงหยุด/เปลี่ยนจังหวะได้ทันทีแม้เตรียมไว้ล่วงหน้า
+let BUS=null,OUT=null;
+function newBus(){BUS=ctx.createGain();BUS.connect(master)}
+function resched(reset){if(!timer||!BUS)return;const now=ctx.currentTime,i=queue.findIndex(q=>q.t>now+0.02);if(i<0)return;const q=queue[i],old=BUS;queue.length=i;
+ try{old.gain.setValueAtTime(0,Math.max(now,q.t-0.005))}catch(e){}setTimeout(()=>{try{old.disconnect()}catch(e){}},2000);newBus();next=q.t;if(!reset)beat=q.n;sched()}
+function sched(){if(timer)dgSched();kaWake();const now=ctx.currentTime;
+ if(next<now){const sec=60/S.bpm,n=Math.ceil((now-next)/sec);next+=n*sec;beat+=n}
+ while(next<now+1.5){const b=beat%S.sig;OUT=BUS;click(next,b==0&&S.sig>1,S.sig==6&&b==3);OUT=null;queue.push({b,t:next,n:beat});next+=60/S.bpm;beat++}
+ while(queue.length>32&&queue[0].t<now)queue.shift()}
 function draw(){const now=ctx.currentTime;let cur=null;while(queue.length&&queue[0].t<=now){cur=queue.shift()}if(cur!=null)emit(cur.b);if(cur!=null&&el){el.querySelectorAll('.ml').forEach((l,i)=>l.classList.toggle('hit',i==cur.b));el.querySelector('#mbeat').textContent=cur.b+1}raf=requestAnimationFrame(draw)}
-function start(){const t0=performance.now();initCtx();try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}beat=0;queue=[];DG.s=0;DG.l=0;DG.last=0;if(S.bpm<70&&!DG.st){DG.st=1;dg('start low bpm '+dgState())}
+function start(){const t0=performance.now();initCtx();try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}beat=0;queue=[];DG.s=0;DG.l=0;DG.last=0;try{BUS&&BUS.disconnect()}catch(e){}newBus();if(S.bpm<70&&!DG.st){DG.st=1;dg('start low bpm '+dgState())}
  // 1.0.152: schedule the first click immediately. Waiting for resume (up to 300 ms) and then
  // adding 60 ms put the beat after the finger had already left the button.
  next=ctx.currentTime+(ctx.state==='running'?0.008:0.012);sched();timer=setInterval(sched,25);kaStart();raf=requestAnimationFrame(draw);
  const ahead=(next-60/S.bpm)-ctx.currentTime; // time of the click that was just queued first
  try{const q0=queue[0];window.__metroLat={press:t0,sched:performance.now(),aheadMs:q0?Math.round((q0.t-ctx.currentTime)*1000):null,state:ctx.state}}catch(e){}
  if('wakeLock' in navigator){navigator.wakeLock.request('screen').then(w=>{if(timer)wake=w}).catch(()=>{})}ui()}
-function stop(){clearInterval(timer);timer=null;kaStop();cancelAnimationFrame(raf);queue=[];if(wake){wake.release().catch(()=>{});wake=null}if(el)el.querySelectorAll('.ml').forEach(l=>l.classList.remove('hit'));ui()}
+function stop(){clearInterval(timer);timer=null;kaStop();cancelAnimationFrame(raf);queue=[];if(BUS){try{BUS.disconnect()}catch(e){}BUS=null}if(wake){wake.release().catch(()=>{});wake=null}if(el)el.querySelectorAll('.ml').forEach(l=>l.classList.remove('hit'));ui()}
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState=='visible'&&timer&&!wake){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
-function setBpm(v){S.bpm=Math.max(30,Math.min(300,Math.round(v)));save();ui()}
+function setBpm(v){v=+v;if(!Number.isFinite(v))return;const o=S.bpm;S.bpm=Math.max(30,Math.min(300,Math.round(v)));save();ui();if(S.bpm!==o)resched()}
 function tap(){const n=performance.now();taps=taps.filter(t=>n-t<2500);taps.push(n);if(taps.length>6)taps.shift();if(taps.length>=2){const d=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(60000/d)}}
 const LIS=new Set();function emit(b){LIS.forEach(f=>{try{f(b,S,!!timer)}catch(e){}})}
 function ui(){emit(null);if(!el)return;el.querySelector('#mbpm').textContent=S.bpm;el.querySelector('#kbpm').textContent=S.bpm;el.querySelector('#mrt').style.transform=`translateX(${(30-S.bpm)*10}px)`;el.querySelector('#mruler').setAttribute('aria-valuenow',S.bpm);const g=el.querySelector('#mgo');g.textContent=timer?'⏹ หยุด':'▶ เริ่ม';g.classList.toggle('on',!!timer);g.classList.toggle('playing',!!timer);
@@ -80,7 +91,7 @@ export function metroEl(){if(el)return el;el=document.createElement('div');el.id
  el.addEventListener('pointerdown',e=>{const b=e.target.closest('#mgo');if(!b||e.button>0)return;e.preventDefault();b._pd=performance.now();timer?stop():start()});
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.d)setBpm(S.bpm+(+b.dataset.d));else if(b.id=='mtap'){if(!e.detail)tap()}else if(b.id=='mgo'){if(performance.now()-(b._pd||0)<800)return;timer?stop():start()}
-  else if(b.dataset.snd){S.snd=b.dataset.snd;save();ui();initCtx();ctx.resume().then(()=>click(ctx.currentTime+0.02,true,false))}else if(b.dataset.sig){S.sig=+b.dataset.sig;beat=0;save();ui()}else if(b.dataset.out){S.out=b.dataset.out;save();route();ui()}});
+  else if(b.dataset.snd){S.snd=b.dataset.snd;save();ui();initCtx();resched();ctx.resume().then(()=>click(ctx.currentTime+0.02,true,false))}else if(b.dataset.sig){S.sig=+b.dataset.sig;beat=0;save();ui();resched(true)}else if(b.dataset.out){S.out=b.dataset.out;save();route();ui()}});
  const ru=el.querySelector('#mruler'),tp=el.querySelector('#mtap');let drag=null;
  const move=v=>{const o=S.bpm;setBpm(v);if(S.bpm!=o&&navigator.vibrate)try{navigator.vibrate(4)}catch(e){}};
  ru.addEventListener('pointerdown',e=>{if(e.button>0)return;ru.setPointerCapture(e.pointerId);drag={x:e.clientX,bpm:S.bpm};ru.classList.add('turning')});
@@ -131,7 +142,7 @@ function listSetActive(id){const L=listLoad();if(id&&!L.items.some(x=>x.id===id)
 function listSelect(id,applyEngine){
   const L=listLoad();const it=L.items.find(x=>x.id===id);if(!it)return null;
   L.activeId=it.id;listWrite(L);
-  if(applyEngine!==false){setBpm(it.bpm);if(SIGS[it.sig]){S.sig=it.sig;beat=0;save();ui()}}
+  if(applyEngine!==false){setBpm(it.bpm);if(SIGS[it.sig]){S.sig=it.sig;beat=0;save();ui();resched(true)}}
   return it}
 function listActive(){const L=listLoad();return L.items.find(x=>x.id===L.activeId)||null}
 // 1.0.322: merge per song — replacing the whole list by whichever device moved last lost songs added on another device
@@ -243,7 +254,7 @@ export function openMetroSongsSheet(opts){
 window.__metro={get ctx(){return ctx},get S(){return S},get clicks(){return CLK},get keepAlive(){return !!KA},get accents(){return ACC},get state(){return{...S,running:!!timer,ctxTime:ctx&&ctx.currentTime,sched:beat}},setBpm:setBpm,
  // v1.0.36: one-page นอมสด block drives the same engine (no second metronome)
  start:()=>{if(!timer)return start()},stop:()=>{if(timer)stop()},toggle:()=>timer?stop():start(),tap:tap,get taps(){return taps.length},
- setOut:o=>{if(o!='left'&&o!='right')o='both';S.out=o;save();route();ui()},setSig:n=>{n=+n;if(!SIGS[n])return;S.sig=n;beat=0;save();ui()},
+ setOut:o=>{if(o!='left'&&o!='right')o='both';S.out=o;save();route();ui()},setSig:n=>{n=+n;if(!SIGS[n])return;S.sig=n;beat=0;save();ui();resched(true)},
  on:f=>{LIS.add(f);return()=>LIS.delete(f)},off:f=>LIS.delete(f),sigs:SIGS,
  // v1.0.148 named list
  listGet:listLoad,listPack:listLoad,listAdd,listUpdate,listDelete,listSelect,listSetActive,listActive,listApply:listApplyCloud,
