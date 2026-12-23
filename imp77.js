@@ -44,7 +44,7 @@ function tick(){const m=$('main');if(!m||!document.querySelector('.tab.on[data-v
    cb.innerHTML='<span class="ici">🛡</span><span>เตรียมเครื่องก่อนเล่น <span class="st77ckn small"></span><br><span class="small">กันสายเข้า/แชทเด้งแทรกเสียง</span></span>';
    cb.onclick=function(){try{window.__showck.sheet()}catch(e){}};
    g('show').appendChild(cb)}
-  try{const c=window.__showck.count(),nb=cb.querySelector('.st77ckn'),t=c[0]+'/'+c[1]+(c[0]==c[1]?' ✅':' ⚠️');if(nb&&nb.textContent!==t)nb.textContent=t}catch(e){}}
+  try{const c=window.__showck.count(),nb=cb.querySelector('.st77ckn'),t=c[0]+'/'+c[1]+(c[0]==c[1]?' ✅':' ⚠️');/* 1.0.320: compare with what we wrote — icons.js turns ⚠️/✅ into SVG, so textContent never matched and the badge was rewritten (flashing) every tick */if(nb&&nb.dataset.t!==t){nb.dataset.t=t;nb.textContent=t}}catch(e){}}
  const place=(parent,el)=>{if(el&&parent&&el.parentNode!==parent)parent.appendChild(el)};/* 1.0.184: idempotent — re-appending an element already in place fired DOM mutations every tick (Import tab churn) */
  const mv=(el,k)=>{place(g(k),el)};
  const look=g('look');
