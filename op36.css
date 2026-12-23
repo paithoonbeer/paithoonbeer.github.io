@@ -752,6 +752,15 @@ html:root body:not(.live) #pl#pl #studio>.mixer .chs .fz>*{height:100%!important
 /* มือถือแนวนอน หน้าเล่น: ลิสต์กว้างขึ้น ปุ่มเครื่องมือมีชื่อ (จอแคบ/เตี้ยกว่านี้คงแบบเดิม) */
 @media (orientation:landscape) and (min-width:800px) and (min-height:350px) and (max-height:500px){
 html:root body:not(.live) #pl#pl #plx{grid-template-columns:minmax(0,1fr) 0 168px 160px!important;grid-template-rows:minmax(46px,1fr) 80px 94px 4px 44px 0 0!important;row-gap:4px!important}
+/* 1.0.326: มิกเซอร์กว้างขึ้น ปุ่ม L/C/R และ M/S กดง่ายขึ้น (จอแคบกว่า 840 คงแบบเดิม) */
+@media (min-width:840px){
+html:root body:not(.live) #pl#pl #plx{grid-template-columns:minmax(0,1fr) 0 236px 148px!important}
+html:root body:not(.live) #pl#pl #studio>.mixer{grid-template-columns:repeat(3,70px)!important;width:236px!important}
+html:root body:not(.live) #pl#pl #studio>.mixer .chs{width:70px!important}
+html:root body:not(.live) #pl#pl #studio>.mixer .lcr{width:66px!important;height:38px!important}
+html:root body:not(.live) #pl#pl #studio>.mixer .lcr button{width:auto!important;height:38px!important;min-height:38px!important;font-size:15px!important}
+html:root body:not(.live) #pl#pl #studio>.mixer .chs .ms button{min-width:30px!important;min-height:36px!important}
+}
 html:root body:not(.live) #pl#pl #studio>.wavebox{height:100%!important;min-height:0!important;overflow:hidden}
 html:root body:not(.live) #pl#pl #studio>.stbar{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center;gap:4px!important;width:auto!important;max-width:none!important;min-height:0!important;overflow:hidden}
 html:root body:not(.live) #pl#pl #studio>.stbar .ssum{flex:1 1 0;min-width:0;flex-wrap:wrap}
@@ -882,10 +891,13 @@ html body #literow #litet>.s66i{display:none!important}
 html[lang="en"] body .dd-master #dd-auto::after{content:'Auto-continue · off'}
 html[lang="en"] body .dd-master #dd-auto.on::after,html[lang="en"] body .dd-master #dd-auto[aria-pressed="true"]::after{content:'Auto-continue · on'}
 html[lang="en"] body #dd-sfxdock::after{content:'Tap for sound pads'}
+/* 1.0.326: ป้ายใต้ปุ่มลิสต์ใช้เงื่อนไขความสูงเดียวกับภาษาไทย (จอเตี้ยปุ่มเล็ก ป้ายจะล้น) */
+@media (min-height:501px){
 html[lang="en"] body #dd-listfull::after{content:'Full'}
 html[lang="en"] body #dd-listsw::after{content:'Lists'}
 html[lang="en"] body #dd-listhelp::after{content:'Help'}
 html[lang="en"] body #dd-listmore::after{content:'More'}
+}
 html[lang="en"] body #op-dualui .dd-song.dd-next .ti .t::after{content:'Next'}
 html[lang="en"] body .dd-mix .dd-row>button[data-dd="prev"]::after{content:'Prev'}
 html[lang="en"] body .dd-mix .dd-row>button[data-d="-5"]::after{content:'-5s'}
@@ -941,4 +953,16 @@ html:root body:not(.live):not(.sheet-open) #left#left #main>ul>li:has(>.lictl>.l
 @media (orientation:portrait) and (min-width:360px) and (max-width:399px){
 html:root body:not(.live):not(.sheet-open) #left#left #main>ul>li:has(>.lictl>.lixm):has(>.lictl>[data-dl])>.i:has(>.th65){display:block!important}
 html:root body:not(.live):not(.sheet-open) #left#left #main>ul>li:has(>.lictl>.lixm):has(>.lictl>[data-dl])>.i>.th65{display:none!important}
+}
+
+/* 1.0.326: เดสก์ท็อปจอกว้าง SFX อยู่ปุ่มด้านบนแล้ว กล่องมิกซ์ว่าง จึงซ่อนและให้นอมสดเต็มแถว */
+@media (min-width:1000px) and (pointer:fine) and (hover:hover), (min-width:1367px){
+html:root body.live:not(.dd-sfx-dock) #op-dualui#op-dualui .dd-dock{grid-template-columns:minmax(0,1fr)!important}
+html:root body.live:not(.dd-sfx-dock) #op-dualui#op-dualui #dd-mixer{display:none!important}
+}
+/* 1.0.326: มือถือแนวตั้ง ชื่อเพลงนอมสดเป็นแถบเต็มความกว้างใต้ TAP อ่านได้ครบและกดง่าย */
+#op-dualui .dd-mnstrip{display:none}
+@media (orientation:portrait) and (max-width:599px) and (min-height:761px){
+html:root body.live #op-dualui#op-dualui .dd-metro #dd-mname{display:none!important}
+html:root body.live #op-dualui#op-dualui .dd-metro .dd-mnstrip:not([hidden]){display:block!important;flex:none;width:100%;height:28px;min-height:28px;margin:2px 0 0;padding:0 10px;font-size:13px;line-height:26px;border-radius:14px;border:1px solid #2e7d46;background:#12301d;color:#4be37a}
 }

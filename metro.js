@@ -210,7 +210,7 @@ export function openMetroSongsSheet(opts){
     setTimeout(()=>{try{f.querySelector('#msNameIn').focus()}catch(e){}},40);
   };
   const confirmDel=(it)=>{
-    wrap.querySelector('.ms-bd').innerHTML=`<div class="ms-form"><div class="ms-empty">ลบ «${escH(it.name)}» ออกจากรายการ?</div>
+    wrap.querySelector('.ms-bd').innerHTML=`<div class="ms-form"><div class="ms-empty">ลบ «<span data-noi18n>${escH(it.name)}</span>» ออกจากรายการ?</div>
       <div class="ms-ft"><button type="button" class="ms-cancel" id="msNo">ยกเลิก</button><button type="button" class="ms-del" id="msYes">ลบ</button></div></div>`;
     wrap.querySelector('#msNo').onclick=()=>formView(it);
     wrap.querySelector('#msYes').onclick=()=>{listDelete(it.id);if(opts.apply)opts.apply(null);listView()};
@@ -219,7 +219,7 @@ export function openMetroSongsSheet(opts){
     wrap.querySelector('#msAdd').hidden=false;const L=listLoad();let items=L.items.slice();
     const q=(wrap.querySelector('.ms-q')&&wrap.querySelector('.ms-q').value||'').trim().toLowerCase();
     if(q)items=items.filter(x=>(x.name+' '+x.bpm).toLowerCase().includes(q));
-    const rows=items.map(it=>`<button type="button" class="ms-row${it.id===L.activeId?' on':''}" data-id="${escH(it.id)}"><span class="ms-t"><b>${escH(it.name)}</b><small>${escH(it.bpm)} BPM · ${escH(SIGS[it.sig]||(it.sig+'/4'))}</small></span></button>`).join('');
+    const rows=items.map(it=>`<button type="button" class="ms-row${it.id===L.activeId?' on':''}" data-id="${escH(it.id)}"><span class="ms-t"><b data-noi18n>${escH(it.name)}</b><small>${escH(it.bpm)} BPM · ${escH(SIGS[it.sig]||(it.sig+'/4'))}</small></span></button>`).join('');
     const qbox=L.items.length>8?`<input class="ms-q" type="search" placeholder="ค้นชื่อหรือ BPM" value="${escH(q)}">`:'';
     wrap.querySelector('.ms-bd').innerHTML=qbox+(rows?'<div class="ms-hint" style="color:#8a8a96;font-size:12px;padding:2px 4px 6px">แตะ = ใช้เพลงนี้ · กดค้าง = แก้ไข/ลบ</div>':'')+(rows||'<div class="ms-empty">ยังไม่มีเพลงที่เซฟ — กด + เพื่อเพิ่มชื่อเพลงพร้อม BPM</div>');
     const qel=wrap.querySelector('.ms-q');if(qel){qel.oninput=()=>listView();try{qel.focus()}catch(e){}}
