@@ -860,6 +860,22 @@ html:root body.live #op-dualui#op-dualui .dd-tools>button{display:flex!important
 html:root body.live #op-dualui#op-dualui .dd-adj .grp,html:root body.live #op-dualui#op-dualui .dd-adj .grp>*{height:28px!important;min-height:0!important}
 html:root body.live #op-dualui#op-dualui .dd-adj .grp>:not(button){display:flex!important;align-items:center!important;justify-content:center!important;gap:5px}
 }
+/* 1.0.316: แนวตั้งที่เด็คออกมา "กว้างกว่าสูง" (จอเตี้ย/กว้าง) ให้ใช้ผังแนวตั้งเดิม ไม่สลับไปผังแนวนอนจนปุ่มทับกัน */
+@media (orientation:portrait) and (max-width:600px){@container deck (min-aspect-ratio:1/1) and (max-height:300px){
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-in{--p:min(46cqw,calc(100cqh - 136px))!important;grid-template-columns:var(--p) minmax(0,1fr)!important;grid-template-rows:30px 62px 28px 28px 12px!important;grid-template-areas:"hd hd" "pl tl" "ky ky" "tp tp" "tm tm"!important;row-gap:4px!important;align-content:center}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-rt,html:root body.live #op-dualui#op-dualui .dd-deck .dd-adj{display:contents!important}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-tools{grid-area:tl!important;grid-template-columns:1fr 1fr!important;grid-template-rows:29px 29px!important;gap:4px!important;align-self:center}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-tools>button{display:flex!important;flex-direction:row!important;align-items:center;justify-content:center;gap:3px!important;height:29px!important;min-height:0!important;padding:0!important}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-head{height:30px!important;min-height:0!important}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-head button{height:30px!important;min-height:0!important}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-adj>.grp.ky{grid-area:ky!important}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-adj>.grp.tp{grid-area:tp!important}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-adj .grp{grid-template-columns:32px minmax(0,1fr) 32px!important}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-adj .grp,html:root body.live #op-dualui#op-dualui .dd-deck .dd-adj .grp>*{height:28px!important;min-height:0!important}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-adj .grp>:not(button){display:flex!important;align-items:center!important;justify-content:center!important;gap:5px}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-ldnext{width:calc(var(--p) + 8px)!important;max-width:none!important;padding-inline:0!important}
+html:root body.live #op-dualui#op-dualui .dd-deck .dd-ldnext .n1{font-size:9px!important;letter-spacing:-.02em;line-height:1.25!important}
+}}
 /* โหมดเบาเครื่อง: เหลือไอคอนรายละเอียดอันเดียว */
 html body #literow #litet>.s66i{display:none!important}
 /* ภาษาอังกฤษ: ป้ายที่เขียนด้วย CSS บนหน้าเล่นสด */
