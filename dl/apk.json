@@ -1,6 +1,6 @@
 {
-  "build": 308,
-  "ver": "1.0.320",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b308-1.0.320/SetSod.apk",
-  "notes": "1.0.320: 🛠 แก้เพลงของวงบางเพลงโหลดใหม่ทุกครั้งที่เปิดแอป · แก้หน้าการตั้งค่ากระพริบ"
+  "build": 309,
+  "ver": "1.0.321",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b309-1.0.321/SetSod.apk",
+  "notes": "1.0.321: 🛠 แก้แถบ “โหลดเพลงจากวง · SFX” ค้างบนจอ · เสียง SFX ของวงที่มีในเครื่องแล้วไม่โหลดซ้ำ"
 }
