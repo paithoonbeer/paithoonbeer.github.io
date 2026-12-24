@@ -494,16 +494,15 @@ setInterval(()=>{if(CHA.w||$('nav').hidden)return;CHA.w=F.onSnapshot(F.query(F.c
  if(u>u0){toast('💬 มีแชทใหม่จากลูกค้า');try{if(Notification.permission=='granted')new Notification('SetSod: แชทใหม่',{body:(CHA.L.find(x=>x.ur)||{}).lm||''})}catch(e){}}
  if(TAB=='ch')chat81Draw()},e=>{CHA.w=null})},1500);
 function chat81(){M.innerHTML=`<section class="card" id="ai21c"><h2>🤖 น้องเซ็ต ตอบแชทก่อน</h2><div id="ai21b" class="mut">กำลังโหลด…</div></section><section class="card" id="cha81"><h2>${ic('chat')} แชทกับลูกค้า</h2><div class="ch81g"><div id="chl81" class="chl81"></div><div id="chm81" class="chm81"><p class="mut">เลือกแชททางซ้าย</p></div></div></section>`;chat81Draw();ai21Adm()}
-// v1.84.21 AI settings (bp_ai/cfg). The key is never shown back; blank = keep the saved one.
+// v1.84.24 AI settings (bp_ai/cfg). The Gemini key itself is a Cloudflare Worker secret now (wrangler secret put GEMINI_KEY in worker/b2) — nothing to enter here.
 async function ai21Adm(){const B=$('ai21b');if(!B)return;let c={};try{const d=await F.getDoc(F.doc(db,'bp_ai','cfg'));if(d.exists())c=d.data()}catch(e){B.textContent='❌ '+(e.code||e.message);return}
  B.className='';B.innerHTML=`<label><input type="checkbox" id="aion" ${c.on?'checked':''}> เปิดให้น้องเซ็ตตอบทันทีเมื่อมีแชทเข้ามา</label>
  <div class="s">หลังแอดมินตอบ ให้น้องเซ็ตหยุดตอบแชทนั้น <input id="aihd" type="number" min="0" max="168" style="width:64px" value="${c.hold??12}"> ชม. (หรือจนกว่าจะกด ✅ ปิดเรื่อง)</div>
  <div class="s">ตอบได้ต่อคนต่อวัน <input id="ain" type="number" min="0" max="50" style="width:64px" value="${c.n??10}"> · โมเดล <input id="aim" style="width:190px" value="${esc(c.m||'gemini-3.5-flash-lite')}"> สำรอง <input id="aim2" style="width:190px" value="${esc(c.m2||'gemini-3.1-flash-lite')}"></div>
- <div class="s">Gemini API key <input id="aik" type="password" autocomplete="off" style="width:260px" placeholder="${c.k?'ตั้งไว้แล้ว •••• (เว้นว่าง = ใช้คีย์เดิม)':'วางคีย์ (ขึ้นต้น AIza…)'}"></div>
- <p class="mut s">AI ตอบจากคู่มือในแอปเท่านั้น ไม่ยืนยันการชำระเงิน/คืนเงิน · ลูกค้าขอคุยกับแอดมิน / น้องเซ็ตไม่แน่ใจ / ครบโควตาวันละ ${c.n??10} ครั้ง → เข้าคิว ⏳ รอแอดมิน (เรียงตามลำดับ เก่าสุดก่อน) · ข้อความถูกส่งไป Google Gemini (free tier ใช้ข้อมูลเพื่อปรับปรุงโมเดลได้)</p>
+ <p class="mut s">AI ตอบจากคู่มือในแอปเท่านั้น ไม่ยืนยันการชำระเงิน/คืนเงิน · ลูกค้าขอคุยกับแอดมิน / น้องเซ็ตไม่แน่ใจ / ครบโควตาวันละ ${c.n??10} ครั้ง → เข้าคิว ⏳ รอแอดมิน (เรียงตามลำดับ เก่าสุดก่อน) · ข้อความถูกส่งไป Google Gemini (free tier ใช้ข้อมูลเพื่อปรับปรุงโมเดลได้) · คีย์ Gemini ตั้งไว้ที่ Cloudflare Worker (wrangler secret) ไม่ได้เก็บใน Firestore แล้ว</p>
  <button id="ai21s">บันทึก</button> <span id="ai21r" class="mut"></span>`;
- $('ai21s').onclick=async()=>{const k=$('aik').value.trim()||c.k||'';try{await F.setDoc(F.doc(db,'bp_ai','cfg'),{on:$('aion').checked,n:Math.max(0,Math.min(50,parseInt($('ain').value)||0)),hold:Math.max(0,Math.min(168,parseInt($('aihd').value)||0)),m:$('aim').value.trim().slice(0,60),m2:$('aim2').value.trim().slice(0,60),k:k.slice(0,100),t:F.serverTimestamp()});
-  c.k=k;$('aik').value='';$('aik').placeholder='ตั้งไว้แล้ว •••• (เว้นว่าง = ใช้คีย์เดิม)';$('ai21r').textContent='✅ บันทึกแล้ว';toast('✅ บันทึกการตั้งค่า AI แล้ว')}catch(e){$('ai21r').textContent='❌ '+(e.code||e.message)}}}
+ $('ai21s').onclick=async()=>{try{await F.setDoc(F.doc(db,'bp_ai','cfg'),{on:$('aion').checked,n:Math.max(0,Math.min(50,parseInt($('ain').value)||0)),hold:Math.max(0,Math.min(168,parseInt($('aihd').value)||0)),m:$('aim').value.trim().slice(0,60),m2:$('aim2').value.trim().slice(0,60),t:F.serverTimestamp()});
+  $('ai21r').textContent='✅ บันทึกแล้ว';toast('✅ บันทึกการตั้งค่า AI แล้ว')}catch(e){$('ai21r').textContent='❌ '+(e.code||e.message)}}}
 // v1.84.23: waiting-for-admin chats first, oldest queue time first (FIFO)
 const ms23=v=>v&&v.toMillis?v.toMillis():0,wt23=x=>x.hh&&!(ms23(x.hm)>ms23(x.hq));
 function chat81Draw(){const l=$('chl81');if(!l)return;const W=CHA.L.filter(wt23).sort((a,b)=>(ms23(a.hq)||ms23(a.lt))-(ms23(b.hq)||ms23(b.lt))),L=W.concat(CHA.L.filter(x=>!wt23(x)));

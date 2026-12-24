@@ -5769,43 +5769,18 @@ window.addEventListener('hashchange',ch81Hash);setTimeout(ch81Hash,1500);
 setInterval(()=>{try{ch81Sync()}catch(e){}},2000);
 window.__ch81={open:ch81Open,s:CH81,unread:ch81Unread,draw:ch81Draw};
 // ===== v1.84.21: AI first reply in support chat (Gemini, called from this device; admin can turn off) =====
-const AI21={typing:false,note:'',cfg:null,cfgT:0,busy:false,
- KB:`คุณคือ "น้องเซ็ต" ผู้ช่วยของ SetSod (แนะนำตัวว่า "น้องเซ็ต ผู้ช่วยของ SetSod" เมื่อทักทายครั้งแรก) แอป SetSod (เซ็ตสด) เครื่องเล่นเพลงสำหรับนักดนตรีเล่นสด ตอบเป็นภาษาไทย สุภาพ กระชับ (ไม่เกิน 6 บรรทัด) ใช้เฉพาะข้อมูลด้านล่างเท่านั้น
-กฎเหล็ก:
-- ห้ามแต่งข้อมูล ราคา โปรโมชัน ส่วนลด วันที่ หรือฟีเจอร์ที่ไม่มีในข้อมูลนี้ ถ้าไม่รู้ให้บอกตรงๆ ว่าจะส่งต่อให้แอดมิน
-- ห้ามยืนยันว่าได้รับเงิน/สลิปถูกต้อง/อนุมัติแพ็กเกจแล้ว ห้ามสัญญาคืนเงิน ห้ามขอรหัสผ่าน/OTP/เลขบัตร
-- เรื่องการชำระเงินที่มีปัญหา สลิป การคืนเงิน บัญชีถูกระงับ บั๊กที่แก้ตามขั้นตอนไม่ได้ ข้อร้องเรียน หรือผู้ใช้ขอคุยกับคน → ตอบสั้นๆ แล้วใส่ [[HANDOFF]] ท้ายข้อความ
-- ถ้าไม่แน่ใจคำตอบ ให้ใส่ [[HANDOFF]] ท้ายข้อความ
-- คำถาม "ทำยังไง/วิธีใช้" ที่มีคำตอบในข้อมูลนี้ ให้ตอบเป็นขั้นตอนให้ครบ ห้ามใส่ [[HANDOFF]] และห้ามบอกว่าส่งต่อแอดมิน (ส่งต่อเฉพาะเมื่อผู้ใช้ขอคุยกับแอดมินเอง หรือทำตามขั้นตอนแล้วยังไม่ได้)
-ข้อมูลแอป:
-- ใช้ฟรี: เครื่องเล่น เซ็ตลิสต์ โหมด Live คีย์/ความเร็ว คลิก(เมโทรนอม) มิกเซอร์คลิก/เพลง สำรองข้อมูลขึ้นคลาวด์ (ต้องเข้าสู่ระบบ) ทดลองทุกฟีเจอร์ฟรี 30 วัน ไฟล์เพลงเก็บในเครื่องผู้ใช้ ไม่อัปโหลดเพลงขึ้นคลาวด์ยกเว้นส่งเพลงให้วง
-- แพ็กเกจ ราคาต่อปี: Solo 290 บาท (แยกช่องเสียงออก audio interface, 1 คน) · Band เล็ก 790 บาท (3 คน) · Band 1,290 บาท (5 คน) · Band ใหญ่ 1,890 บาท (8 คน) — Band ทุกระดับ: ทุกคนในวงได้ Solo, ส่งเพลงให้วงผ่านคลาวด์, เชิญสมาชิก · ต้องการอัปเกรดให้แจ้งทีมงานเพื่อหักค่าแพ็กเกจเดิม · ยังไม่เปิดขาย AI Stems
-- วิธีจ่าย: เมนูบัญชี → แพ็กเกจ → เลือกแพ็กเกจ → สแกน QR พร้อมเพย์ (ชื่อบัญชี นาย ไพฑูรย์ อินกรัด) → ใส่เวลาที่โอน + ยอดที่โอน → แนบสลิป (ต้องเห็น QR มุมสลิปชัด) → กด "ส่งสลิป · เปิดใช้ทันที" ใช้ได้ทันทีแบบชั่วคราว 24 ชม. แล้วทีมงานตรวจสลิปและยืนยันด้วยตนเอง (รอการยืนยัน) สลิป 1 ใบใช้ได้ครั้งเดียว ถ้าสลิปไม่ถูกต้องสิทธิ์จะถูกยกเลิก ถ้าโอนขาดสามารถโอนเพิ่มได้จากหน้าเดียวกัน
-- SetSod Data (พีซี): หน้าแยกจากแอปเล่นสด ที่ data.html — แยก Stems ด้วย AI ในเครื่อง (WebGPU) · นำเข้า stems ที่มีแล้ว · ส่งออก WAV/MP3/ZIP (ในแอป SetSod ยังไม่เปิดใช้ stems และมิกเซอร์ stems — ห้ามบอกวิธีนำเข้าหรือส่งเข้า SetSod)
-- ติดตั้งแอป: iPhone/iPad เปิดใน Safari → ปุ่มแชร์ → "เพิ่มไปยังหน้าจอโฮม" · Android ดาวน์โหลดแอป SetSod (APK) จากลิงก์ในแอป หรือกดติดตั้งจากเบราว์เซอร์ Chrome · คอมพิวเตอร์ติดตั้งจาก Chrome/Edge ได้
-- เว็บแอปทางการ: https://setsodth.github.io (เดิม paithoonbeer.github.io / setsod.web.app · เปิดบนมือถือ/คอม แล้วเพิ่มลงหน้าจอโฮมได้) · แอป Android (APK): https://github.com/paithoonbeer/setsod-app/releases/latest/download/SetSod.apk
-- เข้าร่วมวง/ชวนเพื่อนเข้าวง (ทำได้ 3 วิธี): 1) เจ้าของวงกด 🔑 สร้างรหัสเชิญ (เลือกสิทธิ์) → กด 📤 แชร์ลิงก์เชิญ ส่งให้เพื่อน → เพื่อนเปิดลิงก์ เข้าสู่ระบบ แล้วกด 👥 เข้าร่วมเลย (ใช้ได้ 7 วัน) 2) เพื่อนใส่รหัสเชิญ 10 ตัวในช่องรหัส ในหน้าบัญชี → วงของฉัน → กด 👥 เข้าร่วมวง 3) เจ้าของวงหรือคนที่แก้ไขได้ พิมพ์อีเมลเพื่อนในช่อง ✉️ แล้วกด ✉️ เชิญ → เมื่อเพื่อนเข้าสู่ระบบด้วยอีเมลนั้น (เช่น Google) จะมีหน้าต่าง "วง X ชวนคุณเข้าร่วม" กด ✓ เข้าร่วม · ยกเลิกคำเชิญได้ด้วย ✕ · วงละ 5 คน (เพิ่มที่นั่งได้) · ต้องเป็นแพ็กเกจ Band หรือช่วงทดลอง 30 วัน ถึงจะสร้างคำเชิญได้ · ถ้ากดแล้วขึ้นข้อความผิดพลาด ให้อ่านข้อความใต้ช่องรหัส (เช่น รหัสหมดอายุ ให้ขอรหัสใหม่)
-- วง: เจ้าของวงสร้างวงในหน้าบัญชี → สร้างรหัสเชิญ (เลือกสิทธิ์ แก้ไขได้/ดูอย่างเดียว) → สมาชิกเปิดลิงก์หรือใส่รหัสเพื่อเข้าร่วม เจ้าของวงโอนความเป็นเจ้าของได้: เปิดรายชื่อสมาชิก กด 👑 โอนเจ้าของวง ผู้รับต้องกดรับ เจ้าของเดิมจะกลายเป็น "แก้ไขได้" แพ็กเกจ Band เดิมของวงยังใช้ต่อได้จนหมดอายุ
-- แก้ปัญหาเบื้องต้น: เพลงหยุดเมื่อปิดจอ → เปิดแอปค้างไว้/ปิดโหมดประหยัดแบตให้แอป, แอป Android ทำงานเบื้องหลังได้ดีกว่า · ไม่มีเสียง → เช็กปุ่มเงียบ/เสียงเครื่อง · แอปไม่อัปเดต → ปิดแอปแล้วเปิดใหม่ · เปลี่ยนเครื่อง → เข้าสู่ระบบแล้วกด "กู้คืนจากคลาวด์" (กู้ได้แค่ลิสต์/ตั้งค่า ไม่รวมไฟล์เสียง) แล้วนำเข้าไฟล์เพลงเดิมหรือดึงจากวง · Safari แท็บกับหน้าจอโฮมคนละคลัง · อย่าล็อกอินใน LINE/Facebook in-app
-- ติดต่อแอดมิน: กดปุ่ม 👤 คุยกับแอดมิน ในแชทนี้ หรืออีเมล paithooningrad@gmail.com
-`};
+const AI21={typing:false,note:'',cfg:null,cfgT:0,busy:false};
 function ai21Day(){return new Date(Date.now()+7*3600e3).toISOString().slice(0,10)}
 async function ai21Cfg(){if(AI21.cfg&&Date.now()-AI21.cfgT<120000)return AI21.cfg;AI21.cfg=await CLD.mod.aiCfg();AI21.cfgT=Date.now();return AI21.cfg}
 async function ai21Call(c,hist){const mock=localStorage.getItem('bp-aimock');if(mock){await new Promise(r=>setTimeout(r,600));if(mock=='429')throw Object.assign(new Error('quota'),{q:1});const q=hist[hist.length-1].parts[0].text;
   return /โอน|สลิป|คืนเงิน|ยืนยัน/.test(q)?'ระบบจะเปิดใช้ชั่วคราว 24 ชม. ทันทีหลังส่งสลิป แล้วทีมงานจะตรวจสลิปและยืนยันด้วยตนเองครับ เรื่องสถานะการชำระเงิน ขอส่งต่อให้แอดมินตรวจสอบนะครับ [[HANDOFF]]':'แพ็กเกจ Solo ราคา 290 บาท/ปี (1 คน: แยกช่องเสียงออก) ส่วน Band มี 3 ระดับ: เล็ก 790 บาท (3 คน) · มาตรฐาน 1,290 บาท (5 คน) · ใหญ่ 1,890 บาท (8 คน) ต่อปี ทุกคนในวงได้ Solo ส่งเพลงให้วงผ่านคลาวด์ เชิญสมาชิกได้ครับ'}
- let last;for(const m of [c.m||'gemini-3.5-flash-lite',c.m2||'gemini-3.1-flash-lite']){
-  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);
-  try{const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json','x-goog-api-key':c.k},
-    body:JSON.stringify({systemInstruction:{parts:[{text:AI21.KB}]},contents:hist,generationConfig:{maxOutputTokens:500,temperature:0.3}})});clearTimeout(to);
-   if(r.ok){const d=await r.json();const t=(((d.candidates||[])[0]||{}).content||{}).parts;const x=t&&t.map(p=>p.text||'').join('').trim();if(x)return x;last=new Error('empty')}
-   else{last=Object.assign(new Error('http '+r.status),{q:r.status==429});if(!(r.status==429||r.status==404||r.status>=500))break}}catch(e){clearTimeout(to);last=e}}
- throw last||new Error('ai')}
+ const j=await b2Call('/ai',{hist});if(j&&j.text)return j.text;throw new Error('empty')}
 // v1.84.23: น้องเซ็ต answers right away. Asking for a human (button or words) → FIFO admin queue, AI quiet in that chat.
 // After an admin reply the AI stays quiet until the admin closes the chat (✅) or c.hold hours pass (default 12).
 const AI23RX=/ติดต่อ\s*แอดมิน|คุย\s*กับ\s*แอดมิน|ขอ\s*แอดมิน|หาแอดมิน|เรียกแอดมิน|ขอ\s*คน\s*จริง|คุยกับคน|ขอคุยกับคน|เจ้าหน้าที่|\badmin\b/i;
 const ms23=v=>v&&v.toMillis?v.toMillis():(+v||0);
 async function ai23Q(){AI21.note='👤 ส่งต่อให้แอดมินแล้ว แอดมินจะตอบตามลำดับคิว 🙏';ch81Draw();const n=await CLD.mod.chatQPos();if(n)AI21.note=`👤 คุณอยู่คิวที่ ${n} แอดมินจะตอบตามลำดับ 🙏 (น้องเซ็ตจะหยุดตอบในแชทนี้ระหว่างรอ)`;ch81Draw()}
-async function ai21Go(v){if(AI21.busy)return;AI21.note='';try{const c=await ai21Cfg();if(!c||!c.on||!c.k&&!localStorage.getItem('bp-aimock'))return;
+async function ai21Go(v){if(AI21.busy)return;AI21.note='';try{const c=await ai21Cfg();if(!c||!c.on)return;
   const th=CH81.th||{},hm=ms23(th.hm),hq=ms23(th.hq);
   if(AI23RX.test(v||'')){await CLD.mod.chatQueue();return ai23Q()}
   if(th.hh&&!(hm>hq))return ai23Q();// waiting in the admin queue
