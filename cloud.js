@@ -271,7 +271,9 @@ export function maintSub(cb){let un=()=>{};init().then(()=>{un=rsub(()=>F.doc(db
  const _bl=bandLeave;bandLeave=async function(b,who){if(!who||who===user.uid)await actPut(b,'leave','','','m');else{try{const d=await F.getDoc(F.doc(db,'bands',b));await actPut(b,'kick',(d.data().names||{})[who]||'','','m')}catch(e){}}try{return await _bl(b,who)}catch(e){if(e&&e.code==='permission-denied')throw e;await new Promise(r=>setTimeout(r,1500));return _bl(b,who)}}}
 // ---- v1.75-preview plans: bp_plan/{uid} = {p:'trial'|'free'|'pro'|'band', s:start(server time), e?:paid expiry, em, n?, t}. Trial = 30 days from s (server-side). Only admin can change. ----
 const plRead=d=>{if(!d.exists())return null;const x=d.data({serverTimestamps:'estimate'});/*v1.83.4: with the disk cache a just-created trial read back with s=null → 'trial ended' for new sign-ups*/return {p:x.p||'free',s:x.s&&x.s.toMillis?x.s.toMillis():(x.p=='trial'?Date.now():0),e:x.e&&x.e.toMillis?x.e.toMillis():0,em:x.em||'',x:Array.isArray(x.x)?x.x:[],xe:x.xe&&x.xe.toMillis?x.xe.toMillis():0}};
-export async function planGet(uid){if(uid&&uid!==uidOf()){const z=await pubGet(uid);return z&&z.p?plRead({exists:()=>true,data:()=>z}):null}return plRead(await TO(F.getDoc(F.doc(db,'bp_plan',uid||uidOf())),10000))}
+// 1.0.331: package reads that hang (seen on Apple devices) fall back to Firestore's own disk cache; a cache miss still throws (never "no package").
+async function getC(ref){try{return await TO(F.getDoc(ref),10000)}catch(e){if(F.getDocFromCache){try{const s=await F.getDocFromCache(ref);if(s.exists())return s}catch(_){}}throw e}}
+export async function planGet(uid){if(uid&&uid!==uidOf()){const z=await pubGet(uid);return z&&z.p?plRead({exists:()=>true,data:()=>z}):null}return plRead(await getC(F.doc(db,'bp_plan',uid||uidOf())))}
 // v1.84.17 privacy: bp_pub/{uid} = member-readable status only (plan/status/expiry). bp_plan + bp_pay (email, ref, slip QR, amount, bank) are owner+admin only.
 const tm17=v=>v&&typeof v.toMillis=='function'?v.toMillis():v;let ST17=0;
 export async function stSync(force){const u=uidOf();if(!force&&Date.now()-ST17<6e5)return 0;ST17=Date.now();const G=F.getDocFromServer||F.getDoc,g=c=>G(F.doc(db,c,u));
@@ -279,7 +281,7 @@ export async function stSync(force){const u=uidOf();if(!force&&Date.now()-ST17<6
  const d={p:p?p.p:'',s:p?p.s:null,e:p&&p.e||null,x:p&&p.x||[],xe:p&&p.xe||null,pl:y?y.pl:'',ps:y?y.st:'',py:y?y.s:null};
  try{const o=await F.getDoc(F.doc(db,'bp_pub',u));if(o.exists()){const z=o.data(),q={};for(const i in d)q[i]=z[i]===undefined?null:z[i];if(JSON.stringify(q,(k,v)=>tm17(v))==JSON.stringify(d,(k,v)=>tm17(v)))return 0}}catch(e){}
  await TO(F.setDoc(F.doc(db,'bp_pub',u),{...d,t:F.serverTimestamp()}),10000);return 1}
-async function pubGet(uid){const d=await TO(F.getDoc(F.doc(db,'bp_pub',uid)),10000);return d.exists()?d.data():null}
+async function pubGet(uid){const d=await getC(F.doc(db,'bp_pub',uid));return d.exists()?d.data():null}
 
 export async function planEnsure(){const u=uidOf();let r=await planGet(u);if(r){stSync().catch(()=>{});return r}
  try{await TO(F.setDoc(F.doc(db,'bp_plan',u),{p:'trial',s:F.serverTimestamp(),em:String(user.email||'').slice(0,200),t:F.serverTimestamp()}),10000)}catch(e){}
@@ -322,8 +324,8 @@ export async function chatQueue(){const u=uidOf();const r=F.doc(db,'bp_chat',u),
  b.set(F.doc(db,'bp_chq',u),{hq:F.serverTimestamp()});await TO(b.commit(),15000)}
 export async function chatQPos(){const u=uidOf();try{const d=await F.getDoc(F.doc(db,'bp_chq',u));if(!d.exists())return 0;
  const c=await F.getCountFromServer(F.query(F.collection(db,'bp_chq'),F.where('hq','<=',d.data().hq)));return c.data().count||1}catch(e){return 0}}
-export async function payGet(uid){if(uid&&uid!==uidOf()){const z=await pubGet(uid);return z&&z.ps?{pl:z.pl,amt:0,pd:0,pd2:0,top:false,at:'',st:z.ps,c:0,s:tm17(z.py)||0}:null}return pyRead(await TO(F.getDoc(F.doc(db,'bp_pay',uid||uidOf())),10000))}
-export async function payCfg(){await init();try{const d=await TO(F.getDoc(F.doc(db,'bp_cfg','pay')),10000);return d.exists()?d.data():{on:false}}catch(e){return {on:false}}}
+export async function payGet(uid){if(uid&&uid!==uidOf()){const z=await pubGet(uid);return z&&z.ps?{pl:z.pl,amt:0,pd:0,pd2:0,top:false,at:'',st:z.ps,c:0,s:tm17(z.py)||0}:null}return pyRead(await getC(F.doc(db,'bp_pay',uid||uidOf())))}
+export async function payCfg(){await init();try{const d=await getC(F.doc(db,'bp_cfg','pay'));return d.exists()?d.data():{on:false}}catch(e){return {on:false}}}
 export async function payPut(o){const u=uidOf();const ref0=F.doc(db,'bp_pay',u),old=await TO(F.getDoc(ref0),10000);
  if(o.img)await TO(F.setDoc(F.doc(db,'bp_pay',u,'slip','img'),{d:o.img,t:F.serverTimestamp()}),20000);
  const ref=String(o.ref||''),b=F.writeBatch(db);
