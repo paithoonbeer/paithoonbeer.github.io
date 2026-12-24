@@ -136,7 +136,7 @@ ${CL}#main li *:not(button):not(button *):not([class*="chip"]):not([class*="badg
   const PC = '(min-width: 1000px) and (min-height: 620px) and (hover: hover) and (pointer: fine)';
   const inlineOn = () => retroOn() && !!(g.matchMedia && g.matchMedia(PC).matches);
 
-  const API = { BANDS, inlineOn, vuLevel, consoleCss, attach, applyAll, needed, needleDeg, levelOf, lcHz, hcHz,
+  const API = { dialSvg, BANDS, inlineOn, vuLevel, consoleCss, attach, applyAll, needed, needleDeg, levelOf, lcHz, hcHz,
     get state() { return S; },
     set(patch) { S = clean(Object.assign({}, S, patch)); save(); applyAll(); },
     reset() { this.set({ A: zeros(), B: zeros(), gain: 0, lc: 0, hc: 0, byp: false }); },
@@ -148,6 +148,7 @@ ${CL}#main li *:not(button):not(button *):not([class*="chip"]):not([class*="badg
 
   // ---------- หน้าปัดบนเด็ค ----------
   function dialSvg() {
+    const id = 'r9m' + (dialSvg.n = (dialSvg.n || 0) + 1);
     const cx = 90, cy = 104, P = (r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy - r * Math.sin(a * Math.PI / 180)];
     const arc = (r, c) => { const p = P(r, 140), q = P(r, 40); return `<path d="M${p[0]} ${p[1]}A${r} ${r} 0 0 1 ${q[0]} ${q[1]}" fill="none" stroke="${c}"/>`; };
     let s = '<svg class="r9-dial" viewBox="0 0 180 112" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect width="180" height="112" rx="6" fill="#241c17"/><rect x="5" y="4" width="170" height="104" rx="3" fill="#efe9d8"/>';
@@ -155,6 +156,10 @@ ${CL}#main li *:not(button):not(button *):not([class*="chip"]):not([class*="badg
     for (let i = 0; i <= 24; i++) { const a = 140 - i * 100 / 24, p = P(92, a), q = P(i % 6 ? 88 : 84, a); s += `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#2b2620"/>`; }
     [0, 2, 4, 6, 8, 10].forEach((t, i) => { const a = 140 - i * 20, p = P(75, a); s += `<text x="${p[0]}" y="${p[1]}" font-size="10" font-weight="700" fill="${t > 7 ? '#c4281c' : '#2b2620'}" text-anchor="middle" font-family="Georgia,serif" transform="rotate(${90 - a} ${p[0]} ${p[1]})">${t}</text>`; });
     s += `<g class="r9-needle" style="transform-origin:${cx}px ${cy}px;transform:rotate(-50deg)"><line x1="${cx}" y1="${cy}" x2="${cx}" y2="10" stroke="#c4281c" stroke-width="2"/></g>`;
+    // กรอบแบ่งเขต: ฐานโค้งหลบปุ่มเล่น (วาดหลังเข็ม เข็มจึงโผล่จากหลังฐาน) + กรอบโครเมียมรอบจอ
+    s += `<defs><linearGradient id="${id}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f6"/><stop offset=".5" stop-color="#8d8f96"/><stop offset="1" stop-color="#d6d8dd"/></linearGradient><linearGradient id="${id}p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2f28"/><stop offset="1" stop-color="#17110d"/></linearGradient></defs>`;
+    s += `<g class="r9-plate"><path d="M5 89H74.5A17 17 0 0 1 105.5 89H175V108H5Z" fill="url(#${id}p)"/><path d="M5 89H74.5A17 17 0 0 1 105.5 89H175" fill="none" stroke="url(#${id}c)" stroke-width="3"/><path d="M5 91.6H73M107 91.6H175" stroke="#000" stroke-opacity=".55" stroke-width="1.2"/><circle cx="14" cy="100" r="2.6" fill="url(#${id}c)"/><circle cx="166" cy="100" r="2.6" fill="url(#${id}c)"/></g>`;
+    s += `<rect class="r9-bezel" x="4" y="3" width="172" height="106" rx="5" fill="none" stroke="url(#${id}c)" stroke-width="3"/>`;
     return s + '</svg>';
   }
   // เข็มขยับตามความดัง: ขึ้นเร็ว ลงช้าแบบมิเตอร์เข็มจริง
@@ -356,6 +361,10 @@ ${R}.dd-deck .dd-plat .tp button{width:28px!important;height:28px!important;bott
 ${R}.dd-deck .dd-plat .tp .val{top:22%!important}
 ${R}.r9-eqbtn{width:28px!important;height:20px!important;font-size:10px!important}
 ${R}.dd-deck .dd-plat .dd-ldnext{left:34px!important;right:34px!important;height:28px!important;font-size:9px!important}
+}
+@media (max-width:700px),(orientation:landscape) and (max-height:520px){
+${R}.dd-deck .dd-plat .play{width:30px!important;height:30px!important;bottom:2px!important;border-width:2px!important;overflow:visible!important}
+${R}.dd-deck .dd-plat .play::after{content:'';position:absolute;inset:-9px;border-radius:50%}
 }
 .r9-ov{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:max(6px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
 .r9-rack{overflow-x:hidden!important;display:flex;flex-direction:column;width:100%;max-width:820px;height:100%;max-height:680px;background:#1d1d1f;border:1px solid #444;border-radius:8px;overflow:auto;color:#eee;font-family:'Noto Sans Thai',system-ui,sans-serif}
