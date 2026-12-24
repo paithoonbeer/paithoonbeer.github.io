@@ -1,6 +1,6 @@
 {
-  "build": 324,
-  "ver": "1.0.336",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b324-1.0.336/SetSod.apk",
-  "notes": "1.0.336: 🚀 ธีม Future โฉมใหม่แบบห้องควบคุมยาน และธีมยุค 90 หน้าสตูดิโอเป็นแผงมิกเซอร์ไม้พร้อมเข็ม VU · เปลี่ยนธีมแล้วเปลี่ยนทั้งหน้าเด็คและสตูดิโอ"
+  "build": 325,
+  "ver": "1.0.337",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b325-1.0.337/SetSod.apk",
+  "notes": "1.0.337: 👤 หน้าสตูดิโอแสดงรูปโปรไฟล์เหมือนหน้า 2 เด็ค · ส่งเพลงใหม่เข้าคลังวงเร็วขึ้น และไม่ตกหล่นเมื่อเพิ่มหลายเพลงติดกัน"
 }
