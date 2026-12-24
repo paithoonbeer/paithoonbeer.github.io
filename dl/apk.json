@@ -1,6 +1,6 @@
 {
-  "build": 318,
-  "ver": "1.0.330",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b318-1.0.330/SetSod.apk",
-  "notes": "1.0.330: 🧹 ปรับการนับบันทึกระบบ: บันทึกซิงก์ตามปกติไม่ถูกนับเป็นข้อผิดพลาด"
+  "build": 319,
+  "ver": "1.0.331",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b319-1.0.331/SetSod.apk",
+  "notes": "1.0.331: 📦 แพ็กเกจไม่หายเมื่อเน็ตค้าง: แอปจำสิทธิ์ล่าสุดไว้ใช้ระหว่างรอ และลองอ่านใหม่เร็วขึ้น · พักการนำเข้าแทร็กแยกและมิกเซอร์แทร็กไว้ก่อน"
 }
