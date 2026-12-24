@@ -1,6 +1,6 @@
 {
-  "build": 320,
-  "ver": "1.0.332",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b320-1.0.332/SetSod.apk",
-  "notes": "1.0.332: 🛡️ กันเพลงของวงหาย: เครื่องที่ถือลิสต์เก่าจะไม่ทับของวง และถามก่อนลบหลายเพลง · ชวนไปลิสต์ของวงเมื่ออยู่คนละลิสต์ · 🔔 แจ้งเตือนแสดงเฉพาะวงที่เลือก"
+  "build": 321,
+  "ver": "1.0.333",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b321-1.0.333/SetSod.apk",
+  "notes": "1.0.333: 📻 ธีมเครื่องเล่นยุค 90: เด็คเป็นหน้าปัดเข็มบอก BPM และมีกราฟิก EQ 10 ย่านต่อเด็ค (กดปุ่ม EQ บนหน้าปัด)"
 }
