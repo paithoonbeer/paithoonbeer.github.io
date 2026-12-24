@@ -31,6 +31,67 @@
     return rms > 0 ? clamp((20 * Math.log10(rms) + 40) / 37, 0, 1) : 0;
   };
 
+  // ---------- หน้าสตูดิโอ = แผงมิกเซอร์ในห้องอัด: กรอบไม้ แผ่นอลูมิเนียม ป้ายเทป ปุ่มโครเมียม เข็ม VU ----------
+  const vuLevel = t => { const m = /scaleY\(([\d.]+)/.exec(t || ''); return m ? clamp(+m[1], 0, 1) : 0; };
+  const wood = 'repeating-linear-gradient(92deg,#5a3418 0 3px,#6b3f1d 3px 9px,#4a2a13 9px 12px,#73451f 12px 20px)';
+  const alu = 'repeating-linear-gradient(0deg,#cfcbc0 0 1px,#c2beb3 1px 2px,#d6d2c7 2px 3px)';
+  const chrome = 'linear-gradient(#f4f4f4,#a8a8a8 45%,#dcdcdc 55%,#868686)';
+  const lit = 'linear-gradient(#ff7a5c,#c4281c)';
+  const screw = 'radial-gradient(circle,#555 0 3px,#eee 4px,transparent 5px)';
+  const tape = '#f3e7c6';
+  const CS = 'html.th-retro body #right#right#right ';
+  const CM = 'html.th-retro body #mixer#mixer#mixer#mixer ';
+  const CL = 'html.th-retro body #left#left#left ';
+  const consoleCss = `
+html.th-retro body #right#right{background:${wood}!important}
+${CS}#pl{background:${alu}!important;border:3px solid #2b1a0c!important;border-radius:10px!important;box-shadow:0 8px 24px #000a,inset 0 0 0 1px #fff8!important}
+${CS}.mini{background:#1b1712!important;border:2px solid #777!important;border-radius:8px!important}
+${CS}.mini #mi{background:${tape}!important;color:#2a1c10!important;border-left:8px solid #c4281c;padding:4px 10px!important;font-style:italic;font-family:Georgia,'Noto Sans Thai',serif!important}
+${CS}.mini #mi *{color:#2a1c10!important}
+${CS}#big{background:${chrome}!important;color:#b3231a!important;border:4px solid #2b2b2b!important;box-shadow:0 4px 8px #000a!important}
+${CS}#fadeb,${CS}#padb{background:${chrome}!important;color:#1c1c1c!important;opacity:1!important;border:1px solid #555!important;border-bottom:4px solid #444!important;border-radius:5px!important}
+${CS}#fadeb *,${CS}#padb *,${CS}#fadeb::after,${CS}#padb::after{color:#1c1c1c!important;text-shadow:none!important;opacity:1!important}
+${CS}#studio button:not(.on):not([aria-pressed="true"]){background:${chrome}!important;border:1px solid #555!important;border-bottom:3px solid #444!important;border-radius:4px!important;color:#1c1c1c!important;box-shadow:none!important;text-shadow:none!important}
+${CS}#studio button:not(.on):not([aria-pressed="true"]) *{color:#1c1c1c!important}
+${CS}#studio button.on,${CS}#studio button[aria-pressed="true"]{background:${lit}!important;border:1px solid #6d150e!important;border-radius:4px!important;color:#fff!important}
+${CM}{background:${wood}!important;border-radius:8px}
+${CM}.chs{background:${screw} left 2px top 2px/12px 12px no-repeat,${screw} right 2px top 2px/12px 12px no-repeat,${alu}!important;border:2px solid #555!important;border-radius:4px!important;box-shadow:inset 0 0 0 1px #fff9,0 3px 6px #0008!important}
+${CM}.chn{background:${tape}!important;color:#2a1c10!important;margin-left:18px!important;margin-right:18px!important;justify-content:center;font-style:italic;font-weight:800!important;font-family:Georgia,'Noto Sans Thai',serif!important;box-shadow:0 1px 3px #0006;transform:rotate(-.8deg)}
+${CM}.chn *{color:#2a1c10!important}
+${CM}.lcr{background:#2b2b2b!important}
+${CM}.lcr button:not(.on),${CM}.ms button:not(.on),${CM}#mxr{background:${chrome}!important;color:#1c1c1c!important;border:1px solid #555!important;border-bottom:3px solid #444!important;border-radius:3px!important}
+${CM}.lcr button.on,${CM}.ms button.on{background:${lit}!important;color:#fff!important;border:1px solid #6d150e!important;border-radius:3px!important}
+${CM}.ms .small{color:#2a1c10!important}
+${CM}.dbv{background:#120f0a!important;color:#ff9d2e!important;border:2px solid #555!important}
+${CM}input.fd::-webkit-slider-thumb{width:30px!important;background:linear-gradient(transparent 7px,#c4281c 7px,#c4281c 10px,transparent 10px),${chrome}!important}
+${CM}.r9-sc em{color:#1c1c1c!important}
+${CM}.r9-st u{background:#333!important}
+.r9-vu{display:none}
+${CM}.chs.r9-dials .vu{width:96px!important;min-width:96px!important;max-width:none!important;height:64px!important;min-height:0!important;align-self:center;flex:0 0 96px!important;padding:0!important;background:radial-gradient(120% 130% at 50% 100%,#fff6d8,#f0dfac)!important;border:3px solid #2b2b2b!important;border-radius:8px!important}
+${CM}.chs.r9-dials .vu i,${CM}.chs.r9-dials .vu b{opacity:0!important}
+${CM}.chs.r9-dials .r9-vu{display:block;position:absolute;inset:0;width:100%;height:100%}
+html.th-retro body #left#left{background:#2a1c10!important;border-right:6px solid #5a3418!important}
+${CL}#main ul{background:${tape}!important}
+${CL}#main li{background:${tape}!important;border-bottom:1px dashed #8a6a3a!important}
+${CL}#main li:has(.pbtn.playing){background:#ffd27a!important;box-shadow:inset 6px 0 0 #c4281c!important}
+${CL}#main li *:not(button):not(button *):not([class*="chip"]):not([class*="badge"]){color:#2a1c10!important;text-shadow:none!important}
+`;
+  const vuSvg = '<svg class="r9-vu" viewBox="0 0 120 70" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M14 48A60 60 0 0 1 106 48" fill="none" stroke="#222"/><path d="M84 28A60 60 0 0 1 106 48" fill="none" stroke="#c4281c" stroke-width="5"/><path d="M14 48l5 4M28 33l4 5M44 25l2 6M60 22v7M76 25l-2 6M92 33l-4 5M106 48l-5 4" stroke="#222"/><text x="60" y="48" text-anchor="middle" font-size="12" font-weight="700" font-family="Georgia,serif" fill="#222">VU</text><line class="r9-vun" x1="60" y1="66" x2="60" y2="24" stroke="#c4281c" stroke-width="2" style="transform-origin:60px 66px;transform:rotate(-45deg)"/></svg>';
+  // เข็ม VU ของแต่ละช่องตามมิเตอร์จริงที่แอปคำนวณอยู่แล้ว (ไม่แตะสายเสียง)
+  function vuMeters() {
+    doc.querySelectorAll('#mixer .vu').forEach(vu => {
+      let n = vu.querySelector('.r9-vun');
+      const ch = vu.closest('.chs');
+      if (!retroOn()) { const s = vu.querySelector('.r9-vu'); if (s) s.remove(); if (ch) ch.classList.remove('r9-dials'); return; }
+      // หน้าปัดเข็มเฉพาะช่องที่กว้างและสูงพอ ช่องแคบ/เตี้ยคงมิเตอร์แท่งเดิม
+      if (ch) ch.classList.toggle('r9-dials', ch.clientWidth >= 210 && ch.clientHeight >= 210);
+      if (!n) { vu.insertAdjacentHTML('beforeend', vuSvg); n = vu.querySelector('.r9-vun'); }
+      let v = 0; vu.querySelectorAll('i').forEach(i => { v = Math.max(v, vuLevel(i.style.transform)); });
+      const t = 'rotate(' + (-45 + v * 90).toFixed(1) + 'deg)';
+      if (n.style.transform !== t) n.style.transform = t;
+    });
+  }
+
   // ---------- เสียง ----------
   function build(ctx) {
     const st = n => { try { n.channelCount = 2; n.channelCountMode = 'explicit'; } catch (e) {} return n; };
@@ -75,7 +136,7 @@
   const PC = '(min-width: 1000px) and (min-height: 620px) and (hover: hover) and (pointer: fine)';
   const inlineOn = () => retroOn() && !!(g.matchMedia && g.matchMedia(PC).matches);
 
-  const API = { BANDS, inlineOn, attach, applyAll, needed, needleDeg, levelOf, lcHz, hcHz,
+  const API = { BANDS, inlineOn, vuLevel, consoleCss, attach, applyAll, needed, needleDeg, levelOf, lcHz, hcHz,
     get state() { return S; },
     set(patch) { S = clean(Object.assign({}, S, patch)); save(); applyAll(); },
     reset() { this.set({ A: zeros(), B: zeros(), gain: 0, lc: 0, hc: 0, byp: false }); },
@@ -111,6 +172,7 @@
       const t = 'rotate(' + needleDeg(b ? b.lv : 0).toFixed(1) + 'deg)';
       if (n.style.transform !== t) n.style.transform = t;
     }
+    vuMeters();
     meter();
   }
   function meter() { if (!raf && retroOn() && g.requestAnimationFrame) raf = g.requestAnimationFrame(frame); }
@@ -165,7 +227,7 @@
   }
   function sync() {
     doc.querySelectorAll('.dd-deck[data-deck]').forEach(dress);
-    scales(); meter();
+    scales(); vuMeters(); meter();
     if (!retroOn()) closeEq();
     applyAll();
   }
@@ -359,7 +421,7 @@ ${each('::-webkit-slider-runnable-track')}{background:transparent!important;box-
 ${each('::-webkit-slider-thumb')}{-webkit-appearance:none!important;appearance:none!important;width:16px!important;height:26px!important;margin:0!important;border:1px solid #000!important;border-radius:3px!important;background:linear-gradient(90deg,transparent 6px,#ff3b2f 6px,#ff3b2f 9px,transparent 9px),${cap}!important;box-shadow:0 2px 4px #000c!important}
 `;
   const style = doc.createElement('style');
-  style.id = 'r9-style'; style.textContent = css + studio;
+  style.id = 'r9-style'; style.textContent = css + studio + consoleCss;
   doc.head.appendChild(style);
 
   if (g.MutationObserver) {
