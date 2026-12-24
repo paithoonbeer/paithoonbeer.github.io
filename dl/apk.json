@@ -1,6 +1,6 @@
 {
-  "build": 321,
-  "ver": "1.0.333",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b321-1.0.333/SetSod.apk",
-  "notes": "1.0.333: 📻 ธีมเครื่องเล่นยุค 90: เด็คเป็นหน้าปัดเข็มบอก BPM และมีกราฟิก EQ 10 ย่านต่อเด็ค (กดปุ่ม EQ บนหน้าปัด)"
+  "build": 322,
+  "ver": "1.0.334",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b322-1.0.334/SetSod.apk",
+  "notes": "1.0.334: 📻 ธีมยุค 90: เข็มบนหน้าปัดขยับตามความดังของเพลง และเฟดเดอร์กับสไลด์เสียงในหน้าสตูดิโอเปลี่ยนเป็นแบบเครื่องรุ่นเก่า · แก้ปุ่มบนเด็คซ้อนทับกันในจอเตี้ย"
 }
