@@ -28,7 +28,9 @@ const I={chat:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1
 const ic=n=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
 function toast(t,ms=3500){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>e.style.display='none',ms)}
 const day=(o=0)=>new Date(Date.now()+7*3600e3-o*864e5).toISOString().slice(0,10);
-const TY={login:'เข้าใช้งาน',band_create:'สร้างวง',band_join:'เข้าร่วมวง',song_up:'อัปเพลงเข้าวง',set_save:'บันทึกลิสต์',set_band:'บันทึกลิสต์ให้วง',err:'ข้อผิดพลาด',hidden:'ซ่อนแอปขณะเล่น',kill:'แอปถูกปิด/รีสตาร์ท',stall:'เสียงสะดุด/เรนเดอร์ล้ม'};
+const TY={login:'เข้าใช้งาน',band_create:'สร้างวง',band_join:'เข้าร่วมวง',song_up:'อัปเพลงเข้าวง',set_save:'บันทึกลิสต์',set_band:'บันทึกลิสต์ให้วง',err:'ข้อผิดพลาด',hidden:'ซ่อนแอปขณะเล่น',kill:'แอปถูกปิด/รีสตาร์ท',stall:'เสียงสะดุด/เรนเดอร์ล้ม',sync:'บันทึกซิงก์'};
+// 1.0.330: routine sync / download notes are stored as err|stall (no rules change) — show them as their own kind, not as problems. Same rule as lgDiag in cloud.js.
+const lgDiag=(ty,m)=>(ty=='stall'&&/^(live|dl): /.test(m))||(ty=='err'&&/^sync: (?!plan )/.test(m));
 const SITE={'setsodth':'เว็บแอป (setsodth.github.io)','paithoonbeer':'เว็บเก่า (paithoonbeer.github.io)','localhost':'แอป Android (APK)','setsod':'เว็บเก่า (setsod.web.app)','beer-player':'เว็บเก่า (beer-player)','beer-player-pro':'ลูกค้า (beer-player-pro)'};
 const tms847=t=>{try{if(t==null)return 0;if(typeof t.toMillis=='function')return t.toMillis();if(typeof t=='number')return t<1e12?t*1000:t;if(typeof t=='string'){const v=Date.parse(t);return isNaN(v)?0:v}if(t.seconds!=null)return t.seconds*1000+Math.round((t.nanoseconds||0)/1e6);if(t instanceof Date)return t.getTime()}catch(e){}return 0};
 const fmtT=t=>{const v=tms847(t);if(!v)return '—';try{return new Date(v).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' น.'}catch(e){return '—'}};
@@ -99,7 +101,7 @@ async function overview(){M.innerHTML='<div class="mut">กำลังโหล
   </div>
   <h2>${ic('act')} 30 วันล่าสุด</h2><div class="card"><div class="chart">${days.map(d=>`<div title="${d}: ใช้งาน ${S[d]?.dau||0} · error ${S[d]?.err||0}"><b style="height:${(S[d]?.dau||0)/mx*100}%"></b><b class="e" style="height:${(S[d]?.err||0)/mx*50}%"></b></div>`).join('')}</div>
   <div class="lgd"><span><i></i>ผู้ใช้ต่อวัน</span><span><i style="background:var(--red)"></i>ข้อผิดพลาด</span><span>${days[0]} → ${days[29]}</span></div></div>
-  <h2>${ic('list')} เหตุการณ์ 30 วัน</h2><div class="grid">${Object.keys(TY).map(k=>card(k=='err'?'alert':'list',TY[k],sum(k),'')).join('')}</div>
+  <h2>${ic('list')} เหตุการณ์ 30 วัน</h2><div class="grid">${Object.keys(TY).filter(k=>k!='sync').map(k=>card(k=='err'?'alert':'list',TY[k],sum(k),'')).join('')}</div>
   <h2>${ic('trash')} ล้างบันทึกเก่า</h2><div class="card"><div class="s">ลบบันทึกการใช้งานที่เก่ากว่า 30 วัน (ตัวนับรายวันยังอยู่) — ไม่มี Cloud Functions จึงต้องกดเอง เดือนละครั้งพอ</div><div style="margin-top:8px"><button class="dng" id="clean">${ic('trash')} ลบบันทึกเก่ากว่า 30 วัน</button></div></div>
   <div class="s" style="margin-top:14px">อ่านข้อมูลหน้านี้ ≈ ${bs.size+st.size+8} reads · <button id="rf">${ic('ref')} รีเฟรช</button></div>`;
   $('rf').onclick=overview;$('clean').onclick=clean}
@@ -116,11 +118,11 @@ function fltUI(errOnly){return `<div class="flt"><label>ตั้งแต่ <i
  <button id="fgo">${ic('ref')} แสดง</button></div>`}
 function bindF(fn){$('fgo').onclick=()=>{F0.from=$('f1').value||day(6);F0.to=$('f2').value||day();F0.ty=$('fty')?.value||'';F0.site=$('fs').value;fn()}}
 async function fetchLogs(errOnly,re){try{return await fetchLogs0(errOnly)}catch(e){if(!re&&e.code=='permission-denied'&&auth.currentUser){await A.getIdToken(auth.currentUser,true);return fetchLogs(errOnly,1)}throw e}}
-async function fetchLogs0(errOnly){const c=[F.where('d','>=',F0.from),F.where('d','<=',F0.to)];if(errOnly)c.push(F.where('ty','in',['err','kill','stall']));else if(F0.ty&&F0.ty!='hidden'&&F0.ty!='kill')c.push(F.where('ty','==',F0.ty));
+async function fetchLogs0(errOnly){const c=[F.where('d','>=',F0.from),F.where('d','<=',F0.to)];if(errOnly)c.push(F.where('ty','in',['err','kill','stall']));else if(F0.ty&&F0.ty!='hidden'&&F0.ty!='kill'&&F0.ty!='sync')c.push(F.where('ty','==',F0.ty));
  let s;try{s=await F.getDocs(F.query(F.collection(db,'bp_logs'),...c,F.orderBy('d','desc'),F.limit(400)))}catch(e){if(c.length>2){s=await F.getDocs(F.query(F.collection(db,'bp_logs'),F.where('d','>=',F0.from),F.where('d','<=',F0.to),F.orderBy('d','desc'),F.limit(400)))}else throw e}
  return {r:filtLogs(s.docs.map(d=>({id:d.id,...d.data()})),errOnly),full:s.size>=400}}
-function lgKind(x){return (x.ty=='hidden'||(x.ty=='kill'&&/\[(hidden-while-playing|pagehide-while-playing)\]/.test(x.m||'')))?'hidden':x.ty}
-function filtLogs(r,errOnly){if(errOnly)r=r.filter(x=>['err','kill','stall'].includes(x.ty)&&lgKind(x)!='hidden');else if(F0.ty=='hidden')r=r.filter(x=>lgKind(x)=='hidden');else if(F0.ty=='kill')r=r.filter(x=>lgKind(x)=='kill');else if(F0.ty)r=r.filter(x=>lgKind(x)==F0.ty);
+function lgKind(x){return (x.ty=='hidden'||(x.ty=='kill'&&/\[(hidden-while-playing|pagehide-while-playing)\]/.test(x.m||'')))?'hidden':lgDiag(x.ty,x.m||'')?'sync':x.ty}
+function filtLogs(r,errOnly){if(errOnly)r=r.filter(x=>['err','kill','stall'].includes(x.ty)&&lgKind(x)!='hidden'&&lgKind(x)!='sync');else if(F0.ty=='hidden')r=r.filter(x=>lgKind(x)=='hidden');else if(F0.ty=='kill')r=r.filter(x=>lgKind(x)=='kill');else if(F0.ty)r=r.filter(x=>lgKind(x)==F0.ty);
  if(F0.site)r=r.filter(x=>F0.site=='_o'?!SITE[x.s]:x.s==F0.site);r.sort((a,b)=>tms847(b.t)-tms847(a.t));return r}
 const WHOC=new Map(),BNC=new Map();
 async function whoLoad(uids){const ids=[...new Set((uids||[]).filter(Boolean))];
@@ -161,7 +163,7 @@ async function drawLogs(docs,errOnly,full){if(!$('lo'))return;let r=filtLogs(doc
   const L=[...g.values()].sort((a,b)=>tms847(b.last)-tms847(a.last));for(const o of L)o.ev.sort((a,b)=>tms847(b.t)-tms847(a.t));
   $('lo').className='';$('lo').innerHTML=`<div class="s" style="margin-bottom:6px">${r.length} ครั้ง · ${L.length} แบบ (รวมข้อความเดียวกัน) · อัปเดตเองเมื่อมีรายการใหม่</div>${L.map(o=>`<div class="card" style="margin-bottom:8px"><div style="display:flex;gap:8px;align-items:flex-start">${ic('alert')}<div style="flex:1;word-break:break-word">${esc(o.m)}</div><span class="tag err">${o.n}×</span></div><div class="s" style="margin-top:6px">ล่าสุด ${fmtT(o.last)} · ${[...o.v].map(esc).join(', ')} · ${[...o.dv].map(esc).join(', ')} · ${[...o.s].map(esc).join(', ')}${o.u.size?` · ${[...o.u].map(u=>esc(whoName(u,W))).join(', ')}`:''}</div>${evUI84(o.ev,W)}</div>`).join('')||'<div class="card mut">ไม่มีข้อผิดพลาดในช่วงนี้</div>'}`}
  liveNote()}
-function listenLogs(errOnly){liveOff();const c=[F.where('d','>=',F0.from),F.where('d','<=',F0.to)];if(errOnly)c.push(F.where('ty','in',['err','kill','stall']));else if(F0.ty&&F0.ty!='hidden'&&F0.ty!='kill')c.push(F.where('ty','==',F0.ty));
+function listenLogs(errOnly){liveOff();const c=[F.where('d','>=',F0.from),F.where('d','<=',F0.to)];if(errOnly)c.push(F.where('ty','in',['err','kill','stall']));else if(F0.ty&&F0.ty!='hidden'&&F0.ty!='kill'&&F0.ty!='sync')c.push(F.where('ty','==',F0.ty));
  const attach=parts=>{liveOff();LIVE=F.onSnapshot(F.query(F.collection(db,'bp_logs'),...parts,F.orderBy('d','desc'),F.limit(400)),snap=>{if(!$('lo'))return;drawLogs(snap.docs,errOnly,snap.size>=400).catch(e=>{if($('lo'))$('lo').innerHTML=`<span class="tag err">แสดงไม่ได้</span> ${esc(e.code||e.message)}`})},e=>{if(parts.length>2){attach([F.where('d','>=',F0.from),F.where('d','<=',F0.to)]);return}if($('lo'))$('lo').innerHTML=`<span class="tag err">โหลดไม่ได้</span> ${esc(e.code||e.message)}`})};
  attach(c)}
 async function logs(){M.innerHTML=fltUI(false)+'<div id="lo" class="mut">กำลังโหลด…</div><div class="s" id="live84">กำลังฟังแบบเรียลไทม์…</div>';bindF(logs);listenLogs(false)}

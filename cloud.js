@@ -228,10 +228,12 @@ function _ev(ty,m){try{dispatchEvent(new CustomEvent('bp-ev',{detail:{ty,m:Strin
  bandCreate=w(bandCreate,'band_create',(a,r)=>r);bandJoin=w(bandJoin,'band_join',(a,r)=>r);
  bandFilePut=w(bandFilePut,'song_up',a=>a[0]+' '+Math.round((a[2]&&a[2].length||0)/1024)+'KB');bandSavedPut=w(bandSavedPut,'set_band',a=>a[0]);}
 export function signedIn(){return !!user}
+// 1.0.330: routine sync / download notes keep their type (rules unchanged) but are not counted as errors. Same rule as lgDiag in admin/admin.js.
+const lgDiag=(ty,m)=>(ty=='stall'&&/^(live|dl): /.test(m))||(ty=='err'&&/^sync: (?!plan )/.test(m));
 export async function logPut(evs,info){await init();try{if(auth&&auth.authStateReady)await TO(auth.authStateReady(),5000)}catch(e){}// v1.84.19: wait for the saved login so logs carry the uid
  const uid=user?user.uid:'';if(!uid)evs=evs.filter(e=>/^(err|kill|stall|native_auth_err)$/.test(e.ty));// signed-out: rules accept crash-type logs only
  const b=F.writeBatch(db),inc={d:info.day},C={};let dk='';try{dk=uid&&localStorage.getItem('bp-dau66')!==info.day+uid?info.day+uid:''}catch(e){}
- for(const e of evs){b.set(F.doc(F.collection(db,'bp_logs')),{t:F.serverTimestamp(),d:info.day,ty:e.ty,s:info.s,v:info.v,dv:info.dv,u:uid,m:String(e.m||'').slice(0,300)});C[e.ty]=(C[e.ty]||0)+1}for(const k in C)inc[k]=F.increment(C[k]);
+ for(const e of evs){b.set(F.doc(F.collection(db,'bp_logs')),{t:F.serverTimestamp(),d:info.day,ty:e.ty,s:info.s,v:info.v,dv:info.dv,u:uid,m:String(e.m||'').slice(0,300)});if(!lgDiag(e.ty,e.m))C[e.ty]=(C[e.ty]||0)+1}for(const k in C)inc[k]=F.increment(C[k]);
  if(dk)inc.dau=F.increment(1);
  b.set(F.doc(db,'bp_stats',info.day),inc,{merge:true});
  if(dk)b.set(F.doc(db,'bp_reg',uid),{l:F.serverTimestamp(),s:info.s,v:info.v,dv:info.dv},{merge:true});
