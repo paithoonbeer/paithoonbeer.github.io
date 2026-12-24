@@ -71,7 +71,11 @@
   }
   function applyAll() { apply('A'); apply('B'); }
 
-  const API = { BANDS, attach, applyAll, needed, needleDeg, levelOf, lcHz, hcHz,
+  // EQ ใต้เด็คเฉพาะพีซี: จอกว้าง-สูงพอ และใช้เมาส์ (มือถือ/iPad จอสัมผัสเปิดจากปุ่ม EQ เหมือนเดิม)
+  const PC = '(min-width: 1000px) and (min-height: 620px) and (hover: hover) and (pointer: fine)';
+  const inlineOn = () => retroOn() && !!(g.matchMedia && g.matchMedia(PC).matches);
+
+  const API = { BANDS, inlineOn, attach, applyAll, needed, needleDeg, levelOf, lcHz, hcHz,
     get state() { return S; },
     set(patch) { S = clean(Object.assign({}, S, patch)); save(); applyAll(); },
     reset() { this.set({ A: zeros(), B: zeros(), gain: 0, lc: 0, hc: 0, byp: false }); },
@@ -124,6 +128,21 @@
     });
   }
 
+  function inlineEq(deck, w) {
+    const host = deck.querySelector('.dd-in'); if (!host) return;
+    let el = host.querySelector('.r9-inline');
+    if (!inlineOn()) { if (el) el.remove(); return; }
+    if (el) return;
+    el = doc.createElement('div');
+    el.className = 'r9-inline';
+    el.innerHTML = bankHtml(w);
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('keydown', onKey);
+    el.addEventListener('click', e => e.stopPropagation());   // ไม่ให้คลิก EQ ไปโดนการแตะเด็ค
+    host.appendChild(el);
+    paint();
+  }
+
   function dress(deck) {
     const w = deck.dataset.deck, plat = deck.querySelector('.dd-plat'), tp = doc.getElementById('dd-' + w + '-tp');
     if (!w || !plat || !tp) return;
@@ -137,9 +156,11 @@
         plat.appendChild(b);
       }
       if (tp.parentNode !== plat) { tp._r9home = tp.parentNode; plat.appendChild(tp); }
+      inlineEq(deck, w);
     } else {
       if (tp._r9home && tp.parentNode === plat) tp._r9home.appendChild(tp);
       plat.querySelectorAll('.r9-dial,.r9-eqbtn').forEach(e => e.remove());
+      deck.querySelectorAll('.r9-inline').forEach(e => e.remove());
     }
   }
   function sync() {
@@ -159,22 +180,26 @@
   }
   const bankHtml = w => `<div class="r9-bank"><div class="r9-scale"><div class="r9-marks" aria-hidden="true">${SCALE}</div><span>${w}</span></div>${BANDS.map((_, i) => fader(w, i)).join('')}</div>`;
   const knob = (k, label, min, max) => `<label class="r9-knob"><span class="r9-face" data-k="${k}"><i></i></span><input type="range" min="${min}" max="${max}" step="1" data-k="${k}" aria-label="${label}">${label}</label>`;
+  // วาดค่าให้ครบทุกที่ที่มีเฟดเดอร์: ใต้เด็ค (พีซี) และในหน้าต่าง EQ
   function paint() {
+    const roots = [...(doc.querySelectorAll('.r9-inline'))];
+    if (box) roots.push(box);
+    for (const root of roots) {
+      root.querySelectorAll('.r9-fd').forEach(f => {
+        const v = S[f.dataset.w][+f.dataset.i];
+        f.querySelector('.r9-cap').style.top = (50 - v / 12 * 50) + '%';
+        f.querySelector('.r9-val').textContent = fmt(v) + ' dB';
+        f.setAttribute('aria-valuenow', v); f.setAttribute('aria-valuetext', fmt(v) + ' dB');
+      });
+      root.classList.toggle('r9-off', S.byp);
+    }
     if (!box) return;
-    box.querySelectorAll('.r9-fd').forEach(f => {
-      const v = S[f.dataset.w][+f.dataset.i];
-      f.querySelector('.r9-cap').style.top = (50 - v / 12 * 50) + '%';
-      f.querySelector('.r9-val').textContent = fmt(v) + ' dB';
-      f.setAttribute('aria-valuenow', v); f.setAttribute('aria-valuetext', fmt(v) + ' dB');
-    });
     box.querySelectorAll('input[data-k]').forEach(n => { n.value = S[n.dataset.k]; });
     box.querySelectorAll('.r9-face').forEach(n => {
       const k = n.dataset.k, v = S[k], p = k === 'gain' ? v / 12 : v / 50 - 1;
       n.style.transform = 'rotate(' + (p * 135) + 'deg)';
     });
-    const b = box.querySelector('[data-a="byp"]');
-    b.setAttribute('aria-pressed', String(S.byp));
-    box.classList.toggle('r9-off', S.byp);
+    box.querySelector('[data-a="byp"]').setAttribute('aria-pressed', String(S.byp));
   }
   function setBand(f, v) {
     const w = f.dataset.w, a = S[w].slice(); a[+f.dataset.i] = Math.round(clamp(v, -12, 12));
@@ -254,6 +279,10 @@ ${R}.dd-deck .dd-adj .ky button{height:30px!important;min-height:30px!important}
 ${R}.dd-deck .dd-plat .dd-ldnext{height:30px!important}
 }
 @media (min-width:700px) and (min-height:700px){ ${R}.dd-deck .dd-plat{max-height:220px!important} }
+.r9-inline{display:none}
+${R}.dd-deck .r9-inline{display:flex!important;flex-direction:column;flex:1 1 0px!important;min-height:130px!important;background:#161617;border:1px solid #444;border-radius:6px;overflow:hidden;margin:2px 0 0}
+${R}.dd-deck .r9-inline .r9-bank{flex:1 1 0;min-height:0;border:0}
+.r9-inline .r9-cap{width:min(24px,82%);margin-left:0;transform:translateX(-50%)}
 @media (orientation:portrait) and (max-height:760px){
 ${R}.dd-deck .dd-in{gap:3px!important}
 ${R}.dd-deck .dd-head{height:32px!important;min-height:32px!important;overflow:hidden!important}
