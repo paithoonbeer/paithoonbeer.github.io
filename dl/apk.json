@@ -1,6 +1,6 @@
 {
-  "build": 317,
-  "ver": "1.0.329",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b317-1.0.329/SetSod.apk",
-  "notes": "1.0.329: 🎁 ทดลองใช้ทุกฟีเจอร์ได้ 30 วัน (จากเดิม 7 วัน) นับจากวันที่เริ่มใช้ — คนที่เริ่มยังไม่ถึง 30 วันได้สิทธิ์ด้วย"
+  "build": 318,
+  "ver": "1.0.330",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b318-1.0.330/SetSod.apk",
+  "notes": "1.0.330: 🧹 ปรับการนับบันทึกระบบ: บันทึกซิงก์ตามปกติไม่ถูกนับเป็นข้อผิดพลาด"
 }
