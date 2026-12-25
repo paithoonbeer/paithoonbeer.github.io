@@ -1,6 +1,6 @@
 {
-  "build": 329,
-  "ver": "1.0.341",
-  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b329-1.0.341/SetSod.apk",
-  "notes": "1.0.341: 📋 หน้าลิสต์เต็มจอ: เพิ่มปุ่ม “คัดลอก” ได้ชื่อเพลงเป็นข้อความ บรรทัดละเพลง เอาไปวางในแชตได้"
+  "build": 330,
+  "ver": "1.0.342",
+  "url": "https://github.com/paithoonbeer/setsod-app/releases/download/b330-1.0.342/SetSod.apk",
+  "notes": "1.0.342: 📻 ธีมยุค 90 บนคอมพิวเตอร์: ใต้เด็คเปลี่ยนเป็นจอช่วยเล่นสด บอกเวลาที่เหลือ คลื่นเสียง และโน้ตเพลง ส่วน EQ เปิดจากปุ่ม EQ บนหน้าปัด"
 }
