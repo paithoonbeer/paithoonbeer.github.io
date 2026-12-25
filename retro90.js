@@ -132,11 +132,27 @@ ${CL}#main li *:not(button):not(button *):not([class*="chip"]):not([class*="badg
   }
   function applyAll() { apply('A'); apply('B'); }
 
-  // EQ ใต้เด็คเฉพาะพีซี: จอกว้าง-สูงพอ และใช้เมาส์ (มือถือ/iPad จอสัมผัสเปิดจากปุ่ม EQ เหมือนเดิม)
+  // จอช่วยเล่นสดใต้เด็คเฉพาะพีซี: จอกว้าง-สูงพอ และใช้เมาส์ (EQ เปิดจากปุ่ม EQ บนหน้าปัดทุกเครื่อง)
   const PC = '(min-width: 1000px) and (min-height: 620px) and (hover: hover) and (pointer: fine)';
   const inlineOn = () => retroOn() && !!(g.matchMedia && g.matchMedia(PC).matches);
 
-  const API = { dialSvg, BANDS, inlineOn, vuLevel, consoleCss, attach, applyAll, needed, needleDeg, levelOf, lcHz, hcHz,
+  const leftText = s => {
+    const n = Math.ceil(Math.max(0, +s || 0));
+    return n ? '-' + Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0') : '0:00';
+  };
+  // แท่งคลื่นเสียง 0–1 จำนวน n แท่ง เฉพาะช่วงหัว–ท้ายของเพลง และไม่เอาช่องคลิกมาวาด
+  function waveBars(peaks, click, from, to, n) {
+    const a = peaks && peaks[click ? 0 : 1];
+    if (!a || !a.length || n < 1) return [];
+    const lo = Math.floor(clamp(from, 0, 1) * a.length), span = Math.max(1, Math.ceil(clamp(to, 0, 1) * a.length) - lo);
+    return Array.from({ length: n }, (_, x) => {
+      const s = lo + Math.floor(x * span / n), e = Math.max(s + 1, lo + Math.floor((x + 1) * span / n));
+      let v = 0; for (let i = s; i < e && i < a.length; i++) v = Math.max(v, a[i] || 0);
+      return Math.min(1, v);
+    });
+  }
+
+  const API = { dialSvg, leftText, waveBars, BANDS, inlineOn, vuLevel, consoleCss, attach, applyAll, needed, needleDeg, levelOf, lcHz, hcHz,
     get state() { return S; },
     set(patch) { S = clean(Object.assign({}, S, patch)); save(); applyAll(); },
     reset() { this.set({ A: zeros(), B: zeros(), gain: 0, lc: 0, hc: 0, byp: false }); },
@@ -177,6 +193,7 @@ ${CL}#main li *:not(button):not(button *):not([class*="chip"]):not([class*="badg
       const t = 'rotate(' + needleDeg(b ? b.lv : 0).toFixed(1) + 'deg)';
       if (n.style.transform !== t) n.style.transform = t;
     }
+    doc.querySelectorAll('.r9-live').forEach(live);
     vuMeters();
     meter();
   }
@@ -195,19 +212,46 @@ ${CL}#main li *:not(button):not(button *):not([class*="chip"]):not([class*="badg
     });
   }
 
-  function inlineEq(deck, w) {
+  function livePanel(deck, w) {
     const host = deck.querySelector('.dd-in'); if (!host) return;
-    let el = host.querySelector('.r9-inline');
+    let el = host.querySelector('.r9-live');
     if (!inlineOn()) { if (el) el.remove(); return; }
-    if (el) return;
-    el = doc.createElement('div');
-    el.className = 'r9-inline';
-    el.innerHTML = bankHtml(w);
-    el.addEventListener('pointerdown', onDown);
-    el.addEventListener('keydown', onKey);
-    el.addEventListener('click', e => e.stopPropagation());   // ไม่ให้คลิก EQ ไปโดนการแตะเด็ค
-    host.appendChild(el);
-    paint();
+    if (!el) {
+      el = doc.createElement('div');
+      el.className = 'r9-live';
+      el.dataset.w = w;
+      el.innerHTML = '<div class="r9-left" data-noi18n><b>--:--</b><span>เวลาที่เหลือ</span></div><canvas class="r9-wave" aria-hidden="true"></canvas><div class="r9-note" data-noi18n></div>';
+      el.addEventListener('click', e => e.stopPropagation());   // ไม่ให้คลิกจอไปโดนการแตะเด็ค
+      host.appendChild(el);
+    }
+    live(el);
+  }
+  const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+  // อัปเดตจอ: วาดคลื่นใหม่เฉพาะตอนเพลง ขนาด หรือตำแหน่งเปลี่ยน
+  function live(el) {
+    let d = null;
+    try { d = g.__dual && g.__dual.stage && g.__dual.stage(el.dataset.w); } catch (e) {}
+    const has = !!(d && d.len > 0), left = has ? d.len - d.at : 0;
+    put(el.querySelector('.r9-left b'), has ? leftText(left) : '--:--');
+    el.classList.toggle('r9-ending', has && left > 0 && left <= 20);   // ใกล้จบ = ตัวเลขแดง
+    const note = !d ? 'โหลดเพลงเข้าเด็คเพื่อดูเวลาและคลื่นเสียง'
+      : [d.list && '📋 ' + d.list, d.note && '📝 ' + d.note].filter(Boolean).join('\n') || 'เพลงนี้ยังไม่มีโน้ต';
+    put(el.querySelector('.r9-note'), note);
+    const cv = el.querySelector('.r9-wave'), r = g.devicePixelRatio || 1;
+    const W = Math.round(cv.clientWidth * r), H = Math.round(cv.clientHeight * r);
+    if (W < 2 || H < 2) return;
+    const x0 = has ? Math.round(d.at / d.len * W) : 0;
+    const key = [d && d.id, W, H, x0, d && d.peaks ? d.from + ':' + d.to + ':' + d.click : ''].join('|');
+    if (cv._k === key) return;
+    cv._k = key; cv.width = W; cv.height = H;
+    const c = cv.getContext('2d'), step = Math.max(2, Math.round(3 * r));
+    const bars = d ? waveBars(d.peaks, d.click, d.from, d.to, Math.floor(W / step)) : [];
+    bars.forEach((v, i) => {
+      const h = Math.max(1, v * H * 0.92);
+      c.fillStyle = i * step < x0 ? '#35e04a' : '#4a5568';
+      c.fillRect(i * step, (H - h) / 2, step - 1, h);
+    });
+    if (has) { c.fillStyle = '#fff'; c.fillRect(Math.min(W - 2, x0), 0, 2, H); }
   }
 
   function dress(deck) {
@@ -223,11 +267,11 @@ ${CL}#main li *:not(button):not(button *):not([class*="chip"]):not([class*="badg
         plat.appendChild(b);
       }
       if (tp.parentNode !== plat) { tp._r9home = tp.parentNode; plat.appendChild(tp); }
-      inlineEq(deck, w);
+      livePanel(deck, w);
     } else {
       if (tp._r9home && tp.parentNode === plat) tp._r9home.appendChild(tp);
       plat.querySelectorAll('.r9-dial,.r9-eqbtn').forEach(e => e.remove());
-      deck.querySelectorAll('.r9-inline').forEach(e => e.remove());
+      deck.querySelectorAll('.r9-live').forEach(e => e.remove());
     }
   }
   function sync() {
@@ -247,20 +291,16 @@ ${CL}#main li *:not(button):not(button *):not([class*="chip"]):not([class*="badg
   }
   const bankHtml = w => `<div class="r9-bank"><div class="r9-scale"><div class="r9-marks" aria-hidden="true">${SCALE}</div><span>${w}</span></div>${BANDS.map((_, i) => fader(w, i)).join('')}</div>`;
   const knob = (k, label, min, max) => `<label class="r9-knob"><span class="r9-face" data-k="${k}"><i></i></span><input type="range" min="${min}" max="${max}" step="1" data-k="${k}" aria-label="${label}">${label}</label>`;
-  // วาดค่าให้ครบทุกที่ที่มีเฟดเดอร์: ใต้เด็ค (พีซี) และในหน้าต่าง EQ
+  // วาดค่าเฟดเดอร์และปุ่มในหน้าต่าง EQ
   function paint() {
-    const roots = [...(doc.querySelectorAll('.r9-inline'))];
-    if (box) roots.push(box);
-    for (const root of roots) {
-      root.querySelectorAll('.r9-fd').forEach(f => {
-        const v = S[f.dataset.w][+f.dataset.i];
-        f.querySelector('.r9-cap').style.top = (50 - v / 12 * 50) + '%';
-        f.querySelector('.r9-val').textContent = fmt(v) + ' dB';
-        f.setAttribute('aria-valuenow', v); f.setAttribute('aria-valuetext', fmt(v) + ' dB');
-      });
-      root.classList.toggle('r9-off', S.byp);
-    }
     if (!box) return;
+    box.querySelectorAll('.r9-fd').forEach(f => {
+      const v = S[f.dataset.w][+f.dataset.i];
+      f.querySelector('.r9-cap').style.top = (50 - v / 12 * 50) + '%';
+      f.querySelector('.r9-val').textContent = fmt(v) + ' dB';
+      f.setAttribute('aria-valuenow', v); f.setAttribute('aria-valuetext', fmt(v) + ' dB');
+    });
+    box.classList.toggle('r9-off', S.byp);
     box.querySelectorAll('input[data-k]').forEach(n => { n.value = S[n.dataset.k]; });
     box.querySelectorAll('.r9-face').forEach(n => {
       const k = n.dataset.k, v = S[k], p = k === 'gain' ? v / 12 : v / 50 - 1;
@@ -346,10 +386,14 @@ ${R}.dd-deck .dd-adj .ky button{height:30px!important;min-height:30px!important}
 ${R}.dd-deck .dd-plat .dd-ldnext{height:30px!important}
 }
 @media (min-width:700px) and (min-height:700px){ ${R}.dd-deck .dd-plat{max-height:220px!important} }
-.r9-inline{display:none}
-${R}.dd-deck .r9-inline{display:flex!important;flex-direction:column;flex:1 1 0px!important;min-height:130px!important;background:#161617;border:1px solid #444;border-radius:6px;overflow:hidden;margin:2px 0 0}
-${R}.dd-deck .r9-inline .r9-bank{flex:1 1 0;min-height:0;border:0}
-.r9-inline .r9-cap{width:min(24px,82%);margin-left:0;transform:translateX(-50%)}
+.r9-live{display:none}
+${R}.dd-deck .r9-live{display:flex!important;flex-direction:column;gap:6px;flex:1 1 0px!important;min-height:130px!important;background:#0b0f0b;border:1px solid #444;border-radius:6px;overflow:hidden;margin:2px 0 0;padding:6px 8px;box-sizing:border-box}
+.r9-left{display:flex;flex-direction:column;align-items:center;flex:none}
+html.th-retro body .r9-left b{color:#35e04a!important;font:700 clamp(30px,7vh,64px)/1.05 'JetBrains Mono',monospace!important}
+html.th-retro body .r9-left span{color:#8fa08f!important;font-size:11px}
+html.th-retro body .r9-ending .r9-left b{color:#ff5a36!important}
+.r9-wave{display:block;flex:1 1 0px;min-height:28px;width:100%}
+html.th-retro body .r9-note{flex:none;max-height:34%;overflow:auto;white-space:pre-line;background:#efe9d8;color:#222!important;border-radius:4px;padding:5px 8px;font-size:13px;line-height:1.45;text-align:left}
 @media (orientation:portrait) and (max-height:760px){
 ${R}.dd-deck .dd-in{gap:3px!important}
 ${R}.dd-deck .dd-head{height:32px!important;min-height:32px!important;overflow:hidden!important}
