@@ -70,15 +70,16 @@
     bar = el('div', 'ins-bar'); bar.setAttribute('role', 'status'); shield(bar);
     const row = el('div', 'ins-btns');
     row.append(btn('ins-go', '⏭ เป็นเพลงถัดไป', () => next(id)), btn('ins-pick', '↕ เลือกตำแหน่ง', () => pick(id)));
-    bar.append(el('span', '', 'เพิ่ม “' + H.title(id) + '” ท้ายลิสต์แล้ว'), row);
+    bar.append(el('span', 'ins-t', 'เพิ่ม “' + H.title(id) + '” ท้ายลิสต์แล้ว'), row, btn('ins-bx', '✕', hideBar));
     doc.body.appendChild(bar);
     timer = setTimeout(hideBar, 7000);
   }
 
   const style = el('style');
   style.textContent = `
-.ins-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:100001;width:min(420px,calc(100vw - 20px));box-sizing:border-box;padding:10px;border-radius:14px;background:#1f2e1f;border:1px solid #30d158;box-shadow:0 8px 28px #000c;font:600 13px 'Noto Sans Thai',system-ui,sans-serif}
-.ins-bar span{display:block;color:#d6f2d0;margin:0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ins-bar{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100001;width:min(360px,calc(100vw - 32px));box-sizing:border-box;padding:16px 14px 14px;border-radius:16px;background:#1f2e1f;border:2px solid #30d158;box-shadow:0 0 0 100vmax #0006,0 12px 40px #000e;font:600 14px 'Noto Sans Thai',system-ui,sans-serif}
+html body .ins-bar .ins-t{display:block;color:#d6f2d0;margin:0 30px 12px;text-align:center;line-height:1.5;overflow-wrap:anywhere}
+html body .ins-bar button.ins-bx{position:absolute;top:6px;right:6px;flex:none;width:36px;min-height:36px;padding:0;border:0;background:transparent;color:#aaa;font-size:16px}
 .ins-btns{display:flex;gap:8px}
 html body .ins-bar button{flex:1;min-width:0;min-height:44px;border-radius:10px;border:1px solid #666;background:#2b2b33;color:#fff;font:700 14px 'Noto Sans Thai',system-ui,sans-serif;cursor:pointer}
 html body .ins-bar button .ici{display:inline-flex!important;width:16px;height:16px;margin:0 6px 0 0;vertical-align:-3px}
