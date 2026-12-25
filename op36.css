@@ -574,9 +574,11 @@ body.dd-kbdq #op-dualui .dd-listwrap{min-height:0}
 /* v1.0.237: full-screen read-only list */
 #dd-lfull{position:fixed;inset:0;z-index:200;background:#0b0b0f;color:#f2f2f6;display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
 #dd-lfull .lf-h{display:flex;align-items:center;gap:10px;padding:6px 0 8px;border-bottom:1px solid #2a2a36}
-#dd-lfull .lf-h b{font-size:18px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dd-lfull .lf-ti{flex:1;min-width:0;display:flex;flex-direction:column}
+#dd-lfull .lf-h b{font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #dd-lfull .lf-h span{color:#9a9aa8;font-size:14px}
 #dd-lfull .lf-x{width:44px;height:44px;border-radius:10px;border:0;background:#252933;color:#fff;font-size:18px}
+#dd-lfull .lf-copy{flex:none;height:44px;padding:0 12px;border-radius:10px;border:1px solid #30d158;background:#1f3d28;color:#8ff0a8;font-size:15px;font-weight:600;white-space:nowrap}
 #dd-lfull .lf-b{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #dd-lfull .lf-r{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid #1c1c24}
 #dd-lfull .lf-n{width:30px;text-align:right;color:#8a8a96;font-size:18px}
