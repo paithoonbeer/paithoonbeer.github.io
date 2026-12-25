@@ -1,5 +1,7 @@
 // SetSod admin (v1.66). Owner-only; Firestore rules enforce it (email + email_verified).
+import * as UD from './userdel.js?v=195';
 const V='13.1.0',G=`https://www.gstatic.com/firebasejs/${V}/`;
+const UDS={sel:new Set(),only:false,busy:false};
 const OWNER='paithooningrad@gmail.com';
 const H=location.hostname;
 const CFG={apiKey:'AIzaSyDrGvs1pavaMgUUnHfFIjelyctflKZUAdM',authDomain:['beer-player.web.app','setsod.web.app'].includes(H)?H:'puenduang.firebaseapp.com',projectId:'puenduang',appId:'1:102670517075:web:3b5086ac710460a3a817a6',messagingSenderId:'102670517075'};
@@ -231,9 +233,13 @@ async function plans(){const d0=t=>t&&t.toDate?t.toDate():null,fd=d=>d?d.toLocal
   <div class="pl75f"><input id="plu" placeholder="รหัสบัญชี (UID) ที่ลูกค้าส่งมา"><select id="plp"><option value="pro">Pro</option><option value="band">Band</option><option value="free">ฟรี</option><option value="trial">ทดลองใช้ (เริ่มใหม่)</option></select>
   <label>หมดอายุ <input id="ple" type="date"></label><input id="pln" placeholder="หมายเหตุ เช่น สลิป 29/10 ฿990"><button id="pls">บันทึก</button></div>
   <p class="mut">เว้นวันหมดอายุไว้ = ใช้ได้ตลอดไป (จ่ายครั้งเดียว)</p></section><section class="card"><h2>บัญชีทั้งหมด</h2><div id="pll" class="mut">กำลังโหลด…</div></section>`;
- const paint=async q=>{const now=Date.now();const r=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(d0(b.t)||0)-(d0(a.t)||0));await sp81Load(null,r);
-  $('pll').innerHTML=r.length?`${sp81Filter('u')}<table class="tb" id="sp81u"><tr><th>อีเมล</th><th>แพ็กเกจ</th><th>เริ่ม</th><th>หมดอายุ</th><th></th><th>ใช้งานล่าสุด</th><th>สถานะ</th></tr>${r.map(x=>{const s=d0(x.s),e=x.p=='trial'&&s?new Date(+s+30*864e5):d0(x.e);const live=!e||+e>now;
-   return `<tr data-sp="${SP81.s.has('u_'+x.id)?'s':'a'}"><td>${esc(x.em||x.id.slice(0,10)+'…')}</td><td>${esc(x.p)}${live?'':' <span class="mut">(หมด)</span>'}</td><td>${fd(s)}</td><td>${e?fd(e):'ตลอดไป'}</td><td><button class="pled" data-u="${esc(x.id)}" data-p="${esc(x.p)}">แก้</button></td>${sp81Cells('u',x.id)}</tr>`}).join('')}</table>`:'ยังไม่มี';sp81Wire($('pll'),()=>{});
+ let lastQ=null,UB=null;UDS.sel.clear();
+ const paint=async q=>{lastQ=q;if(UDS.busy)return;const now=Date.now();const r=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(d0(b.t)||0)-(d0(a.t)||0));await sp81Load(null,r);
+  if(!UB)UB=(await F.getDocs(F.collection(db,'bands'))).docs.map(d=>d.data());
+  const rows=r.map(x=>{const s=d0(x.s),e=x.p=='trial'&&s?new Date(+s+30*864e5):d0(x.e);const live=!e||+e>now;
+   return {id:x.id,name:x.em||x.id.slice(0,10)+'…',sus:SP81.s.has('u_'+x.id),bands:UD.bandsOf(x.id,UB),lock:UD.protectReason(x.id,x.em,{ownerEm:OWNER,myUid:auth.currentUser&&auth.currentUser.uid,bands:UB}),
+    mid:`<td>${esc(x.em||x.id.slice(0,10)+'…')}</td><td>${esc(x.p)}${live?'':' <span class="mut">(หมด)</span>'}</td><td>${fd(s)}</td><td>${e?fd(e):'ตลอดไป'}</td><td><button class="pled" data-u="${esc(x.id)}" data-p="${esc(x.p)}">แก้</button></td>`,tail:sp81Cells('u',x.id)}});
+  $('pll').innerHTML=rows.length?UD.userTable(rows,UDS,esc):'ยังไม่มี';UD.wire($('pll'),{state:UDS,rows,delUser:sp81DelUser,confirm:t=>confirm(t),prompt:t=>prompt(t),toast,repaint:()=>paint(lastQ)});sp81Wire($('pll'),()=>paint(lastQ));
   M.querySelectorAll('.pled').forEach(b=>b.onclick=()=>{$('plu').value=b.dataset.u;$('plp').value=b.dataset.p=='trial'?'pro':b.dataset.p;$('plu').scrollIntoView({behavior:'smooth'})})};
  LIVE=F.onSnapshot(F.collection(db,'bp_plan'),q=>paint(q).catch(e=>$('pll').textContent='❌ '+(e.code||e.message)),e=>$('pll').textContent='❌ '+(e.code||e.message));
  $('pls').onclick=async()=>{const u=$('plu').value.trim();if(!/^[A-Za-z0-9]{20,40}$/.test(u))return toast('UID ไม่ถูกต้อง');
@@ -532,7 +538,7 @@ async function sp81Load(bands,plans){try{const [rg,ss]=await Promise.all([F.getD
  if(mark.length)toast(`⏸ ระงับอัตโนมัติ ${mark.length} รายการ (ไม่ใช้งานเกิน ${SP81.D} วัน)`)}
 function sp81Ago(t){if(!t)return '—';const d=Math.floor((Date.now()-t)/864e5);return d<1?'วันนี้':d+' วันที่แล้ว'}
 function sp81Cells(k,id){const key=k+'_'+id,s=SP81.s.has(key),l=SP81.last.get(key)||0;
- return `<td class="${l&&Date.now()-l>SP81.D*864e5?'mut':''}" title="${l?new Date(l).toLocaleString('th-TH'):''}">${sp81Ago(l)}</td><td>${s?`<span class="tag err">ระงับ</span> <button class="sp81u" data-k="${key}">ยกเลิกระงับ</button> <button class="sp81d dng" data-k="${key}">ลบ</button>`:`<span class="tag ok">ใช้งาน</span> <button class="lnk sp81s" data-k="${key}">ระงับ</button>`}</td>`}
+ return `<td class="${l&&Date.now()-l>SP81.D*864e5?'mut':''}" title="${l?new Date(l).toLocaleString('th-TH'):''}">${sp81Ago(l)}</td><td>${s?`<span class="tag err">ระงับ</span> <button class="sp81u" data-k="${key}">ยกเลิกระงับ</button>${k=='u'?'':` <button class="sp81d dng" data-k="${key}">ลบ</button>`}`:`<span class="tag ok">ใช้งาน</span> <button class="lnk sp81s" data-k="${key}">ระงับ</button>`}</td>`}
 function sp81Filter(k){return `<div class="sp81f"><label>แสดง <select class="sp81sel" data-k="${k}"><option value="">ทั้งหมด</option><option value="a">ใช้งาน</option><option value="s">ระงับ (${[...SP81.s.keys()].filter(x=>x.startsWith(k+'_')).length})</option></select></label> <span class="mut">ไม่ใช้งานเกิน ${SP81.D} วัน = ระงับอัตโนมัติ · ผู้ใช้/สมาชิกวงเปิดแอปอีกครั้ง = กลับมาใช้งานเอง</span></div>`}
 function sp81Wire(c,re){c.querySelectorAll('.sp81sel').forEach(s=>s.onchange=()=>{const t=s.closest('.sp81f').nextElementSibling;t.querySelectorAll('tr[data-sp]').forEach(r=>r.hidden=!!s.value&&r.dataset.sp!==s.value)});
  c.querySelectorAll('.sp81s').forEach(b=>b.onclick=async()=>{try{await F.setDoc(F.doc(db,'bp_susp',b.dataset.k),{k:b.dataset.k[0],ls:F.Timestamp.fromMillis(SP81.last.get(b.dataset.k)||Date.now()),t:F.serverTimestamp()});toast('⏸ ระงับแล้ว');re()}catch(e){toast('❌ '+(e.code||e.message))}});
