@@ -1,0 +1,5 @@
+Percussion samples used by drum.js, all CC0 1.0 (public domain).
+Trimmed, mixed to mono, level-adjusted and re-encoded for SetSod.
+
+- VCSL, Versilian Community Sample Library (all of perc/, and finger cymbals g_1)
+  https://github.com/sgossner/VCSL
