@@ -4,7 +4,7 @@ const save=()=>localStorage.setItem(LS,JSON.stringify(S));
 let ctx,timer=null,next=0,beat=0,queue=[],raf=0,wake=null,master,el,taps=[];
 const SIGS={1:'1/1',2:'2/4',3:'3/4',4:'4/4',6:'6/8'};
 // 1.0.327: ค่าที่บันทึกเสีย (BPM/ห้อง/ความดัง) ทำให้เงียบถาวร
-S.bpm=Math.max(30,Math.min(300,Math.round(+S.bpm||100)));if(!SIGS[S.sig])S.sig=4;if(!Number.isFinite(S.vol))S.vol=1;
+S.bpm=Math.max(30,Math.min(600,Math.round(+S.bpm||100)));if(!SIGS[S.sig])S.sig=4;if(!Number.isFinite(S.vol))S.vol=1;
 // v1.24 loud chain: voices -> drive -> compressor -> makeup -> volume(0..2) -> limiter -> soft clip -> L/R
 function chain(c){const inp=c.createGain(),drive=c.createGain(),cmp=c.createDynamicsCompressor(),mk=c.createGain(),vol=c.createGain(),lim=c.createDynamicsCompressor(),sh=c.createWaveShaper();
  drive.gain.value=1.6;cmp.threshold.value=-20;cmp.knee.value=6;cmp.ratio.value=5;cmp.attack.value=0.0008;cmp.release.value=0.06;mk.gain.value=2.4;
@@ -64,7 +64,7 @@ function start(){const t0=performance.now();initCtx();try{const p=ctx.resume();i
  if('wakeLock' in navigator){navigator.wakeLock.request('screen').then(w=>{if(timer)wake=w}).catch(()=>{})}ui()}
 function stop(){clearInterval(timer);timer=null;kaStop();cancelAnimationFrame(raf);queue=[];if(BUS){try{BUS.disconnect()}catch(e){}BUS=null}if(wake){wake.release().catch(()=>{});wake=null}if(el)el.querySelectorAll('.ml').forEach(l=>l.classList.remove('hit'));ui()}
 document.addEventListener('visibilitychange',async()=>{if(document.visibilityState=='visible'&&timer&&!wake){try{wake=await navigator.wakeLock.request('screen')}catch(e){}}});
-function setBpm(v){v=+v;if(!Number.isFinite(v))return;const o=S.bpm;S.bpm=Math.max(30,Math.min(300,Math.round(v)));save();ui();if(S.bpm!==o)resched()}
+function setBpm(v){v=+v;if(!Number.isFinite(v))return;const o=S.bpm;S.bpm=Math.max(30,Math.min(600,Math.round(v)));save();ui();if(S.bpm!==o)resched()}
 function tap(){const n=performance.now();taps=taps.filter(t=>n-t<2500);taps.push(n);if(taps.length>6)taps.shift();if(taps.length>=2){const d=(taps[taps.length-1]-taps[0])/(taps.length-1);setBpm(60000/d)}}
 const LIS=new Set();function emit(b){LIS.forEach(f=>{try{f(b,S,!!timer)}catch(e){}})}
 function ui(){emit(null);if(!el)return;el.querySelector('#mbpm').textContent=S.bpm;el.querySelector('#kbpm').textContent=S.bpm;el.querySelector('#mrt').style.transform=`translateX(${(30-S.bpm)*10}px)`;el.querySelector('#mruler').setAttribute('aria-valuenow',S.bpm);const g=el.querySelector('#mgo');g.textContent=timer?'⏹ หยุด':'▶ เริ่ม';g.classList.toggle('on',!!timer);g.classList.toggle('playing',!!timer);
@@ -76,7 +76,7 @@ export function metroEl(){if(el)return el;el=document.createElement('div');el.id
  <div class="mcard mtop" style="display:none" aria-hidden="true"><!-- v1.84.2: big BPM card removed (dial shows BPM); elements kept for JS --><div class="small">จังหวะ <span id="mbeat"></span></div><div class="mbig"><span id="mbpm">100</span><small> BPM</small></div><div id="mlights"></div></div>
  <div class="kwrap mdial">
   <div class="mbpmrow"><button class="mstep" data-d="-1" aria-label="ลด 1 BPM">−</button><div class="mnum"><span id="kbpm">100</span><small>BPM</small></div><button class="mstep" data-d="1" aria-label="เพิ่ม 1 BPM">+</button></div>
-  <div id="mruler" role="slider" tabindex="0" aria-label="เลื่อนปรับ BPM" aria-valuemin="30" aria-valuemax="300"><div id="mrt">${Array.from({length:271},(_,i)=>`<i style="left:${i*10}px"${(i+30)%5?'':' class="maj"'}></i>${(i+30)%10?'':`<span style="left:${i*10}px">${i+30}</span>`}`).join('')}</div><b class="mrn"></b></div>
+  <div id="mruler" role="slider" tabindex="0" aria-label="เลื่อนปรับ BPM" aria-valuemin="30" aria-valuemax="600"><div id="mrt">${Array.from({length:571},(_,i)=>`<i style="left:${i*10}px"${(i+30)%5?'':' class="maj"'}></i>${(i+30)%10?'':`<span style="left:${i*10}px">${i+30}</span>`}`).join('')}</div><b class="mrn"></b></div>
   <button type="button" id="mtap" class="mtap" aria-label="แตะจับจังหวะ"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-4 0"/><path d="M14 10V9a2 2 0 0 0-4 0v1"/><path d="M10 9.5V4a2 2 0 0 0-4 0v10"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/></svg><span>แตะจับจังหวะ</span></button>
  </div>
  <div class="small" style="text-align:center">เลื่อนแถบเพื่อปรับ • กดแป้นตามจังหวะเพลง</div>
@@ -111,7 +111,7 @@ function listNorm(o){
   const items=[];const src=(o&&Array.isArray(o.items))?o.items:(Array.isArray(o)?o:[]);
   for(const it of src){
     if(!it)continue;const name=String(it.name||'').trim().slice(0,80);
-    const bpm=Math.max(30,Math.min(300,Math.round(+it.bpm||0)));if(!name||!bpm)continue;
+    const bpm=Math.max(30,Math.min(600,Math.round(+it.bpm||0)));if(!name||!bpm)continue;
     let sig=+it.sig||4;if(!SIGS[sig])sig=4;
     const id=String(it.id||('m'+Math.random().toString(36).slice(2,10)));
     items.push({id,name,bpm,sig,u:+it.u||0});if(items.length>=LCAP)break}
@@ -134,7 +134,7 @@ function listAdd(row){
 function listUpdate(id,row){
   const L=listLoad();const it=L.items.find(x=>x.id===id);if(!it)return null;
   if(row&&row.name!=null)it.name=String(row.name||'').trim().slice(0,80);
-  if(row&&row.bpm!=null)it.bpm=Math.max(30,Math.min(300,Math.round(+row.bpm||it.bpm)));
+  if(row&&row.bpm!=null)it.bpm=Math.max(30,Math.min(600,Math.round(+row.bpm||it.bpm)));
   if(row&&row.sig!=null&&SIGS[+row.sig])it.sig=+row.sig;
   if(!it.name)return null;it.u=Date.now();listWrite(L);return it}
 function listDelete(id){const L=listLoad();L.items=L.items.filter(x=>x.id!==id);L.del[id]=Date.now();if(L.activeId===id)L.activeId=null;listWrite(L);return L}
@@ -195,7 +195,7 @@ export function openMetroSongsSheet(opts){
   opts=opts||{};msEnsureCss();
   const prev=document.getElementById('msongs');if(prev)prev.remove();
   const wrap=document.createElement('div');wrap.id='msongs';wrap.setAttribute('role','dialog');wrap.setAttribute('aria-label','รายการเพลงนอมสด');
-  const getBpm=()=>{try{return Math.max(30,Math.min(300,Math.round(+(opts.getBpm&&opts.getBpm())||S.bpm||100)))}catch(e){return S.bpm||100}};
+  const getBpm=()=>{try{return Math.max(30,Math.min(600,Math.round(+(opts.getBpm&&opts.getBpm())||S.bpm||100)))}catch(e){return S.bpm||100}};
   const getSig=()=>{try{const n=+(opts.getSig&&opts.getSig())||S.sig||4;return SIGS[n]?n:4}catch(e){return S.sig||4}};
   const hint=()=>{try{return String((opts.nameHint&&opts.nameHint())||'').trim().slice(0,80)}catch(e){return ''}};
   const applyTo=(it)=>{if(!it)return;if(opts.applyEngine===false){listSetActive(it.id);if(opts.apply)opts.apply(it);return}
@@ -208,7 +208,7 @@ export function openMetroSongsSheet(opts){
     const sigOpts=Object.entries(SIGS).map(([k,v])=>`<option value="${k}"${+k===+it.sig?' selected':''}>${v}</option>`).join('');
     wrap.querySelector('.ms-bd').innerHTML=`<form class="ms-form" id="msForm">
       <label>ชื่อเพลง<input id="msNameIn" maxlength="80" required placeholder="เช่น ซ่อนกลิ่น" value="${escH(it.name||'')}"></label>
-      <label>BPM<input id="msBpmIn" type="number" min="30" max="300" step="1" required value="${escH(it.bpm||100)}"></label>
+      <label>BPM<input id="msBpmIn" type="number" min="30" max="600" step="1" required value="${escH(it.bpm||100)}"></label>
       <label>ห้องเพลง<select id="msSigIn">${sigOpts}</select></label>
       <div class="ms-ft">${edit?`<button type="button" class="ms-del" id="msDel">ลบ</button>`:''}<button type="button" class="ms-cancel" id="msCancel">ยกเลิก</button><button type="submit" class="ms-save">${edit?'บันทึก':'เพิ่ม'}</button></div>
     </form>`;
@@ -254,6 +254,7 @@ export function openMetroSongsSheet(opts){
 window.__metro={get ctx(){return ctx},get S(){return S},get clicks(){return CLK},get keepAlive(){return !!KA},get accents(){return ACC},get state(){return{...S,running:!!timer,ctxTime:ctx&&ctx.currentTime,sched:beat}},setBpm:setBpm,
  // v1.0.36: one-page นอมสด block drives the same engine (no second metronome)
  start:()=>{if(!timer)return start()},stop:()=>{if(timer)stop()},toggle:()=>timer?stop():start(),tap:tap,get taps(){return taps.length},
+ setVol:v=>{v=+v;if(!Number.isFinite(v))return;S.vol=Math.max(0,Math.min(2,v));save();if(CH)CH.vol.gain.setTargetAtTime(S.vol,ctx.currentTime,0.01);ui()},
  setOut:o=>{if(o!='left'&&o!='right')o='both';S.out=o;save();route();ui()},setSig:n=>{n=+n;if(!SIGS[n])return;S.sig=n;beat=0;save();ui();resched(true)},
  on:f=>{LIS.add(f);return()=>LIS.delete(f)},off:f=>LIS.delete(f),sigs:SIGS,
  // v1.0.148 named list
