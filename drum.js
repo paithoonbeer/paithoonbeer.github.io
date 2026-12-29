@@ -543,7 +543,9 @@ function paintKit(r){
  const row=box.querySelector('.dr-pat'),p=seq&&focus&&kitOn(r,M.v,S.sel[r.id],focus)&&PADS.find(x=>x[0]===focus);row.hidden=!p;
  if(p){const h=row.querySelector('b'),t=p[1]+(p[2]?' '+p[2]:'');if(h.textContent!==t)h.textContent=t;h.style.color=p[3];row.querySelectorAll('[data-pat]').forEach(b=>b.classList.toggle('sel',sel[focus]===b.dataset.pat))}}
 function loop(){cancelAnimationFrame(raf);const f=()=>{if(!timer){shown={id:null,i:0};paint();return}const now=K?K.ctx.currentTime:0;let ch=null;while(marks.length&&marks[0].t<=now){ch=marks.shift();if(tab==='pad'&&!el.hidden)ch.k.forEach(flash)}if(ch){shown={id:ch.id,i:ch.i};if(ch.stop){marks=[]}paint()}raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
-function open(){ui().hidden=false;
+// 1.0.351: Band package only. Never checked while the drum is already playing, so a show is not cut off.
+const locked351=()=>!timer&&!!W.__plan&&!!W.__plan.can&&!W.__plan.can('drum')&&(W.__plan.lock('drum'),true);
+function open(){if(locked351())return;ui().hidden=false;
  if(!timer){const s=songNow(),x=s&&mem.get(s.id);if(x)useSaved(x)} // เปิดแพดตอนหยุดอยู่ = ตั้งตามที่เพลงนี้จำไว้
  tab=tabOf(M.id);paint();try{load(ctxGet())}catch(e){}}
 function close(){if(el)el.hidden=true} // ปิดหน้าจอแล้วกลองยังเล่นต่อ
@@ -581,6 +583,7 @@ function decorate(){
   if(row.style.getPropertyValue('--drum')!==t){if(t)row.style.setProperty('--drum',t);else row.style.removeProperty('--drum')}
   row.classList.toggle('dr-has',!!t)})}
 function quick(){
+ if(locked351())return;
  const s=songNow(),x=s&&mem.get(s.id);
  if(!x){open();return}
  if(timer&&M.id===x.id&&!M.nid)stop();
